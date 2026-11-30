@@ -87,6 +87,7 @@ class _StoresScreenState extends ConsumerState<StoresScreen> {
     final l10n = context.l10n;
     final top = MediaQuery.paddingOf(context).top;
     final stores = ref.watch(storesProvider).value ?? const <Store>[];
+    final now = DateTime.now();
     return Scaffold(
       backgroundColor: AppColors.map,
       body: Stack(
@@ -102,14 +103,14 @@ class _StoresScreenState extends ConsumerState<StoresScreen> {
                 ? const ColoredBox(color: AppColors.map)
                 : QMap(
                     center: _center(stores),
-                    zoom: 13,
+                    zoom: 12, // 25 stores across the city and suburbs
                     controller: _map,
                     pins: [
                       for (final st in stores)
                         QMapPin(
                           id: st.id,
                           point: st.location,
-                          active: st.status != StoreStatus.closed,
+                          active: st.isOpenAt(now),
                           selected: st.id == _selected,
                           onTap: () => _show(st),
                         ),
@@ -172,7 +173,7 @@ class _StoresScreenState extends ConsumerState<StoresScreen> {
               child: AsyncView(
                 value: ref.watch(storesProvider),
                 builder: (stores) {
-                  final shown = stores.where((s) => (!_openOnly || s.status != StoreStatus.closed) && _matches(s)).toList();
+                  final shown = stores.where((s) => (!_openOnly || s.isOpenAt(now)) && _matches(s)).toList();
                   final me = _me;
                   if (me != null) shown.sort((a, b) => distanceKm(me, a.location).compareTo(distanceKm(me, b.location)));
                   return ListView(
@@ -205,7 +206,8 @@ class _StoresScreenState extends ConsumerState<StoresScreen> {
                           padding: const EdgeInsets.only(bottom: 12),
                           child: _StoreCard(
                             store: s,
-                            distance: _me == null ? s.distanceKm : distanceKm(_me!, s.location),
+                            now: now,
+                            distance: _me == null ? null : distanceKm(_me!, s.location),
                             selected: s.id == _selected,
                             onTap: () => _show(s),
                           ),
@@ -280,7 +282,7 @@ class _FallbackMap extends StatelessWidget {
 }
 
 class _StoreCard extends StatelessWidget {
-  const _StoreCard({required this.store, required this.distance, required this.selected, required this.onTap});
+  const _StoreCard({required this.store, required this.now, required this.distance, required this.selected, required this.onTap});
 
   final Store store;
   final bool selected;
@@ -288,15 +290,19 @@ class _StoreCard extends StatelessWidget {
   /// Shows the store on the map.
   final VoidCallback onTap;
 
-  /// Kilometres from the customer (or the mock estimate before we know where they are).
-  final double distance;
+  /// Kilometres from the customer; null until they share their location.
+  final double? distance;
+
+  /// Time the open/closed status is shown for.
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final (statusText, statusColor) = switch (store.status) {
-      StoreStatus.open => (l10n.openUntil(store.closesAt), AppColors.greenText),
-      StoreStatus.closingSoon => (l10n.closesIn('${store.minutesToClose}'), AppColors.orange),
+    final distance = this.distance;
+    final (statusText, statusColor) = switch (store.statusAt(now)) {
+      StoreStatus.open => (l10n.openUntil(store.closesAtLabel), AppColors.greenText),
+      StoreStatus.closingSoon => (l10n.closesIn('${store.minutesToCloseAt(now)}'), AppColors.orange),
       StoreStatus.closed => (l10n.closed, AppColors.muted),
     };
     return Semantics(
@@ -317,10 +323,11 @@ class _StoreCard extends StatelessWidget {
                   Expanded(
                     child: Text(store.name, style: AppText.ui(16, weight: FontWeight.w700)),
                   ),
-                  Text(
-                    '${distance.toStringAsFixed(1).replaceAll('.', ',')} км',
-                    style: AppText.num(12, weight: FontWeight.w600, color: AppColors.muted),
-                  ),
+                  if (distance != null)
+                    Text(
+                      '${distance.toStringAsFixed(1).replaceAll('.', ',')} км',
+                      style: AppText.num(12, weight: FontWeight.w600, color: AppColors.muted),
+                    ),
                 ],
               ),
               Text(

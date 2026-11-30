@@ -123,12 +123,10 @@ class Store {
     required this.id,
     required this.name,
     required this.address,
-    required this.distanceKm,
-    required this.status,
-    required this.closesAt,
-    required this.minutesToClose,
     required this.phone,
     required this.location,
+    required this.opensAt,
+    required this.closesAt,
   });
 
   final String id;
@@ -137,11 +135,41 @@ class Store {
   /// Where the store's pin goes on the map.
   final GeoPoint location;
   final LocalizedText address;
-  final double distanceKm;
-  final StoreStatus status;
-  final String closesAt;
-  final int minutesToClose;
   final String phone;
+
+  /// Opening and closing time, minutes after midnight (closing at 00:00 is 1440).
+  final int opensAt;
+  final int closesAt;
+
+  /// Store counts as closing soon in the last hour.
+  static const closingSoonMinutes = 60;
+
+  bool isOpenAt(DateTime time) => minutesToCloseAt(time) > 0;
+
+  /// Minutes until closing at [time]; 0 when closed.
+  int minutesToCloseAt(DateTime time) {
+    final now = time.hour * 60 + time.minute;
+    if (closesAt > opensAt) return now >= opensAt && now < closesAt ? closesAt - now : 0;
+    // Works past midnight (e.g. 10:00–02:00).
+    if (now >= opensAt) return closesAt + 24 * 60 - now;
+    return now < closesAt ? closesAt - now : 0;
+  }
+
+  StoreStatus statusAt(DateTime time) {
+    final left = minutesToCloseAt(time);
+    if (left <= 0) return StoreStatus.closed;
+    return left <= closingSoonMinutes ? StoreStatus.closingSoon : StoreStatus.open;
+  }
+
+  /// Closing time as `HH:MM`, e.g. `22:00`, `23:59`, `00:00`.
+  String get closesAtLabel => _hhmm(closesAt);
+
+  String get opensAtLabel => _hhmm(opensAt);
+
+  static String _hhmm(int minutes) {
+    final m = minutes % (24 * 60);
+    return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+  }
 }
 
 enum OrderStatus { accepted, baking, onTheWay, delivered }
