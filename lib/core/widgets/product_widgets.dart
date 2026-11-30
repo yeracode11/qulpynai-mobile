@@ -181,47 +181,6 @@ class ProductShelfCard extends ConsumerWidget {
   }
 }
 
-/// Compact row card (design 1a "Хиты недели").
-class ProductMiniCard extends StatelessWidget {
-  const ProductMiniCard({super.key, required this.product});
-
-  final Product product;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: AppGloss.card),
-      child: Material(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => context.push('/product/${product.id}'),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              spacing: 10,
-              children: [
-                ProductPhoto(asset: product.image, size: 52),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
-                    children: [
-                      Text(context.tr(product.name), maxLines: 2, style: AppText.ui(12, height: 1.2)),
-                      Text(formatTenge(product.price), style: AppText.num(14, color: AppColors.red)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 (Color, Color) categoryColors(CategoryTone tone) => switch (tone) {
   CategoryTone.red => (AppColors.redSoft, AppColors.redDark),
   CategoryTone.teal => (AppColors.tealSoft, AppColors.tealDark),

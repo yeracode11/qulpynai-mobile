@@ -110,10 +110,12 @@ class _HomeBento extends ConsumerWidget {
                   const SizedBox(height: 12),
                   AsyncView(
                     value: ref.watch(hitsProvider),
-                    loadingHeight: 72,
+                    loadingHeight: 260,
+                    // Full product cards (big photo, price, add to cart), same as in the catalog.
                     builder: (hits) => Row(
-                      spacing: 10,
-                      children: [for (final p in hits.take(2)) Expanded(child: ProductMiniCard(product: p))],
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 12,
+                      children: [for (final p in hits.take(2)) Expanded(child: ProductGridCard(product: p))],
                     ),
                   ),
                   const SizedBox(height: 22),
