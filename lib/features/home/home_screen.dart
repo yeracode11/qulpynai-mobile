@@ -151,23 +151,37 @@ class _BentoTiles extends ConsumerWidget {
               onTap: () => context.push('/custom-cake'),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(l10n.customCake, style: AppText.heading(20, color: AppColors.redDark, height: 1.2)),
-                  // A big decorated cake, edge to edge, so the tile reads as "your own cake".
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: const AspectRatio(
-                        aspectRatio: 1.15,
-                        child: AppImage(src: 'assets/images/products/97.jpg', fit: BoxFit.cover),
-                      ),
-                    ),
-                  ),
+                  const SizedBox(height: 6),
                   Text(
                     l10n.customCakeSub,
                     style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2),
+                  ),
+                  const SizedBox(height: 10),
+                  // Cut-out cake standing on the tile on a soft shadow, shown whole.
+                  Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      FractionallySizedBox(
+                        widthFactor: .9,
+                        child: Container(
+                          height: 12,
+                          margin: const EdgeInsets.only(bottom: 4),
+                          decoration: const BoxDecoration(
+                            borderRadius: BorderRadius.all(Radius.elliptical(80, 6)),
+                            boxShadow: [BoxShadow(color: Color(0x4DA3242A), blurRadius: 14, spreadRadius: -1)],
+                          ),
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 6),
+                        child: AspectRatio(
+                          aspectRatio: 480 / 453,
+                          child: AppImage(src: 'assets/images/custom_cake.png', fit: BoxFit.contain),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
