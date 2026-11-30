@@ -698,6 +698,6 @@ abstract final class MockData {
   static const freeDeliveryFrom = 10000;
   static const deliveryFee = 900;
 
-  /// Assumed until the business confirms: up to 30 % of the goods, 5 % back.
-  static const bonusRules = BonusRules(maxSharePercent: 30, earnPercent: 5);
+  /// Bonuses cover up to 50 % of the goods (not delivery); 5 % back.
+  static const bonusRules = BonusRules(maxSharePercent: 50, earnPercent: 5);
 }
