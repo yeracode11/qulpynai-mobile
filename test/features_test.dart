@@ -3,6 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
+import 'package:qulpynai_mobile/data/mock/mock_data.dart';
+import 'package:qulpynai_mobile/data/providers.dart';
+import 'package:qulpynai_mobile/data/repositories/repositories.dart';
+import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 import 'package:qulpynai_mobile/features/cart/cart_controller.dart';
 import 'package:qulpynai_mobile/features/favorites/favorites_controller.dart';
 
@@ -73,5 +77,47 @@ void main() {
     await tester.tap(find.text('Отправить'));
     await _settle(tester);
     expect(find.text('Самый вкусный торт'), findsOneWidget);
+  });
+
+  testWidgets('paying while signed out goes through sign-in and back to payment', (tester) async {
+    final container = await _open(tester, '/cart');
+    container.read(cartProvider.notifier).add(MockData.products.first);
+    appRouter.push('/checkout');
+    await _settle(tester);
+    await tester.ensureVisible(find.text('Перейти к оплате'));
+    await tester.tap(find.text('Перейти к оплате'));
+    await _settle(tester);
+    expect(find.text('Вход по номеру'), findsOneWidget);
+
+    await tester.tap(find.text('Получить код'));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField), MockAuthRepository.testCode);
+    await _settle(tester);
+    expect(container.read(isSignedInProvider), isTrue);
+    expect(find.text('Оплатить'), findsOneWidget);
+
+    // Back from payment returns to checkout, not to the sign-in screens.
+    appRouter.pop();
+    await _settle(tester);
+    expect(find.text('Перейти к оплате'), findsOneWidget);
+  });
+
+  testWidgets('paying with bonuses spends them and credits new ones', (tester) async {
+    final container = await _open(tester, '/cart');
+    await container.read(authProvider.notifier).signIn(const AuthSession(token: 't', phone: '+77071234567'));
+    container.read(cartProvider.notifier).add(MockData.products.first, qty: 3);
+    final cart = container.read(cartProvider);
+    final before = (await container.read(profileProvider.future)).bonus;
+    final spent = MockData.bonusRules.maxWriteOff(balance: before, subtotal: cart.subtotal);
+    expect(spent, greaterThan(0));
+
+    appRouter.push('/payment');
+    await _settle(tester);
+    await tester.tap(find.text('Оплатить'));
+    await _settle(tester);
+
+    expect(container.read(cartProvider).isEmpty, isTrue);
+    final after = (await container.read(profileProvider.future)).bonus;
+    expect(after, before - spent + MockData.bonusRules.earned(cart.total - spent));
   });
 }

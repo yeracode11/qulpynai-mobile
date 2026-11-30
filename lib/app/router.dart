@@ -32,10 +32,13 @@ final appRouter = GoRouter(
   initialLocation: '/onboarding',
   routes: [
     GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
-    GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+    GoRoute(
+      path: '/login',
+      builder: (_, state) => LoginScreen(next: state.uri.queryParameters['next']),
+    ),
     GoRoute(
       path: '/otp',
-      builder: (_, state) => OtpScreen(phone: state.uri.queryParameters['phone'] ?? ''),
+      builder: (_, state) => OtpScreen(phone: state.uri.queryParameters['phone'] ?? '', next: state.uri.queryParameters['next']),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => _TabShell(shell: shell),

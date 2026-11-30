@@ -15,6 +15,7 @@ import '../../core/widgets/chips.dart';
 import '../../core/widgets/lang_switch.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/providers.dart';
+import '../auth/auth_controller.dart';
 
 /// 1p — profile, bonus card, settings and language.
 class ProfileScreen extends ConsumerWidget {
@@ -143,7 +144,12 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Center(
                   child: TextButton.icon(
-                    onPressed: () => context.go('/login'),
+                    onPressed: () async {
+                      final router = GoRouter.of(context);
+                      await ref.read(authProvider.notifier).signOut();
+                      ref.invalidate(profileProvider);
+                      router.go('/login');
+                    },
                     icon: const Icon(Icons.logout_rounded, size: 18),
                     label: Text(l10n.logout, style: AppText.ui(14)),
                     style: TextButton.styleFrom(foregroundColor: AppColors.redDark, minimumSize: const Size(44, 44)),

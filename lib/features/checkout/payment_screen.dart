@@ -8,7 +8,6 @@ import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
-import '../../data/mock/mock_data.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../cart/cart_controller.dart';
@@ -28,13 +27,22 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   bool _useBonus = true;
   bool _paying = false;
 
-  Future<void> _pay(int amount) async {
+  Future<void> _pay(int amount, int bonusUsed) async {
+    if (_paying) return;
     setState(() => _paying = true);
     final lines = [for (final l in ref.read(cartProvider).lines) OrderLine(l.product.id, l.qty)];
-    await ref.read(ordersRepositoryProvider).placeOrder(total: amount, lines: lines);
+    try {
+      await ref.read(ordersRepositoryProvider).placeOrder(total: amount, lines: lines, bonusUsed: bonusUsed);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _paying = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.orderFailed)));
+      return;
+    }
     if (!mounted) return;
     ref.read(cartProvider.notifier).clear();
     ref.invalidate(ordersProvider);
+    ref.invalidate(profileProvider);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.orderPlaced)));
     context.go('/profile/orders');
   }
@@ -44,8 +52,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final l10n = context.l10n;
     final cart = ref.watch(cartProvider);
     final bonus = ref.watch(profileProvider).value?.bonus ?? 0;
-    final writeOff = _useBonus ? MockData.bonusWriteOff : 0;
-    final amount = (cart.total - writeOff).clamp(0, 1 << 31);
+    final rules = ref.watch(bonusRulesProvider).value;
+    // Bonuses cover part of the goods only, never delivery.
+    final available = rules?.maxWriteOff(balance: bonus, subtotal: cart.subtotal) ?? 0;
+    final writeOff = _useBonus ? available : 0;
+    final amount = cart.total - writeOff;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -131,17 +142,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             children: [
                               Text(l10n.useBonus, style: AppText.ui(15, weight: FontWeight.w700)),
                               Text(
-                                '− ${formatTenge(MockData.bonusWriteOff)} · ${formatThousands(bonus)}',
+                                '− ${formatTenge(available)} · ${formatThousands(bonus)}',
                                 style: AppText.num(12, weight: FontWeight.w600, color: AppColors.muted),
                               ),
                             ],
                           ),
                         ),
                         Switch(
-                          value: _useBonus,
+                          value: _useBonus && available > 0,
                           activeTrackColor: AppColors.green,
                           activeThumbColor: AppColors.white,
-                          onChanged: (v) => setState(() => _useBonus = v),
+                          onChanged: available > 0 ? (v) => setState(() => _useBonus = v) : null,
                         ),
                       ],
                     ),
@@ -169,7 +180,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     label: l10n.pay,
                     trailing: formatTenge(amount),
                     loading: _paying,
-                    onPressed: cart.isEmpty ? null : () => _pay(amount),
+                    onPressed: cart.isEmpty ? null : () => _pay(amount, writeOff),
                   ),
                 ],
               ),

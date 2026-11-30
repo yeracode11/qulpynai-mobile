@@ -12,12 +12,16 @@ import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/providers.dart';
+import 'auth_controller.dart';
 
 /// 1h — 4-digit SMS code. Mock accepts `1234`.
 class OtpScreen extends ConsumerStatefulWidget {
-  const OtpScreen({super.key, required this.phone});
+  const OtpScreen({super.key, required this.phone, this.next});
 
   final String phone;
+
+  /// Route to open after sign-in, passed on from the login screen.
+  final String? next;
 
   @override
   ConsumerState<OtpScreen> createState() => _OtpScreenState();
@@ -63,16 +67,37 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     setState(() => _error = false);
     if (value.length < _length) return;
     setState(() => _checking = true);
-    final ok = await ref.read(authRepositoryProvider).verifyCode(widget.phone, value);
+    final AuthSession? session;
+    try {
+      session = await ref.read(authRepositoryProvider).verifyCode(widget.phone, value);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _checking = false);
+      _controller.clear();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.networkError)));
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _checking = false;
-      _error = !ok;
+      _error = session == null;
     });
-    if (ok) {
-      context.go('/home');
-    } else {
+    if (session == null) {
       _controller.clear();
+      return;
+    }
+    await ref.read(authProvider.notifier).signIn(session);
+    ref.invalidate(profileProvider);
+    if (!mounted) return;
+    final next = widget.next;
+    if (next != null && next.startsWith('/')) {
+      // Close the code and phone screens, then continue where the user was.
+      final router = GoRouter.of(context);
+      router.pop();
+      if (router.canPop()) router.pop();
+      router.push(next);
+    } else {
+      context.go('/home');
     }
   }
 

@@ -11,6 +11,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/providers.dart';
+import '../auth/auth_controller.dart';
 import '../cart/cart_controller.dart';
 import '../cart/cart_screen.dart';
 
@@ -176,7 +177,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(profile == null ? '' : context.tr(profile.name), style: AppText.ui(14)),
+                            Flexible(
+                              child: Text(
+                                profile == null ? '' : context.tr(profile.name),
+                                style: AppText.ui(14),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                             Text(profile == null ? '' : formatPhone(profile.phone), style: AppText.num(14, weight: FontWeight.w600)),
                           ],
                         ),
@@ -211,7 +219,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     Text(formatTenge(cart.total), style: AppText.num(22)),
                   ],
                 ),
-                PillButton(label: l10n.toPay, onPressed: cart.isEmpty ? null : () => context.push('/payment')),
+                PillButton(
+                  label: l10n.toPay,
+                  // Paying needs an account: unsigned users sign in first and come back here.
+                  onPressed: cart.isEmpty ? null : () => context.push(ref.read(isSignedInProvider) ? '/payment' : '/login?next=%2Fpayment'),
+                ),
               ],
             ),
           ],

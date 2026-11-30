@@ -1,3 +1,4 @@
+import '../../features/auth/auth_controller.dart';
 import '../mock/mock_data.dart';
 import '../models/models.dart';
 
@@ -87,8 +88,9 @@ class MockDeliveryRepository implements DeliveryRepository {
 abstract interface class OrdersRepository {
   Future<List<Order>> orders();
 
-  /// Places an order and returns its number.
-  Future<int> placeOrder({required int total, required List<OrderLine> lines});
+  /// Places an order and returns its number. [total] is what the customer
+  /// pays after [bonusUsed] bonuses were written off.
+  Future<int> placeOrder({required int total, required List<OrderLine> lines, int bonusUsed = 0});
 }
 
 class MockOrdersRepository implements OrdersRepository {
@@ -100,45 +102,50 @@ class MockOrdersRepository implements OrdersRepository {
   Future<List<Order>> orders() => Future.delayed(_latency, () => [..._placed.reversed, ...MockData.orders]);
 
   @override
-  Future<int> placeOrder({required int total, required List<OrderLine> lines}) => Future.delayed(const Duration(milliseconds: 800), () {
-    final number = 10483 + _placed.length;
-    _placed.add(
-      Order(
-        number: number,
-        total: total,
-        date: DateTime.now(),
-        status: OrderStatus.accepted,
-        itemsCount: lines.fold(0, (sum, l) => sum + l.qty),
-        etaMinutes: 45,
-        lines: lines,
-      ),
-    );
-    return number;
-  });
+  Future<int> placeOrder({required int total, required List<OrderLine> lines, int bonusUsed = 0}) =>
+      Future.delayed(const Duration(milliseconds: 800), () {
+        final number = 10483 + _placed.length;
+        MockProfileRepository._applyBonus(spent: bonusUsed, earned: MockData.bonusRules.earned(total));
+        _placed.add(
+          Order(
+            number: number,
+            total: total,
+            date: DateTime.now(),
+            status: OrderStatus.accepted,
+            itemsCount: lines.fold(0, (sum, l) => sum + l.qty),
+            etaMinutes: 45,
+            lines: lines,
+          ),
+        );
+        return number;
+      });
 }
 
 abstract interface class AuthRepository {
   Future<void> requestCode(String phone);
 
-  /// Returns true when the code is accepted.
-  Future<bool> verifyCode(String phone, String code);
+  /// Returns a session when the code is accepted, null when it's wrong.
+  Future<AuthSession?> verifyCode(String phone, String code);
 }
 
 class MockAuthRepository implements AuthRepository {
   const MockAuthRepository();
 
+  /// The only code the mock accepts. Shown on the OTP screen in mock mode.
   static const testCode = '1234';
 
   @override
   Future<void> requestCode(String phone) => Future.delayed(_latency);
 
   @override
-  Future<bool> verifyCode(String phone, String code) => Future.delayed(_latency, () => code == testCode);
+  Future<AuthSession?> verifyCode(String phone, String code) =>
+      Future.delayed(_latency, () => code == testCode ? AuthSession(token: 'mock-$phone', phone: phone) : null);
 }
 
 abstract interface class ProfileRepository {
   Future<UserProfile> me();
   Future<void> updateAddress(Address address);
+  Future<BonusRules> bonusRules();
 }
 
 class MockProfileRepository implements ProfileRepository {
@@ -150,7 +157,13 @@ class MockProfileRepository implements ProfileRepository {
   Future<UserProfile> me() => Future.delayed(_latency, () => _me);
 
   @override
-  Future<void> updateAddress(Address address) => Future.delayed(_latency, () {
-    _me = UserProfile(name: _me.name, phone: _me.phone, bonus: _me.bonus, address: address);
-  });
+  Future<void> updateAddress(Address address) => Future.delayed(_latency, () => _me = _me.copyWith(address: address));
+
+  @override
+  Future<BonusRules> bonusRules() => Future.delayed(_latency, () => MockData.bonusRules);
+
+  static void _applyBonus({required int spent, required int earned}) {
+    final balance = _me.bonus - spent;
+    _me = _me.copyWith(bonus: (balance < 0 ? 0 : balance) + earned);
+  }
 }

@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/storage/key_value_store.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/l10n.dart';
@@ -19,6 +21,13 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   // Only one slide is designed so far; the dots show the planned three.
   final int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Seen once is enough: next launches open on Home.
+    ProviderScope.containerOf(context, listen: false).read(keyValueStoreProvider).setString(StoreKeys.onboardingSeen, '1').ignore();
+  }
 
   @override
   Widget build(BuildContext context) {

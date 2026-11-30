@@ -1,12 +1,22 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Current app language: Russian or Kazakh.
-class LocaleNotifier extends Notifier<Locale> {
-  @override
-  Locale build() => const Locale('ru');
+import '../storage/key_value_store.dart';
 
-  void set(Locale locale) => state = locale;
+/// Current app language: Russian or Kazakh. Remembered between launches.
+class LocaleNotifier extends Notifier<Locale> {
+  static const _supported = {'ru', 'kk'};
+
+  @override
+  Locale build() {
+    final saved = ref.read(keyValueStoreProvider).getString(StoreKeys.locale);
+    return Locale(_supported.contains(saved) ? saved! : 'ru');
+  }
+
+  void set(Locale locale) {
+    state = locale;
+    ref.read(keyValueStoreProvider).setString(StoreKeys.locale, locale.languageCode).ignore();
+  }
 }
 
 final localeProvider = NotifierProvider<LocaleNotifier, Locale>(LocaleNotifier.new);

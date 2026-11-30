@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/storage/key_value_store.dart';
 import '../../data/mock/mock_data.dart';
 import '../../data/models/models.dart';
 
@@ -26,6 +29,53 @@ class CartLine {
 
   CartLine copyWith({int? qty}) =>
       CartLine(key: key, product: product, unitPrice: unitPrice, weightGrams: weightGrams, qty: qty ?? this.qty, note: note);
+
+  /// Saves the line with a small product snapshot (name, photo, price), so
+  /// the cart shows instantly on the next launch without a catalog request.
+  Map<String, Object?> toJson() => {
+    'key': key,
+    'unitPrice': unitPrice,
+    'weightGrams': weightGrams,
+    'qty': qty,
+    if (note != null) 'note': note,
+    'product': {
+      'id': product.id,
+      'categoryId': product.categoryId,
+      'name': {'ru': product.name.ru, 'kk': product.name.kk},
+      'price': product.price,
+      'weightGrams': product.weightGrams,
+      'image': product.image,
+    },
+  };
+
+  /// Returns null for a malformed entry, so one bad line never loses the cart.
+  static CartLine? tryFromJson(Object? json) {
+    if (json is! Map) return null;
+    final p = json['product'];
+    if (p is! Map) return null;
+    final name = p['name'];
+    final key = json['key'], unitPrice = json['unitPrice'], weight = json['weightGrams'], qty = json['qty'];
+    final id = p['id'], categoryId = p['categoryId'], price = p['price'], pWeight = p['weightGrams'], image = p['image'];
+    if (key is! String || unitPrice is! int || weight is! int || qty is! int || qty <= 0) return null;
+    if (id is! String || categoryId is! String || price is! int || pWeight is! int || image is! String) return null;
+    if (name is! Map || name['ru'] is! String || name['kk'] is! String) return null;
+    final note = json['note'];
+    return CartLine(
+      key: key,
+      product: Product(
+        id: id,
+        categoryId: categoryId,
+        name: LocalizedText(name['ru'] as String, name['kk'] as String),
+        price: price,
+        weightGrams: pWeight,
+        image: image,
+      ),
+      unitPrice: unitPrice,
+      weightGrams: weight,
+      qty: qty,
+      note: note is String ? note : null,
+    );
+  }
 }
 
 class CartState {
@@ -40,17 +90,32 @@ class CartState {
   int get total => subtotal + deliveryFee;
 }
 
-/// Local-only cart. Seeded with the items shown in the design so the
-/// cart/checkout screens aren't empty on first launch.
+/// On-device cart. Starts empty and is saved after every change, so it
+/// survives an app restart.
 class CartController extends Notifier<CartState> {
+  static const _maxQty = 99;
+
   @override
   CartState build() {
-    Product p(String id) => MockData.products.firstWhere((e) => e.id == id);
-    return CartState([
-      CartLine(key: '85-1195', product: p('85'), unitPrice: 8000, weightGrams: 1195, qty: 1),
-      CartLine(key: '148-110', product: p('148'), unitPrice: 1900, weightGrams: 110, qty: 2),
-      CartLine(key: '12-143', product: p('12'), unitPrice: 900, weightGrams: 143, qty: 4),
-    ]);
+    final raw = ref.read(keyValueStoreProvider).getString(StoreKeys.cart);
+    if (raw == null) return const CartState([]);
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const CartState([]);
+      return CartState([for (final e in list) ?CartLine.tryFromJson(e)]);
+    } on FormatException {
+      return const CartState([]);
+    }
+  }
+
+  @override
+  set state(CartState value) {
+    super.state = value;
+    final store = ref.read(keyValueStoreProvider);
+    final save = value.isEmpty
+        ? store.remove(StoreKeys.cart)
+        : store.setString(StoreKeys.cart, jsonEncode([for (final l in value.lines) l.toJson()]));
+    save.ignore();
   }
 
   void add(Product product, {ProductVariant? variant, int qty = 1, String? keySuffix, int? unitPrice, String? note}) {
@@ -59,7 +124,7 @@ class CartController extends Notifier<CartState> {
     final lines = [...state.lines];
     final i = lines.indexWhere((l) => l.key == key);
     if (i >= 0) {
-      lines[i] = lines[i].copyWith(qty: lines[i].qty + qty);
+      lines[i] = lines[i].copyWith(qty: (lines[i].qty + qty).clamp(1, _maxQty));
     } else {
       lines.add(
         CartLine(
@@ -67,7 +132,7 @@ class CartController extends Notifier<CartState> {
           product: product,
           unitPrice: unitPrice ?? variant?.price ?? product.price,
           weightGrams: weight,
-          qty: qty,
+          qty: qty.clamp(1, _maxQty),
           note: note,
         ),
       );
@@ -89,7 +154,7 @@ class CartController extends Notifier<CartState> {
       if (l.key != key) {
         lines.add(l);
       } else if (l.qty + delta > 0) {
-        lines.add(l.copyWith(qty: l.qty + delta));
+        lines.add(l.copyWith(qty: (l.qty + delta).clamp(1, _maxQty)));
       }
     }
     state = CartState(lines);

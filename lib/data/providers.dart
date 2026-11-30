@@ -27,3 +27,4 @@ final storesProvider = FutureProvider<List<Store>>((ref) => ref.watch(storesRepo
 final deliveryZonesProvider = FutureProvider<List<DeliveryZone>>((ref) => ref.watch(deliveryRepositoryProvider).zones());
 final ordersProvider = FutureProvider<List<Order>>((ref) => ref.watch(ordersRepositoryProvider).orders());
 final profileProvider = FutureProvider<UserProfile>((ref) => ref.watch(profileRepositoryProvider).me());
+final bonusRulesProvider = FutureProvider<BonusRules>((ref) => ref.watch(profileRepositoryProvider).bonusRules());

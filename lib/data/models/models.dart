@@ -190,10 +190,38 @@ class Review {
 class UserProfile {
   const UserProfile({required this.name, required this.phone, required this.bonus, required this.address});
 
+  UserProfile copyWith({int? bonus, Address? address}) =>
+      UserProfile(name: name, phone: phone, bonus: bonus ?? this.bonus, address: address ?? this.address);
+
   final LocalizedText name;
   final String phone;
   final int bonus;
   final Address address;
+}
+
+/// Loyalty rules: 1 bonus = 1 ₸. The customer can pay part of the goods
+/// (not delivery) with bonuses and earns a share of what they paid.
+class BonusRules {
+  const BonusRules({required this.maxSharePercent, required this.earnPercent, this.minOrder = 0});
+
+  /// Largest part of the goods subtotal that bonuses may cover, 0–100.
+  final int maxSharePercent;
+
+  /// Bonuses earned from the amount actually paid, 0–100.
+  final int earnPercent;
+
+  /// Goods subtotal below which bonuses can't be spent, tenge.
+  final int minOrder;
+
+  /// How many bonuses can go towards an order with this goods [subtotal].
+  int maxWriteOff({required int balance, required int subtotal}) {
+    if (subtotal <= 0 || subtotal < minOrder || balance <= 0) return 0;
+    final cap = subtotal * maxSharePercent ~/ 100;
+    return balance < cap ? balance : cap;
+  }
+
+  /// Bonuses credited for an order paid with [paid] tenge.
+  int earned(int paid) => paid <= 0 ? 0 : paid * earnPercent ~/ 100;
 }
 
 class Address {

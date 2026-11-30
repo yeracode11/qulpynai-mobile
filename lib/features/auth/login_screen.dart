@@ -12,7 +12,10 @@ import '../../data/providers.dart';
 
 /// 1g — sign in by phone number.
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.next});
+
+  /// Route to open after a successful sign-in (e.g. `/payment`); null goes home.
+  final String? next;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -31,12 +34,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String get _digits => _controller.text.replaceAll(RegExp(r'\D'), '');
 
   Future<void> _submit() async {
+    if (_sending) return;
     setState(() => _sending = true);
     final phone = '+7$_digits';
-    await ref.read(authRepositoryProvider).requestCode(phone);
+    try {
+      await ref.read(authRepositoryProvider).requestCode(phone);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.networkError)));
+      return;
+    }
     if (!mounted) return;
     setState(() => _sending = false);
-    context.push(Uri(path: '/otp', queryParameters: {'phone': phone}).toString());
+    context.push(Uri(path: '/otp', queryParameters: {'phone': phone, 'next': ?widget.next}).toString());
   }
 
   @override
