@@ -154,9 +154,16 @@ class _BentoTiles extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(l10n.customCake, style: AppText.heading(20, color: AppColors.redDark, height: 1.2)),
-                  const Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: ProductPhoto(asset: 'assets/images/product1.png', size: 110),
+                  // A big decorated cake, edge to edge, so the tile reads as "your own cake".
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: const AspectRatio(
+                        aspectRatio: 1.15,
+                        child: AppImage(src: 'assets/images/products/97.jpg', fit: BoxFit.cover),
+                      ),
+                    ),
                   ),
                   Text(
                     l10n.customCakeSub,
@@ -192,18 +199,21 @@ class _BentoTiles extends ConsumerWidget {
                     ],
                   ),
                 ),
-                _Tile(
-                  color: AppColors.red,
-                  minHeight: 96,
-                  onTap: () => context.go('/profile'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(l10n.bonuses, style: AppText.ui(12, color: const Color(0xE6FFFFFF))),
-                      const SizedBox(height: 18),
-                      Text(bonus == null ? '—' : formatThousands(bonus), style: AppText.num(26, color: AppColors.white)),
-                    ],
+                Expanded(
+                  // Fills down to the bottom of the taller custom-cake tile.
+                  child: _Tile(
+                    color: AppColors.red,
+                    minHeight: 96,
+                    onTap: () => context.go('/profile'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(l10n.bonuses, style: AppText.ui(12, color: const Color(0xE6FFFFFF))),
+                        const SizedBox(height: 18),
+                        Text(bonus == null ? '—' : formatThousands(bonus), style: AppText.num(26, color: AppColors.white)),
+                      ],
+                    ),
                   ),
                 ),
               ],
