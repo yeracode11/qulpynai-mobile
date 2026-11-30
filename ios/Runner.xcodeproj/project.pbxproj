@@ -158,6 +158,7 @@
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
+				5A1E0C1B2D9F4E7700A1B2C3 /* Remove static YandexMapsMobile.framework */,
 			);
 			buildRules = (
 			);
@@ -265,6 +266,21 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+		};
+		5A1E0C1B2D9F4E7700A1B2C3 /* Remove static YandexMapsMobile.framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Remove static YandexMapsMobile.framework";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# YandexMapsMobile (mapkit-ios-lite, Swift Package) is a static framework: it is already linked into Runner and its resources ship in a separate bundle. Xcode still copies it into Frameworks/, and installing on a device then fails with \"could not determine executable path for bundle\". Drop the copy.\nrm -rf \"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/YandexMapsMobile.framework\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
