@@ -17,19 +17,65 @@ import '../cart/cart_controller.dart';
 import '../favorites/favorites_controller.dart';
 
 /// 1d — product sheet: nutrition, tabs, sticky add-to-cart bar.
-class ProductScreen extends ConsumerWidget {
+///
+/// Swiping sideways goes to the next or previous product of the same
+/// category, in menu order.
+class ProductScreen extends ConsumerStatefulWidget {
   const ProductScreen({super.key, required this.productId});
 
   final String productId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProductScreen> createState() => _ProductScreenState();
+}
+
+class _ProductScreenState extends ConsumerState<ProductScreen> {
+  /// Product ids to swipe through, fixed once known so a menu refresh
+  /// doesn't move the page under the finger.
+  List<String>? _ids;
+  PageController? _pages;
+
+  @override
+  void dispose() {
+    _pages?.dispose();
+    super.dispose();
+  }
+
+  List<String>? _siblings() {
+    final categoryId = ref.watch(productProvider(widget.productId)).value?.categoryId;
+    if (categoryId == null) return null;
+    final ids = [for (final p in ref.watch(productsProvider(categoryId)).value ?? const <Product>[]) p.id];
+    return ids.contains(widget.productId) ? ids : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ids = _ids ??= _siblings();
+    if (ids == null || ids.length < 2) {
+      return Scaffold(body: _ProductPage(productId: widget.productId));
+    }
+    final pages = _pages ??= PageController(initialPage: ids.indexOf(widget.productId));
     return Scaffold(
-      body: AsyncView(
-        value: ref.watch(productProvider(productId)),
-        loadingHeight: double.infinity,
-        builder: (p) => _ProductBody(product: p),
+      body: PageView.builder(
+        controller: pages,
+        itemCount: ids.length,
+        itemBuilder: (_, i) => _ProductPage(key: ValueKey(ids[i]), productId: ids[i]),
       ),
+    );
+  }
+}
+
+class _ProductPage extends ConsumerWidget {
+  const _ProductPage({super.key, required this.productId});
+
+  final String productId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AsyncView(
+      value: ref.watch(productProvider(productId)),
+      loadingHeight: double.infinity,
+      builder: (p) => _ProductBody(product: p),
     );
   }
 }
