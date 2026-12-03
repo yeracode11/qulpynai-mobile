@@ -16,6 +16,7 @@ import '../../data/api/api_client.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/lang_switch.dart';
 import '../../core/widgets/visuals.dart';
+import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
 
@@ -26,7 +27,17 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
+    final cities = ref.watch(citiesProvider).value ?? const <City>[];
+    final city = cities.where((c) => c.id == ref.watch(cityIdProvider)).firstOrNull;
     final rows = [
+      // ORDR serves several cities; the menu and stores follow the one picked.
+      if (cities.length > 1)
+        (
+          Icons.location_city_outlined,
+          '${kk ? 'Қала' : 'Город'} · ${city == null ? '—' : context.tr(city.name)}',
+          () => _pickCity(context, ref, cities),
+        ),
       (Icons.shopping_bag_outlined, l10n.orders, () => context.go('/profile/orders')),
       (Icons.place_outlined, l10n.addresses, () => context.push('/address')),
       (Icons.favorite_border_rounded, l10n.favorites, () => context.push('/favorites')),
@@ -84,7 +95,14 @@ class ProfileScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 6,
                           children: [
-                            Text(name, style: AppText.heading(24)),
+                            Semantics(
+                              button: ref.watch(apiClientProvider) != null,
+                              child: GestureDetector(
+                                // With ORDR the name can be changed (profile/update).
+                                onTap: ref.watch(apiClientProvider) == null ? null : () => _editName(context, ref, hasName ? name : ''),
+                                child: Text(name, style: AppText.heading(24)),
+                              ),
+                            ),
                             if (hasName)
                               Text(
                                 formatPhone(user.phone),
@@ -212,5 +230,58 @@ class ProfileScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+Future<void> _pickCity(BuildContext context, WidgetRef ref, List<City> cities) async {
+  final current = ref.read(cityIdProvider);
+  final picked = await showModalBottomSheet<int>(
+    context: context,
+    builder: (c) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final city in cities)
+            ListTile(
+              title: Text(c.tr(city.name), style: AppText.ui(16)),
+              trailing: city.id == current ? const Icon(Icons.check_rounded, color: AppColors.red) : null,
+              onTap: () => Navigator.pop(c, city.id),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (picked != null) ref.read(cityIdProvider.notifier).set(picked);
+}
+
+Future<void> _editName(BuildContext context, WidgetRef ref, String current) async {
+  final kk = Localizations.localeOf(context).languageCode == 'kk';
+  final messenger = ScaffoldMessenger.of(context);
+  final controller = TextEditingController(text: current);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(kk ? 'Атыңыз' : 'Ваше имя'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        autofillHints: const [AutofillHints.givenName],
+        onSubmitted: (v) => Navigator.pop(c, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: Text(kk ? 'Болдырмау' : 'Отмена')),
+        TextButton(onPressed: () => Navigator.pop(c, controller.text), child: Text(kk ? 'Сақтау' : 'Сохранить')),
+      ],
+    ),
+  );
+  controller.dispose();
+  final trimmed = name?.trim() ?? '';
+  if (trimmed.isEmpty || trimmed == current) return;
+  try {
+    await ref.read(profileRepositoryProvider).updateName(trimmed);
+    ref.invalidate(profileProvider);
+  } on Exception {
+    messenger.showSnackBar(SnackBar(content: Text(kk ? 'Сақталмады' : 'Не сохранилось')));
   }
 }

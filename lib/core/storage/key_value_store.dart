@@ -58,4 +58,7 @@ abstract final class StoreKeys {
 
   /// ORDR guest cart token (`POST cart/guest`); dropped once the guest signs in.
   static const cartToken = 'ordr.cartToken';
+
+  /// ORDR city id picked by the customer.
+  static const cityId = 'ordr.cityId';
 }

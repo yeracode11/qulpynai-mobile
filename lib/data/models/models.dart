@@ -5,6 +5,14 @@ export '../../core/geo/geo.dart' show GeoPoint;
 
 export 'localized_text.dart';
 
+/// A city the menu can be shown for (ORDR `cities`).
+class City {
+  const City({required this.id, required this.name});
+
+  final int id;
+  final LocalizedText name;
+}
+
 /// Colour family of a category tile; the UI maps it to brand colours.
 enum CategoryTone { red, teal, cream, green, white }
 
@@ -37,6 +45,52 @@ class ProductVariant {
   final int price;
 }
 
+/// One choice in a [ModifierGroup], e.g. "With inscription" (+500 ₸).
+class ModifierOption {
+  const ModifierOption({
+    required this.id,
+    required this.name,
+    this.priceDelta = 0,
+    this.isDefault = false,
+    this.inStock = true,
+    this.commentEnabled = false,
+    this.commentRequired = false,
+  });
+
+  final int id;
+  final LocalizedText name;
+  final int priceDelta;
+  final bool isDefault;
+  final bool inStock;
+
+  /// The option takes text from the customer, e.g. the cake inscription.
+  final bool commentEnabled;
+  final bool commentRequired;
+}
+
+/// A choice on the product card (sauce, size, inscription).
+class ModifierGroup {
+  const ModifierGroup({
+    required this.id,
+    required this.name,
+    required this.options,
+    this.single = true,
+    this.required = false,
+    this.minSelect = 0,
+    this.maxSelect = 1,
+  });
+
+  final int id;
+  final LocalizedText name;
+  final List<ModifierOption> options;
+  final bool single;
+
+  /// Required groups need [minSelect]…[maxSelect] picks; optional ones may stay empty.
+  final bool required;
+  final int minSelect;
+  final int maxSelect;
+}
+
 class Product {
   const Product({
     required this.id,
@@ -53,6 +107,8 @@ class Product {
     this.storage = const LocalizedText.same(''),
     this.nutrition,
     this.variants = const [],
+    this.modifierGroups = const [],
+    this.hasModifiers = false,
   });
 
   final String id;
@@ -69,6 +125,12 @@ class Product {
   final LocalizedText storage;
   final Nutrition? nutrition;
   final List<ProductVariant> variants;
+
+  /// Options picked before adding to the cart (ORDR products only).
+  final List<ModifierGroup> modifierGroups;
+
+  /// Has options to pick on the card before adding (groups may not be loaded yet).
+  final bool hasModifiers;
 }
 
 class CakeSize {
@@ -172,7 +234,9 @@ class Store {
   }
 }
 
-enum OrderStatus { accepted, baking, onTheWay, delivered }
+/// The tracker shows the first four as steps; [cancelled] covers ORDR's
+/// Cancelled and Expired (not paid in time).
+enum OrderStatus { accepted, baking, onTheWay, delivered, cancelled }
 
 class OrderLine {
   const OrderLine(this.productId, this.qty);
@@ -183,6 +247,7 @@ class OrderLine {
 
 class Order {
   const Order({
+    this.id,
     required this.number,
     required this.total,
     required this.date,
@@ -195,6 +260,9 @@ class Order {
   /// What was ordered: product id and quantity. Used for thumbnails and "Repeat".
   final List<OrderLine> lines;
 
+  /// Server id for requests (ORDR order id); null for the mocks.
+  final String? id;
+
   final int number;
   final int total;
   final DateTime date;
@@ -202,7 +270,7 @@ class Order {
   final int itemsCount;
   final int? etaMinutes;
 
-  bool get isActive => status != OrderStatus.delivered;
+  bool get isActive => status != OrderStatus.delivered && status != OrderStatus.cancelled;
 }
 
 class Review {
@@ -218,8 +286,8 @@ class Review {
 class UserProfile {
   const UserProfile({required this.name, required this.phone, required this.bonus, required this.address});
 
-  UserProfile copyWith({int? bonus, Address? address}) =>
-      UserProfile(name: name, phone: phone, bonus: bonus ?? this.bonus, address: address ?? this.address);
+  UserProfile copyWith({int? bonus, Address? address, LocalizedText? name}) =>
+      UserProfile(name: name ?? this.name, phone: phone, bonus: bonus ?? this.bonus, address: address ?? this.address);
 
   final LocalizedText name;
   final String phone;

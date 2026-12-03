@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/storage/key_value_store.dart';
 import '../features/auth/auth_controller.dart';
 import 'api/api_client.dart';
 import 'models/models.dart';
@@ -7,22 +10,65 @@ import 'ordr/ordr_auth.dart';
 import 'ordr/ordr_repositories.dart';
 import 'repositories/repositories.dart';
 
+/// ORDR city whose menu and branches the app shows; saved on the device.
+class CityIdNotifier extends Notifier<int> {
+  @override
+  int build() => int.tryParse(ref.read(keyValueStoreProvider).getString(StoreKeys.cityId) ?? '') ?? ordrCityId;
+
+  void set(int id) {
+    if (id == state) return;
+    state = id;
+    unawaited(ref.read(keyValueStoreProvider).setString(StoreKeys.cityId, '$id'));
+  }
+}
+
+final cityIdProvider = NotifierProvider<CityIdNotifier, int>(CityIdNotifier.new);
+
+/// Store picked for pickup (tapped in the stores list or on the map).
+class PickupStoreNotifier extends Notifier<String?> {
+  @override
+  String? build() {
+    ref.watch(cityIdProvider);
+    return null;
+  }
+
+  void set(String? id) => state = id;
+}
+
+final pickupStoreIdProvider = NotifierProvider<PickupStoreNotifier, String?>(PickupStoreNotifier.new);
+
+/// The pickup store: the one picked, else the first in the list.
+final pickupStoreProvider = FutureProvider<Store?>((ref) async {
+  final stores = await ref.watch(storesProvider.future);
+  final id = ref.watch(pickupStoreIdProvider);
+  return stores.where((s) => s.id == id).firstOrNull ?? stores.firstOrNull;
+});
+
+/// Cities to choose from; empty in mock mode (Almaty only).
+final citiesProvider = FutureProvider<List<City>>((ref) async {
+  final api = ref.watch(apiClientProvider);
+  return api == null ? const [] : OrdrCities(api).cities();
+});
+
 // Repositories: swap the mock for a real implementation here.
-// With API_BASE_URL set, menu, stores, sign-in and profile come from ORDR;
-// delivery zones and orders are still mocks.
+// With API_BASE_URL set, everything the ORDR API covers comes from ORDR;
+// banners, reviews, the cake builder and delivery zones are still mocks.
 final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
   final api = ref.watch(apiClientProvider);
-  return api == null ? const MockCatalogRepository() : OrdrCatalogRepository(api);
+  return api == null ? const MockCatalogRepository() : OrdrCatalogRepository(api, cityId: ref.watch(cityIdProvider));
 });
 final storesRepositoryProvider = Provider<StoresRepository>((ref) {
   final api = ref.watch(apiClientProvider);
-  return api == null ? const MockStoresRepository() : OrdrStoresRepository(api);
+  return api == null ? const MockStoresRepository() : OrdrStoresRepository(api, cityId: ref.watch(cityIdProvider));
 });
 final deliveryRepositoryProvider = Provider<DeliveryRepository>((ref) => const MockDeliveryRepository());
-final ordersRepositoryProvider = Provider<OrdersRepository>((ref) => const MockOrdersRepository());
+final ordersRepositoryProvider = Provider<OrdersRepository>((ref) {
+  final api = ref.watch(apiClientProvider);
+  return api == null ? const MockOrdersRepository() : OrdrOrdersRepository(api);
+});
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final api = ref.watch(apiClientProvider);
-  return api == null ? const MockAuthRepository() : OrdrAuthRepository(api);
+  return api == null ? const MockAuthRepository() : OrdrAuthRepository(api, cityId: ref.watch(cityIdProvider));
 });
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
   final api = ref.watch(apiClientProvider);
@@ -44,10 +90,20 @@ final cakeSizesProvider = FutureProvider<List<CakeSize>>((ref) => ref.watch(cata
 final cakeAddonsProvider = FutureProvider<List<CakeAddon>>((ref) => ref.watch(catalogRepositoryProvider).cakeAddons());
 final storesProvider = FutureProvider<List<Store>>((ref) => ref.watch(storesRepositoryProvider).stores());
 final deliveryZonesProvider = FutureProvider<List<DeliveryZone>>((ref) => ref.watch(deliveryRepositoryProvider).zones());
-final ordersProvider = FutureProvider<List<Order>>((ref) => ref.watch(ordersRepositoryProvider).orders());
+final ordersProvider = FutureProvider<List<Order>>((ref) async {
+  if (ref.watch(apiClientProvider) != null) ref.watch(authProvider);
+  final orders = await ref.watch(ordersRepositoryProvider).orders();
+  // ORDR status is polled: while an order is on its way, refresh every 15 s.
+  if (ref.read(apiClientProvider) != null && orders.any((o) => o.isActive)) {
+    final timer = Timer(const Duration(seconds: 15), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+  }
+  return orders;
+});
 final profileProvider = FutureProvider<UserProfile>((ref) {
-  // Reload on sign-in and sign-out; ORDR answers 401 to a guest.
-  ref.watch(authProvider);
+  // With ORDR, reload on sign-in and sign-out (a guest gets 401); the mock
+  // profile doesn't depend on the session.
+  if (ref.watch(apiClientProvider) != null) ref.watch(authProvider);
   return ref.watch(profileRepositoryProvider).me();
 });
 final bonusRulesProvider = FutureProvider<BonusRules>((ref) => ref.watch(profileRepositoryProvider).bonusRules());

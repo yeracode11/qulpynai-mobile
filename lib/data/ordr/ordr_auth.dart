@@ -125,5 +125,8 @@ class OrdrProfileRepository implements ProfileRepository {
   Future<void> updateAddress(Address address) async => _address = address;
 
   @override
+  Future<void> updateName(String name) => _api.post('profile/update', body: {'name': name});
+
+  @override
   Future<BonusRules> bonusRules() => fallback.bonusRules();
 }

@@ -6,6 +6,47 @@ import '../../core/storage/key_value_store.dart';
 import '../../data/mock/mock_data.dart';
 import '../../data/models/models.dart';
 
+/// An option picked in a product's modifier group (ORDR `selected_modifiers`),
+/// e.g. "With inscription" plus the text to write on the cake.
+class SelectedModifier {
+  const SelectedModifier({required this.groupId, required this.optionId, this.name = '', this.priceDelta = 0, this.comment});
+
+  final int groupId;
+  final int optionId;
+
+  /// Option name for the cart line, in the language it was picked in.
+  final String name;
+  final int priceDelta;
+  final String? comment;
+
+  Map<String, Object?> toJson() => {
+    'group_id': groupId,
+    'option_id': optionId,
+    if (comment != null && comment!.isNotEmpty) 'comment': comment,
+  };
+
+  Map<String, Object?> toStorage() => {...toJson(), 'name': name, 'priceDelta': priceDelta};
+
+  static SelectedModifier? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final group = json['group_id'], option = json['option_id'];
+    if (group is! int || option is! int) return null;
+    return SelectedModifier(
+      groupId: group,
+      optionId: option,
+      name: json['name'] is String ? json['name']! as String : '',
+      priceDelta: json['priceDelta'] is int ? json['priceDelta']! as int : (json['price_delta'] as num?)?.toInt() ?? 0,
+      comment: json['comment'] is String ? json['comment']! as String : null,
+    );
+  }
+
+  /// Modifiers of a server cart or order line.
+  static List<SelectedModifier> listFromServer(Object? json) => json is List ? [for (final m in json) ?tryParse(m)] : const [];
+
+  /// Part of the cart line key: the same cake with another text is another line.
+  String get key => '$groupId.$optionId${comment == null || comment!.isEmpty ? '' : ':${comment.hashCode}'}';
+}
+
 /// One line in the cart. [key] separates the same product in different
 /// variants (e.g. 750 g vs 2 kg Medovik, or a custom cake configuration).
 class CartLine {
@@ -16,6 +57,7 @@ class CartLine {
     required this.weightGrams,
     required this.qty,
     this.note,
+    this.modifiers = const [],
   });
 
   final String key;
@@ -25,10 +67,20 @@ class CartLine {
   final int qty;
   final String? note;
 
+  /// Options picked on the product card; [unitPrice] already includes them.
+  final List<SelectedModifier> modifiers;
+
   int get total => unitPrice * qty;
 
-  CartLine copyWith({int? qty}) =>
-      CartLine(key: key, product: product, unitPrice: unitPrice, weightGrams: weightGrams, qty: qty ?? this.qty, note: note);
+  CartLine copyWith({int? qty}) => CartLine(
+    key: key,
+    product: product,
+    unitPrice: unitPrice,
+    weightGrams: weightGrams,
+    qty: qty ?? this.qty,
+    note: note,
+    modifiers: modifiers,
+  );
 
   /// Saves the line with a small product snapshot (name, photo, price), so
   /// the cart shows instantly on the next launch without a catalog request.
@@ -38,6 +90,7 @@ class CartLine {
     'weightGrams': weightGrams,
     'qty': qty,
     if (note != null) 'note': note,
+    if (modifiers.isNotEmpty) 'modifiers': [for (final m in modifiers) m.toStorage()],
     'product': {
       'id': product.id,
       'categoryId': product.categoryId,
@@ -74,6 +127,7 @@ class CartLine {
       weightGrams: weight,
       qty: qty,
       note: note is String ? note : null,
+      modifiers: SelectedModifier.listFromServer(json['modifiers']),
     );
   }
 }
@@ -118,9 +172,18 @@ class CartController extends Notifier<CartState> {
     save.ignore();
   }
 
-  void add(Product product, {ProductVariant? variant, int qty = 1, String? keySuffix, int? unitPrice, String? note}) {
+  void add(
+    Product product, {
+    ProductVariant? variant,
+    int qty = 1,
+    String? keySuffix,
+    int? unitPrice,
+    String? note,
+    List<SelectedModifier> modifiers = const [],
+  }) {
     final weight = variant?.weightGrams ?? product.weightGrams;
-    final key = '${product.id}-${keySuffix ?? weight}';
+    final mods = modifiers.isEmpty ? '' : '-${modifiers.map((m) => m.key).join('+')}';
+    final key = '${product.id}-${keySuffix ?? weight}$mods';
     final lines = [...state.lines];
     final i = lines.indexWhere((l) => l.key == key);
     if (i >= 0) {
@@ -130,14 +193,21 @@ class CartController extends Notifier<CartState> {
         CartLine(
           key: key,
           product: product,
-          unitPrice: unitPrice ?? variant?.price ?? product.price,
+          unitPrice: unitPrice ?? (variant?.price ?? product.price) + modifiers.fold(0, (s, m) => s + m.priceDelta),
           weightGrams: weight,
           qty: qty.clamp(1, _maxQty),
-          note: note,
+          note: note ?? (modifiers.isEmpty ? null : _describe(modifiers)),
+          modifiers: modifiers,
         ),
       );
     }
     state = CartState(lines);
+  }
+
+  /// "With inscription «Happy birthday»" for the cart line.
+  static String? _describe(List<SelectedModifier> modifiers) {
+    final texts = [for (final m in modifiers) ?(m.comment?.isNotEmpty ?? false) ? m.comment : null];
+    return texts.isEmpty ? null : texts.join(', ');
   }
 
   void increment(String key) => _update(key, 1);

@@ -52,6 +52,8 @@ class _StoresScreenState extends ConsumerState<StoresScreen> {
   /// Lowers the list and flies the map to [store].
   Future<void> _show(Store store) async {
     setState(() => _selected = store.id);
+    // Also the store for pickup at checkout.
+    ref.read(pickupStoreIdProvider.notifier).set(store.id);
     if (_sheet.isAttached && _sheet.size > .32) {
       unawaited(_sheet.animateTo(.3, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic));
     }

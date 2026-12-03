@@ -52,8 +52,64 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
 
   ProductVariant get _current => p.variants.isEmpty ? ProductVariant(weightGrams: p.weightGrams, price: p.price) : p.variants[_variant];
 
+  /// Picked options by group id (ORDR modifier groups), defaults first.
+  late final Map<int, Set<int>> _picked = {
+    for (final g in p.modifierGroups)
+      g.id: {
+        for (final o in g.options)
+          if (o.isDefault && o.inStock) o.id,
+      },
+  };
+
+  /// Text for options that take one (the cake inscription), by option id.
+  final Map<int, TextEditingController> _comments = {};
+
+  TextEditingController _comment(int optionId) => _comments.putIfAbsent(optionId, () => TextEditingController()..addListener(_refresh));
+
+  void _refresh() => setState(() {});
+
+  @override
+  void dispose() {
+    for (final c in _comments.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _toggle(ModifierGroup g, ModifierOption o) => setState(() {
+    final picked = _picked[g.id]!;
+    if (picked.contains(o.id)) {
+      picked.remove(o.id);
+    } else {
+      if (g.single || picked.length >= g.maxSelect) picked.clear();
+      picked.add(o.id);
+    }
+  });
+
+  List<SelectedModifier> get _modifiers => [
+    for (final g in p.modifierGroups)
+      for (final o in g.options)
+        if (_picked[g.id]!.contains(o.id))
+          SelectedModifier(
+            groupId: g.id,
+            optionId: o.id,
+            name: context.tr(o.name),
+            priceDelta: o.priceDelta,
+            comment: o.commentEnabled ? _comment(o.id).text.trim() : null,
+          ),
+  ];
+
+  /// Required groups have enough picks and required texts are filled in.
+  bool get _complete => p.modifierGroups.every((g) {
+    final picked = _picked[g.id]!;
+    if (g.required && picked.length < (g.minSelect < 1 ? 1 : g.minSelect)) return false;
+    return g.options.every((o) => !picked.contains(o.id) || !o.commentRequired || _comment(o.id).text.trim().isNotEmpty);
+  });
+
+  int get _unitPrice => _current.price + _modifiers.fold(0, (s, m) => s + m.priceDelta);
+
   void _add() {
-    ref.read(cartProvider.notifier).add(p, variant: _current, qty: _qty);
+    ref.read(cartProvider.notifier).add(p, variant: _current, qty: _qty, modifiers: _modifiers);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.addedToCart), duration: const Duration(seconds: 1)));
     context.pop();
   }
@@ -140,6 +196,44 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                             ),
                         ],
                       ),
+                    for (final g in p.modifierGroups)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 10,
+                        children: [
+                          Text(g.required ? '${context.tr(g.name)} *' : context.tr(g.name), style: AppText.ui(15, weight: FontWeight.w700)),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final o in g.options)
+                                if (o.inStock)
+                                  QChip(
+                                    label: o.priceDelta > 0 ? '${context.tr(o.name)} +${formatTenge(o.priceDelta)}' : context.tr(o.name),
+                                    selected: _picked[g.id]!.contains(o.id),
+                                    selectedColor: AppColors.ink,
+                                    onTap: () => _toggle(g, o),
+                                  ),
+                            ],
+                          ),
+                          for (final o in g.options)
+                            if (o.commentEnabled && _picked[g.id]!.contains(o.id))
+                              TextField(
+                                controller: _comment(o.id),
+                                maxLength: 60,
+                                textCapitalization: TextCapitalization.sentences,
+                                style: AppText.ui(14, weight: FontWeight.w500),
+                                decoration: InputDecoration(
+                                  hintText: context.tr(o.name),
+                                  filled: true,
+                                  fillColor: AppColors.bg,
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                                ),
+                              ),
+                        ],
+                      ),
                     if (p.nutrition case final n?) _NutritionCard(n: n),
                     _Tabs(
                       labels: tabs,
@@ -208,7 +302,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                     onDecrement: () => setState(() => _qty = _qty > 1 ? _qty - 1 : 1),
                   ),
                   Expanded(
-                    child: PillButton(label: l10n.addToCart, trailing: formatTenge(_current.price * _qty), onPressed: _add),
+                    child: PillButton(label: l10n.addToCart, trailing: formatTenge(_unitPrice * _qty), onPressed: _complete ? _add : null),
                   ),
                 ],
               ),

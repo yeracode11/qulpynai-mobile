@@ -16,6 +16,11 @@ import 'visuals.dart';
 
 void addToCartWithToast(BuildContext context, WidgetRef ref, Product p) {
   HapticFeedback.lightImpact();
+  // Options (size, inscription) are picked on the product card first.
+  if (p.hasModifiers) {
+    context.push('/product/${p.id}');
+    return;
+  }
   ref.read(cartProvider.notifier).add(p);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

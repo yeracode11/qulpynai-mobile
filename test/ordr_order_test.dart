@@ -1,0 +1,185 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
+import 'package:qulpynai_mobile/data/api/api_client.dart';
+import 'package:qulpynai_mobile/data/models/models.dart';
+import 'package:qulpynai_mobile/data/ordr/ordr_cart.dart';
+import 'package:qulpynai_mobile/data/ordr/ordr_mappers.dart';
+import 'package:qulpynai_mobile/data/ordr/ordr_problems.dart';
+import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
+import 'package:qulpynai_mobile/features/cart/cart_controller.dart';
+
+const _cake = Product(id: '71', categoryId: '7', name: LocalizedText.same('Павлова'), price: 750, weightGrams: 39);
+
+void main() {
+  late List<http.Request> requests;
+  late http.Response Function(String path, Map<String, Object?> body) answer;
+  late ProviderContainer container;
+
+  setUp(() {
+    requests = [];
+    container = ProviderContainer(
+      overrides: [
+        keyValueStoreProvider.overrideWithValue(MemoryStore()),
+        initialSessionProvider.overrideWithValue(const AuthSession(token: 't', phone: '+77001234567')),
+        apiClientProvider.overrideWith(
+          (ref) => ApiClient(
+            baseUrl: 'https://api.ordr.kz/api/v2/external/',
+            token: () => ref.read(authProvider)?.token,
+            language: () => 'ru',
+            httpClient: MockClient((r) async {
+              requests.add(r);
+              final body = r.body.isEmpty ? const <String, Object?>{} : jsonDecode(r.body) as Map<String, Object?>;
+              return answer(r.url.path.split('/external/').last, body);
+            }),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+  });
+
+  http.Response ok(Object? data) => http.Response(jsonEncode({'data': data}), 200, headers: {'content-type': 'application/json'});
+  http.Response refused(String key, Map<String, Object?> meta) => http.Response(
+    jsonEncode({
+      'error': {'message': key, 'meta': meta},
+    }),
+    400,
+    headers: {'content-type': 'application/json'},
+  );
+
+  Map<String, Object?> cart({List<Object?> problems = const []}) => {
+    'user': {
+      'mode': 'pickup',
+      'payment': {'payment_method': 'kaspi', 'payment_type_id': 'k1'},
+    },
+    'terminal_id': 1,
+    'items': <Object?>[],
+    'totals': {'subtotal': 1250, 'total': 1250, 'bonus': 0, 'payable': 1250},
+    'payment_methods': [
+      {'payment_type_id': 'k1', 'method': 'kaspi', 'name': <String, Object?>{}, 'fallback_name': 'Kaspi', 'available': true},
+      {
+        'payment_type_id': 'c1',
+        'method': 'cash',
+        'name': {'ru': 'Наличные', 'kk': 'Қолма-қол'},
+        'available': false,
+      },
+    ],
+    'problems': problems,
+  };
+
+  test('the inscription goes to ORDR as a modifier with its text', () async {
+    answer = (path, body) => ok(cart());
+    container.read(ordrCartSyncProvider);
+    container
+        .read(cartProvider.notifier)
+        .add(
+          _cake,
+          modifiers: const [SelectedModifier(groupId: 4, optionId: 10, name: 'С надписью', priceDelta: 500, comment: 'С днём рождения')],
+        );
+    final line = container.read(cartProvider).lines.single;
+    expect((line.unitPrice, line.note), (1250, 'С днём рождения'));
+    await container.read(ordrCartSyncProvider.notifier).push();
+    final save = requests.lastWhere((r) => r.url.path.endsWith('cart/items/save'));
+    expect((jsonDecode(save.body) as Map)['items'], [
+      {
+        'line_id': line.key,
+        'product_id': 71,
+        'quantity': 1,
+        'selected_modifiers': [
+          {'group_id': 4, 'option_id': 10, 'comment': 'С днём рождения'},
+        ],
+      },
+    ]);
+  });
+
+  test('checkout choices are saved and payment methods parsed', () async {
+    answer = (path, body) => ok(cart());
+    final server = await container.read(ordrCartSyncProvider.notifier).update({'mode': 'pickup', 'terminal_id': 1});
+    final sent = requests.lastWhere((r) => r.url.path.endsWith('cart/checkout/update'));
+    expect(jsonDecode(sent.body), {'mode': 'pickup', 'terminal_id': 1});
+    expect((server!.mode, server.paymentTypeId, server.totals.payable), ('pickup', 'k1', 1250));
+    expect(
+      [for (final m in server.paymentMethods) (m.name.ru, m.name.kk, m.available)],
+      [('Kaspi', 'Kaspi', true), ('Наличные', 'Қолма-қол', false)],
+    );
+  });
+
+  test('a placed order empties the cart and says how to pay', () async {
+    answer = (path, body) => switch (path) {
+      'order/create' => ok({
+        'id': '01JD8Z',
+        'order_number': 18362,
+        'status': 'AwaitingPayment',
+        'payment': {'flow': 'redirect', 'url': 'https://pay.example/1'},
+      }),
+      _ => ok(cart()),
+    };
+    container.read(ordrCartSyncProvider);
+    container.read(cartProvider.notifier).add(_cake);
+    final order = await container.read(ordrCartSyncProvider.notifier).createOrder();
+    expect((order.id, order.number, order.flow, order.paymentUrl?.host), ('01JD8Z', 18362, 'redirect', 'pay.example'));
+    expect(container.read(cartProvider).isEmpty, isTrue);
+  });
+
+  test('a refused order brings its problems', () async {
+    answer = (path, body) => switch (path) {
+      'order/create' => refused('delivery.below_min_order', {
+        'problems': [
+          {
+            'key': 'delivery.below_min_order',
+            'meta': {'shortfall': 600},
+          },
+        ],
+      }),
+      _ => ok(cart()),
+    };
+    container.read(cartProvider.notifier).add(_cake);
+    await expectLater(
+      container.read(ordrCartSyncProvider.notifier).createOrder(),
+      throwsA(isA<OrderRefused>().having((e) => OrdrProblems.text(e.problems.first, 'ru'), 'text', contains('600'))),
+    );
+    expect(container.read(cartProvider).isEmpty, isFalse);
+  });
+
+  test('ORDR orders map to the tracker steps', () {
+    final now = DateTime.utc(2026, 12, 3, 9);
+    final o = OrdrMappers.order({
+      'id': '01JD8Z',
+      'order_number': 18362,
+      'status': 'OnWay',
+      'created_at': '2026-12-03T13:12:00+05:00',
+      'estimated_at': '2026-12-03T14:15:00+05:00',
+      'total': 11200,
+      'items': [
+        {'product_id': 12, 'quantity': 2},
+        {'product_id': 45, 'quantity': 1},
+      ],
+    }, now: now);
+    expect((o.id, o.number, o.status, o.itemsCount, o.etaMinutes, o.isActive), ('01JD8Z', 18362, OrderStatus.onTheWay, 3, 15, true));
+    expect(OrdrMappers.orderStatus('Expired'), OrderStatus.cancelled);
+    expect(OrdrMappers.orderStatus('CookingStarted'), OrderStatus.baking);
+  });
+
+  test('modifier groups are read from the product card', () {
+    final groups = OrdrMappers.modifierGroups([
+      {
+        'id': 4,
+        'name': 'Надпись',
+        'type': 'single',
+        'required': false,
+        'min_select': 1,
+        'max_select': 1,
+        'options': [
+          {'id': 10, 'name': 'С надписью', 'price_delta': 500, 'comment_enabled': true, 'comment_required': true, 'in_stock': true},
+        ],
+      },
+    ], null);
+    final o = groups.single.options.single;
+    expect((groups.single.name.ru, o.priceDelta, o.commentEnabled, o.commentRequired), ('Надпись', 500, true, true));
+  });
+}

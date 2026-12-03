@@ -61,6 +61,10 @@ class OrdrCatalogRepository implements CatalogRepository {
         for (final c in (ru['categories'] as List?)?.whereType<Map<String, Object?>>() ?? const <Map<String, Object?>>[])
           if (c['parent_id'] != null) '${c['id']}': '${c['parent_id']}',
       },
+      withModifiers: {
+        for (final p in (ru['products'] as List?)?.whereType<Map<String, Object?>>() ?? const <Map<String, Object?>>[])
+          if (p['has_modifiers'] == true) '${p['id']}',
+      },
       popular: OrdrMappers.popularIds(ru),
       upsell: OrdrMappers.upsellIds(ru),
     );
@@ -97,10 +101,18 @@ class OrdrCatalogRepository implements CatalogRepository {
 
   @override
   Future<Product> product(String id) async {
-    final p = (await _load()).byId[id];
+    final menu = await _load();
+    final p = menu.byId[id];
     if (p == null) throw ApiException('product $id not in menu', statusCode: 404);
-    return p;
+    if (!menu.withModifiers.contains(id)) return p;
+    // The menu only says a product has options; the card has the groups.
+    final cached = _cards[id];
+    if (cached != null) return cached;
+    final (ru, kk) = await _bothLanguages<Map<String, Object?>>(_api, 'menu/product', {'id': id, 'city_id': '$cityId'});
+    return _cards[id] = OrdrMappers.product(ru, kk);
   }
+
+  final Map<String, Product> _cards = {};
 
   @override
   Future<List<Promo>> promos() => fallback.promos();
@@ -125,6 +137,7 @@ class _Menu {
     required this.byId,
     required this.categoryIdsOf,
     required this.parentOf,
+    required this.withModifiers,
     required this.popular,
     required this.upsell,
   });
@@ -134,6 +147,7 @@ class _Menu {
   final Map<String, Product> byId;
   final Map<String, Set<String>> categoryIdsOf;
   final Map<String, String> parentOf;
+  final Set<String> withModifiers;
   final List<String> popular;
   final List<String> upsell;
 
@@ -152,5 +166,63 @@ class OrdrStoresRepository implements StoresRepository {
   Future<List<Store>> stores() async {
     final (ru, kk) = await _bothLanguages<List<Object?>>(_api, 'terminals', {'city_id': '$cityId'});
     return OrdrMappers.stores(ru, kk, now: _clock());
+  }
+}
+
+/// Order history from ORDR (`orders`): orders from every channel —
+/// app, website, call centre — newest first.
+class OrdrOrdersRepository implements OrdersRepository {
+  OrdrOrdersRepository(this._api);
+
+  final ApiClient _api;
+
+  @override
+  Future<List<Order>> orders() async {
+    final json = await _api.get('orders', query: {'per_page': '50'});
+    final data = json is Map ? json['data'] : null;
+    if (data is! List) throw const ApiException('unexpected response from orders');
+    return [for (final o in data.whereType<Map<String, Object?>>()) OrdrMappers.order(o, now: DateTime.now())];
+  }
+
+  /// Checkout goes through `OrdrCartSync.createOrder`; this is the plain
+  /// fallback with the same server call.
+  @override
+  Future<int> placeOrder({required int total, required List<OrderLine> lines, int bonusUsed = 0}) async {
+    final json = await _api.post('order/create');
+    final data = json is Map && json['data'] is Map ? json['data']! as Map : const {};
+    return (data['order_number'] as num?)?.toInt() ?? 0;
+  }
+}
+
+/// Cities from ORDR (`cities`).
+class OrdrCities {
+  const OrdrCities(this._api);
+
+  final ApiClient _api;
+
+  Future<List<City>> cities() async {
+    final (ru, kk) = await _bothLanguages<List<Object?>>(_api, 'cities', const {});
+    final kkById = {for (final c in kk?.whereType<Map<String, Object?>>() ?? const <Map<String, Object?>>[]) c['id']: c};
+    return [
+      for (final c in ru.whereType<Map<String, Object?>>())
+        if (c['active'] != false && c['id'] is num)
+          City(id: (c['id']! as num).toInt(), name: LocalizedText('${c['name'] ?? ''}', '${kkById[c['id']]?['name'] ?? c['name'] ?? ''}')),
+    ];
+  }
+}
+
+/// Address for a point on the map (`geocode/reverse`).
+class OrdrGeocoder {
+  const OrdrGeocoder(this._api);
+
+  final ApiClient _api;
+
+  /// Street and house at [p]; null when nothing is found. `hasHouse` false
+  /// means only the street is known and the house number must be asked.
+  Future<({String address, bool hasHouse})?> reverse(GeoPoint p) async {
+    final json = await _api.get('geocode/reverse?coordinates%5B%5D=${p.lat}&coordinates%5B%5D=${p.lng}');
+    final d = json is Map ? json['data'] : null;
+    if (d is! Map || d['address'] is! String) return null;
+    return (address: d['address']! as String, hasHouse: d['has_house'] == true);
   }
 }

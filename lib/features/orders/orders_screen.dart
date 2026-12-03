@@ -13,6 +13,8 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
+import '../../data/api/api_client.dart';
+import '../../data/ordr/ordr_cart.dart';
 import '../../data/providers.dart';
 import '../cart/cart_controller.dart';
 
@@ -222,10 +224,45 @@ List<String> _images(WidgetRef ref, Order order) {
 }
 
 /// Puts everything from a past order back in the cart and opens the cart.
+/// With ORDR the server rebuilds the cart from the order (`cart/repeat`),
+/// replacing what was in it, so a non-empty cart asks first.
 Future<void> repeatOrder(BuildContext context, WidgetRef ref, Order order) async {
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
   final message = context.l10n.repeatAdded;
+  final sync = ref.read(ordrCartSyncProvider.notifier);
+  if (sync.enabled && order.id != null) {
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
+    if (!ref.read(cartProvider).isEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          content: Text(kk ? 'Себеттегі тауарлар осы тапсырыспен ауыстырылады' : 'Товары в корзине заменятся этим заказом'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(kk ? 'Жоқ' : 'Отмена')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(kk ? 'Ауыстыру' : 'Заменить')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    try {
+      final skipped = await sync.repeat(order.id!);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(skipped.isEmpty ? message : '$message. ${kk ? 'Сатылымда жоқ' : 'Сейчас не продаются'}: ${skipped.join(', ')}'),
+          ),
+        );
+      router.push('/cart');
+    } on ApiException {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(kk ? 'Тапсырысты қайталау мүмкін болмады' : 'Не получилось повторить заказ')));
+    }
+    return;
+  }
   final all = await ref.read(productsProvider(null).future);
   final byId = {for (final p in all) p.id: p};
   final cart = ref.read(cartProvider.notifier);

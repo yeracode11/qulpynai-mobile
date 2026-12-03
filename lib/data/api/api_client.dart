@@ -23,10 +23,14 @@ const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');
 
 /// A request that failed. [statusCode] is null when the server wasn't reached.
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.meta = const {}});
 
+  /// ORDR error key, e.g. `delivery.out_of_zone`, or a plain message.
   final String message;
   final int? statusCode;
+
+  /// ORDR `error.meta`, e.g. `{"problems": [...]}` for a refused order.
+  final Map<String, Object?> meta;
 
   bool get isUnauthorized => statusCode == 401;
   bool get isNetwork => statusCode == null;
@@ -160,7 +164,10 @@ class ApiClient {
           : json is Map
           ? (json['detail'] ?? json['message'] ?? error ?? json['errors'])
           : null;
-      throw ApiException(detail?.toString() ?? 'HTTP ${response.statusCode}', statusCode: response.statusCode);
+      final meta = error is Map && error['meta'] is Map<String, Object?>
+          ? error['meta']! as Map<String, Object?>
+          : const <String, Object?>{};
+      throw ApiException(detail?.toString() ?? 'HTTP ${response.statusCode}', statusCode: response.statusCode, meta: meta);
     }
     return json;
   }

@@ -216,6 +216,9 @@ class MockAuthRepository implements AuthRepository {
 abstract interface class ProfileRepository {
   Future<UserProfile> me();
   Future<void> updateAddress(Address address);
+
+  /// Saves the customer's name (ORDR `profile/update`).
+  Future<void> updateName(String name);
   Future<BonusRules> bonusRules();
 }
 
@@ -229,6 +232,9 @@ class MockProfileRepository implements ProfileRepository {
 
   @override
   Future<void> updateAddress(Address address) => Future.delayed(_latency, () => _me = _me.copyWith(address: address));
+
+  @override
+  Future<void> updateName(String name) => Future.delayed(_latency, () => _me = _me.copyWith(name: LocalizedText.same(name)));
 
   @override
   Future<BonusRules> bonusRules() => Future.delayed(_latency, () => MockData.bonusRules);

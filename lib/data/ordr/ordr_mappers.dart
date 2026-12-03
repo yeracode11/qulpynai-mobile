@@ -48,7 +48,37 @@ abstract final class OrdrMappers {
       description: _text(ru['description'], kk?['description']),
       composition: _text(ru['ingredients'], kk?['ingredients']),
       nutrition: nutrition(ru['nutrition']),
+      modifierGroups: modifierGroups(ru['modifier_groups'], kk?['modifier_groups']),
+      hasModifiers: ru['has_modifiers'] == true,
     );
+  }
+
+  /// `modifier_groups` of a product card (`menu/product`).
+  static List<ModifierGroup> modifierGroups(Object? ru, Object? kk) {
+    final kkGroups = {for (final g in _list(kk)) g['id']: g};
+    return [
+      for (final g in _list(ru))
+        ModifierGroup(
+          id: _int(g['id']) ?? 0,
+          name: _text(g['name'], kkGroups[g['id']]?['name']),
+          single: g['type'] != 'multiple',
+          required: g['required'] == true,
+          minSelect: _int(g['min_select']) ?? 0,
+          maxSelect: _int(g['max_select']) ?? 1,
+          options: [
+            for (final o in _list(g['options']))
+              ModifierOption(
+                id: _int(o['id']) ?? 0,
+                name: _text(o['name'], _list(kkGroups[g['id']]?['options']).where((k) => k['id'] == o['id']).firstOrNull?['name']),
+                priceDelta: _int(o['price_delta']) ?? 0,
+                isDefault: o['is_default'] == true,
+                inStock: o['in_stock'] != false,
+                commentEnabled: o['comment_enabled'] == true,
+                commentRequired: o['comment_required'] == true,
+              ),
+          ],
+        ),
+    ];
   }
 
   /// Weight in grams from `measure` ({value, unit}); `weight` alone is
@@ -94,6 +124,36 @@ abstract final class OrdrMappers {
     if (upsells is! Map) return const [];
     return {for (final ids in upsells.values) ...?(ids is List ? ids.map((id) => '$id') : null)}.toList();
   }
+
+  /// ORDR order (7.1) as the app's [Order]. Minutes left come from
+  /// `estimated_at`; cancelled and unpaid-in-time orders become
+  /// [OrderStatus.cancelled].
+  static Order order(Map<String, Object?> o, {required DateTime now}) {
+    final items = _list(o['items']);
+    final estimated = DateTime.tryParse('${o['estimated_at'] ?? ''}');
+    final status = orderStatus('${o['status'] ?? ''}');
+    final left = estimated?.difference(now).inMinutes;
+    return Order(
+      id: '${o['id']}',
+      number: _int(o['order_number']) ?? 0,
+      total: _int(o['total']) ?? 0,
+      date: DateTime.tryParse('${o['created_at'] ?? ''}')?.toLocal() ?? now,
+      status: status,
+      itemsCount: items.fold(0, (sum, i) => sum + (_int(i['quantity']) ?? 0)),
+      etaMinutes: status == OrderStatus.onTheWay || status == OrderStatus.baking ? (left != null && left > 0 ? left : null) : null,
+      lines: [for (final i in items) OrderLine('${i['product_id']}', _int(i['quantity']) ?? 1)],
+    );
+  }
+
+  /// ORDR status (7.3) → the four tracker steps.
+  static OrderStatus orderStatus(String s) => switch (s) {
+    'CookingStarted' || 'CookingCompleted' || 'Waiting' => OrderStatus.baking,
+    'OnWay' => OrderStatus.onTheWay,
+    'Delivered' || 'Served' || 'Closed' => OrderStatus.delivered,
+    'Cancelled' || 'Expired' => OrderStatus.cancelled,
+    // AwaitingPayment, New, Unconfirmed, WaitCooking, ReadyForCooking, Error
+    _ => OrderStatus.accepted,
+  };
 
   /// Pickup branches as stores. Opening hours are today's, from `work_days`
   /// (day_of_week 1 = Monday, as [DateTime.weekday]).

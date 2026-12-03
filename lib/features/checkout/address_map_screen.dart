@@ -13,8 +13,10 @@ import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
+import '../../data/api/api_client.dart';
 import '../../data/mock/mock_data.dart';
 import '../../data/models/models.dart';
+import '../../data/ordr/ordr_repositories.dart';
 import '../../data/providers.dart';
 
 /// 1m — pick the delivery point on the Yandex map and check it against the
@@ -51,6 +53,27 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
         );
     if (!mounted) return;
     setState(() => _moved = false);
+    ref.invalidate(profileProvider);
+  }
+
+  /// With ORDR, names the street under the pin (`geocode/reverse`). When
+  /// the house is found the address is taken as is; otherwise the "check
+  /// the street" hint stays so the customer adds the number.
+  Future<void> _lookUp(GeoPoint p, Address current) async {
+    final api = ref.read(apiClientProvider);
+    if (api == null) return;
+    final ({String address, bool hasHouse})? found;
+    try {
+      found = await OrdrGeocoder(api).reverse(p);
+    } on ApiException {
+      return;
+    }
+    if (found == null || !mounted || _point != p) return;
+    await ref
+        .read(profileRepositoryProvider)
+        .updateAddress(Address(street: LocalizedText.same(found.address), apartment: current.apartment, floor: current.floor, location: p));
+    if (!mounted) return;
+    setState(() => _moved = !found!.hasHouse);
     ref.invalidate(profileProvider);
   }
 
@@ -100,11 +123,14 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                     zones: zones,
                     controller: _map,
                     onCameraMove: () => setState(() => _moving = true),
-                    onCameraIdle: (p) => setState(() {
-                      _moving = false;
-                      _point = p;
-                      _moved = address.location == null || distanceKm(p, address.location!) > .03;
-                    }),
+                    onCameraIdle: (p) {
+                      setState(() {
+                        _moving = false;
+                        _point = p;
+                        _moved = address.location == null || distanceKm(p, address.location!) > .03;
+                      });
+                      if (_moved) unawaited(_lookUp(p, address));
+                    },
                     fallback: const _FallbackMap(),
                   ),
           ),

@@ -6,6 +6,7 @@ import '../../core/storage/key_value_store.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/cart/cart_controller.dart';
 import '../api/api_client.dart';
+import '../models/localized_text.dart';
 import '../providers.dart';
 
 /// Server totals in tenge (ORDR cart `totals`).
@@ -31,14 +32,67 @@ class CartTotals {
   final int payable;
 }
 
+/// Something that stops the order, e.g. `delivery.below_min_order` with
+/// `{"shortfall": 600}`.
+class CartProblem {
+  const CartProblem(this.key, [this.meta = const {}]);
+
+  final String key;
+  final Map<String, Object?> meta;
+}
+
+/// A way to pay offered for this cart (ORDR `payment_methods`).
+class PaymentOption {
+  const PaymentOption({required this.typeId, required this.method, required this.name, required this.available, this.fee = 0});
+
+  final String typeId;
+
+  /// `kaspi`, `card`, `cash`, …
+  final String method;
+  final LocalizedText name;
+
+  /// False when the sum is above this method's limit.
+  final bool available;
+  final int fee;
+}
+
+/// Promo code state; [message] is ORDR's own text for the customer.
+class CouponState {
+  const CouponState({required this.code, required this.applied, this.message, this.discount = 0});
+
+  final String code;
+  final bool applied;
+  final String? message;
+  final int discount;
+}
+
 /// The cart as ORDR calculated it. While [problems] isn't empty the order
 /// can't be placed; the first one is the hint under the button.
 class ServerCart {
-  const ServerCart({required this.totals, required this.problems, required this.unavailable});
+  const ServerCart({
+    required this.totals,
+    required this.problems,
+    required this.unavailable,
+    this.mode,
+    this.terminalId,
+    this.scheduledAt,
+    this.paymentMethod,
+    this.paymentTypeId,
+    this.paymentMethods = const [],
+    this.coupon,
+    this.leftToFreeDelivery,
+    this.estimateMinutes,
+    this.items = const [],
+  });
 
   static ServerCart fromJson(Map<String, Object?> d) {
-    final t = d['totals'] is Map ? d['totals']! as Map : const {};
+    Map<Object?, Object?> map(Object? v) => v is Map ? v : const {};
+    final t = map(d['totals']);
     int n(String k) => (t[k] as num?)?.toInt() ?? 0;
+    final user = map(d['user']);
+    final payment = map(user['payment']);
+    final delivery = map(d['delivery']);
+    final coupon = d['coupon'];
     return ServerCart(
       totals: CartTotals(
         subtotal: n('subtotal'),
@@ -50,25 +104,117 @@ class ServerCart {
       ),
       problems: [
         for (final p in (d['problems'] as List?) ?? const [])
-          if (p is Map && p['key'] is String) p['key']! as String,
+          if (p is Map && p['key'] is String)
+            CartProblem(p['key']! as String, p['meta'] is Map<String, Object?> ? p['meta']! as Map<String, Object?> : const {}),
       ],
       unavailable: {
         for (final i in (d['items'] as List?) ?? const [])
           if (i is Map && i['available'] == false) '${i['line_id']}': '${i['reason'] ?? ''}',
       },
+      items: [for (final i in (d['items'] as List?) ?? const []) ?i is Map<String, Object?> ? i : null],
+      mode: user['mode'] as String?,
+      terminalId: (d['terminal_id'] as num?)?.toInt(),
+      scheduledAt: user['scheduled_at'] as String?,
+      paymentMethod: payment['payment_method'] as String?,
+      paymentTypeId: payment['payment_type_id'] as String?,
+      paymentMethods: [
+        for (final m in (d['payment_methods'] as List?) ?? const [])
+          if (m is Map && m['payment_type_id'] is String)
+            PaymentOption(
+              typeId: m['payment_type_id']! as String,
+              method: '${m['method'] ?? ''}',
+              name: _name(m['name'], m['fallback_name']),
+              available: m['available'] != false,
+              fee: (m['fee'] as num?)?.toInt() ?? 0,
+            ),
+      ],
+      coupon: coupon is Map && coupon['code'] is String
+          ? CouponState(
+              code: coupon['code']! as String,
+              applied: coupon['applied'] == true,
+              message: coupon['message'] as String?,
+              discount: (coupon['discount'] as num?)?.toInt() ?? 0,
+            )
+          : null,
+      leftToFreeDelivery: (delivery['left_to_free'] as num?)?.toInt(),
+      estimateMinutes: (delivery['estimate_minutes'] as num?)?.toInt(),
     );
   }
 
-  final CartTotals totals;
+  /// `{"ru": "Kaspi"}` or a plain string; the test stand sends `{}` plus
+  /// `fallback_name`.
+  static LocalizedText _name(Object? name, Object? fallback) {
+    final fb = fallback is String ? fallback : '';
+    if (name is String && name.isNotEmpty) return LocalizedText.same(name);
+    if (name is Map) {
+      final ru = name['ru'] is String && (name['ru'] as String).isNotEmpty ? name['ru'] as String : fb;
+      final kk = name['kk'] is String && (name['kk'] as String).isNotEmpty ? name['kk'] as String : ru;
+      return LocalizedText(ru, kk);
+    }
+    return LocalizedText.same(fb);
+  }
 
-  /// Problem keys by importance, e.g. `delivery.below_min_order`.
-  final List<String> problems;
+  final CartTotals totals;
+  final List<CartProblem> problems;
 
   /// Lines that can't be ordered now: line id → reason key.
   final Map<String, String> unavailable;
+
+  /// Raw `items` (product_id, quantity, …), used to rebuild the device cart.
+  final List<Map<String, Object?>> items;
+
+  /// `delivery`, `pickup` or `express`; null until chosen.
+  final String? mode;
+  final int? terminalId;
+  final String? scheduledAt;
+  final String? paymentMethod;
+  final String? paymentTypeId;
+  final List<PaymentOption> paymentMethods;
+  final CouponState? coupon;
+
+  /// How much more to add for free delivery; null means don't show.
+  final int? leftToFreeDelivery;
+  final int? estimateMinutes;
 }
 
-/// Keeps the ORDR cart in step with the on-device cart.
+/// Bonus block of the cart (`cart/loyalty`).
+class CartLoyalty {
+  const CartLoyalty({required this.enabled, required this.balance, required this.willEarn, this.maxSpend, this.applied = 0, this.reason});
+
+  final bool enabled;
+  final int balance;
+
+  /// Credited for this order.
+  final int willEarn;
+
+  /// Most bonuses that can go to this order; null when spending isn't allowed.
+  final int? maxSpend;
+  final int applied;
+  final String? reason;
+}
+
+/// An order ORDR just accepted, with what to do about payment.
+class PlacedOrder {
+  const PlacedOrder({required this.id, required this.number, required this.flow, this.paymentUrl});
+
+  final String id;
+  final int number;
+
+  /// `redirect` (open [paymentUrl]), `pull` (Kaspi bill), `immediate`
+  /// (pay on delivery/pickup).
+  final String flow;
+  final Uri? paymentUrl;
+}
+
+/// Order refused by ORDR; [problems] has the whole list, first is the main one.
+class OrderRefused implements Exception {
+  const OrderRefused(this.problems);
+
+  final List<CartProblem> problems;
+}
+
+/// Keeps the ORDR cart in step with the on-device cart and carries the
+/// checkout to an order.
 ///
 /// The device cart stays the source the screens draw from; every change is
 /// sent to `cart/items/save` a second after the last tap, and the answer
@@ -103,6 +249,8 @@ class OrdrCartSync extends Notifier<ServerCart?> {
     return null;
   }
 
+  bool get enabled => _api != null;
+
   KeyValueStore get _store => ref.read(keyValueStoreProvider);
 
   void _schedule() {
@@ -110,15 +258,25 @@ class OrdrCartSync extends Notifier<ServerCart?> {
     _timer = Timer(debounce, () => unawaited(push()));
   }
 
+  /// Device cart lines as ORDR items.
+  List<Map<String, Object?>> _items() => [
+    for (final l in ref.read(cartProvider).lines)
+      if (int.tryParse(l.product.id) case final id?)
+        {
+          'line_id': l.key,
+          'product_id': id,
+          'quantity': l.qty,
+          if (l.modifiers.isNotEmpty) 'selected_modifiers': [for (final m in l.modifiers) m.toJson()],
+        },
+  ];
+
   /// Sends the whole device cart. Errors are kept quiet: the next change
   /// sends it again.
   Future<void> push() async {
+    _timer?.cancel();
     final api = _api;
     if (api == null) return;
-    final items = [
-      for (final l in ref.read(cartProvider).lines)
-        if (int.tryParse(l.product.id) case final id?) {'line_id': l.key, 'product_id': id, 'quantity': l.qty},
-    ];
+    final items = _items();
     final signedIn = ref.read(authProvider) != null;
     try {
       if (!signedIn && _store.getString(StoreKeys.cartToken) == null) {
@@ -128,36 +286,130 @@ class OrdrCartSync extends Notifier<ServerCart?> {
         if (token is! String) return;
         await _store.setString(StoreKeys.cartToken, token);
       }
-      final answer = await api.post('cart/items/save', body: {'items': items});
-      _accept(answer, signedIn: signedIn);
+      _accept(await api.post('cart/items/save', body: {'items': items}), signedIn: signedIn);
     } on ApiException {
       return;
     }
   }
 
+  /// Saves checkout choices (`cart/checkout/update`): only the given
+  /// fields change, null erases one. Returns the recalculated cart.
+  Future<ServerCart?> update(Map<String, Object?> fields) async {
+    final api = _api;
+    if (api == null) return null;
+    if (_timer?.isActive ?? false) await push();
+    _accept(await api.post('cart/checkout/update', body: fields), signedIn: ref.read(authProvider) != null);
+    return state;
+  }
+
+  /// Fetches the cart as the server has it now.
+  Future<ServerCart?> refresh() async {
+    final api = _api;
+    if (api == null) return null;
+    _accept(await api.get('cart'), signedIn: ref.read(authProvider) != null);
+    return state;
+  }
+
+  Future<CartLoyalty?> loyalty() async {
+    final api = _api;
+    if (api == null) return null;
+    final json = await api.get('cart/loyalty');
+    final d = json is Map && json['data'] is Map ? json['data']! as Map : const {};
+    final spend = d['spend'] is Map ? d['spend']! as Map : null;
+    return CartLoyalty(
+      enabled: d['enabled'] == true,
+      balance: (d['balance'] as num?)?.toInt() ?? 0,
+      willEarn: (d['bonuses'] as num?)?.toInt() ?? 0,
+      maxSpend: (spend?['max'] as num?)?.toInt(),
+      applied: (spend?['applied'] as num?)?.toInt() ?? 0,
+      reason: d['reason'] as String?,
+    );
+  }
+
+  /// Places the order from the server cart (`order/create`). A repeated
+  /// call for the same cart returns the same order. On success the device
+  /// cart is emptied, as the server's is.
+  Future<PlacedOrder> createOrder() async {
+    final api = _api!;
+    await push();
+    Object? json;
+    for (var attempt = 0; ; attempt++) {
+      try {
+        json = await api.post('order/create');
+        break;
+      } on ApiException catch (e) {
+        // Still being created on the server: ask again in a moment.
+        if (attempt < 3 && (e.message == 'order.in_progress' || e.message == 'availability.busy')) {
+          await Future<void>.delayed(const Duration(seconds: 2));
+          continue;
+        }
+        if (e.statusCode == 400) {
+          final problems = [
+            for (final p in (e.meta['problems'] as List?) ?? const [])
+              if (p is Map && p['key'] is String)
+                CartProblem(p['key']! as String, p['meta'] is Map<String, Object?> ? p['meta']! as Map<String, Object?> : const {}),
+          ];
+          throw OrderRefused(problems.isEmpty ? [CartProblem(e.message, e.meta)] : problems);
+        }
+        rethrow;
+      }
+    }
+    final d = json is Map && json['data'] is Map ? json['data']! as Map : const {};
+    final payment = d['payment'] is Map ? d['payment']! as Map : const {};
+    ref.read(cartProvider.notifier).clear();
+    _timer?.cancel();
+    state = null;
+    return PlacedOrder(
+      id: '${d['id']}',
+      number: (d['order_number'] as num?)?.toInt() ?? 0,
+      flow: '${payment['flow'] ?? 'immediate'}',
+      paymentUrl: payment['url'] is String ? Uri.tryParse(payment['url']! as String) : null,
+    );
+  }
+
+  /// "Repeat order": the server cart becomes that order (replacing what was
+  /// there) and the device cart follows it. Returns what's no longer sold.
+  Future<List<String>> repeat(String orderId) async {
+    final api = _api!;
+    final json = await api.post('cart/repeat', body: {'order_id': orderId});
+    _accept(json, signedIn: true);
+    final d = json is Map && json['data'] is Map ? json['data']! as Map : const {};
+    await _adopt(state?.items ?? const [], replace: true);
+    return [
+      for (final s in (d['skipped'] as List?) ?? const [])
+        if (s is Map && s['name'] is String) s['name']! as String,
+    ];
+  }
+
   Future<void> _afterSignIn() async {
     final api = _api;
     if (api == null) return;
-    final cart = ref.read(cartProvider.notifier);
     if (!ref.read(cartProvider).isEmpty) return push();
     try {
       // With the guest token still attached, this also moves the guest cart.
-      final answer = await api.get('cart');
-      _accept(answer, signedIn: true);
-      final items = answer is Map && answer['data'] is Map ? (answer['data'] as Map)['items'] : null;
-      if (items is! List || !ref.read(cartProvider).isEmpty) return;
-      final catalog = ref.read(catalogRepositoryProvider);
-      for (final i in items.whereType<Map<Object?, Object?>>()) {
-        final qty = (i['quantity'] as num?)?.toInt() ?? 0;
-        if (qty <= 0) continue;
-        try {
-          cart.add(await catalog.product('${i['product_id']}'), qty: qty);
-        } on Exception {
-          continue; // no longer in the menu
-        }
-      }
+      _accept(await api.get('cart'), signedIn: true);
+      if (ref.read(cartProvider).isEmpty) await _adopt(state?.items ?? const []);
     } on ApiException {
       return;
+    }
+  }
+
+  /// Puts server [items] into the device cart.
+  Future<void> _adopt(List<Map<String, Object?>> items, {bool replace = false}) async {
+    final cart = ref.read(cartProvider.notifier);
+    final catalog = ref.read(catalogRepositoryProvider);
+    final lines = <(Object?, int, List<SelectedModifier>)>[
+      for (final i in items)
+        if (((i['quantity'] as num?)?.toInt() ?? 0) > 0)
+          (i['product_id'], (i['quantity']! as num).toInt(), SelectedModifier.listFromServer(i['modifiers'])),
+    ];
+    if (replace) cart.clear();
+    for (final (id, qty, modifiers) in lines) {
+      try {
+        cart.add(await catalog.product('$id'), qty: qty, modifiers: modifiers);
+      } on Exception {
+        continue; // no longer in the menu
+      }
     }
   }
 

@@ -176,7 +176,7 @@ void main() {
       });
       final cart = container.read(ordrCartSyncProvider)!;
       expect(cart.totals.payable, 1500);
-      expect(cart.problems, ['cart.mode_required']);
+      expect([for (final p in cart.problems) p.key], ['cart.mode_required']);
     });
 
     test('after sign-in the server cart fills an empty device cart and the guest token goes', () async {
