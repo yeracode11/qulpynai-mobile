@@ -51,17 +51,14 @@ class BonusQrTile extends ConsumerWidget {
           style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2),
         ),
         const SizedBox(height: 12),
+        // No white card: the code sits right on the tile colour.
         AspectRatio(
           aspectRatio: 1,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(16)),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: phone == null
-                  ? const Center(child: Icon(Icons.qr_code_2_rounded, size: 64, color: AppColors.inkSoft))
-                  : ExcludeSemantics(child: _Qr(data: bonusQrData(phone))),
-            ),
-          ),
+          child: phone == null
+              ? const Center(child: Icon(Icons.qr_code_2_rounded, size: 64, color: AppColors.inkSoft))
+              : ExcludeSemantics(
+                  child: _Qr(data: bonusQrData(phone), background: Color(0x00000000)),
+                ),
         ),
       ],
     );
@@ -69,15 +66,16 @@ class BonusQrTile extends ConsumerWidget {
 }
 
 class _Qr extends StatelessWidget {
-  const _Qr({required this.data});
+  const _Qr({required this.data, this.background = AppColors.white});
 
   final String data;
+  final Color background;
 
   @override
   Widget build(BuildContext context) => QrImageView(
     data: data,
     padding: EdgeInsets.zero,
-    backgroundColor: AppColors.white,
+    backgroundColor: background,
     eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: AppColors.ink),
     dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: AppColors.ink),
   );
