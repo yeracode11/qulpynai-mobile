@@ -45,21 +45,21 @@ class BonusQrTile extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(l10n.bonusCard, style: AppText.heading(20, color: AppColors.redDark, height: 1.2)),
-        const SizedBox(height: 6),
-        Text(
-          phone == null ? l10n.bonusCardSignIn : l10n.bonusCardSub,
-          style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2),
+        const SizedBox(height: 10),
+        // Kept small so the tile is no taller than the two on the right;
+        // the sheet opened on tap shows it large with the hint.
+        Center(
+          child: SizedBox.square(
+            dimension: 112,
+            child: phone == null
+                ? const Icon(Icons.qr_code_2_rounded, size: 72, color: AppColors.inkSoft)
+                : ExcludeSemantics(child: _Qr(data: bonusQrData(phone), background: const Color(0x00000000))),
+          ),
         ),
-        const SizedBox(height: 12),
-        // No white card: the code sits right on the tile colour.
-        AspectRatio(
-          aspectRatio: 1,
-          child: phone == null
-              ? const Center(child: Icon(Icons.qr_code_2_rounded, size: 64, color: AppColors.inkSoft))
-              : ExcludeSemantics(
-                  child: _Qr(data: bonusQrData(phone), background: Color(0x00000000)),
-                ),
-        ),
+        if (phone == null) ...[
+          const SizedBox(height: 6),
+          Text(l10n.bonusCardSignIn, style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2)),
+        ],
       ],
     );
   }
