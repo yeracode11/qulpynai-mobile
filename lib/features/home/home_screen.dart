@@ -185,11 +185,18 @@ class _BentoTiles extends ConsumerWidget {
                     onTap: () => context.go('/profile'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(l10n.bonuses, style: AppText.ui(12, color: const Color(0xE6FFFFFF))),
-                        const SizedBox(height: 18),
-                        Text(bonus == null ? '—' : formatThousands(bonus), style: AppText.num(26, color: AppColors.white)),
+                        // The balance sits in the middle of the tile.
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              bonus == null ? '—' : formatThousands(bonus),
+                              style: AppText.num(26, color: AppColors.white),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
                       ],
                     ),
                   ),
