@@ -15,6 +15,7 @@ import '../../core/widgets/lang_switch.dart';
 import '../../core/widgets/product_widgets.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/providers.dart';
+import 'bonus_card.dart';
 import 'promo_carousel.dart';
 
 /// Home tab. Renders one of the three design directions (1a / 1b / 1c).
@@ -148,46 +149,7 @@ class _BentoTiles extends ConsumerWidget {
         spacing: 12,
         children: [
           Expanded(
-            child: _Tile(
-              color: AppColors.redSoft,
-              onTap: () => context.push('/custom-cake'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.customCake, style: AppText.heading(20, color: AppColors.redDark, height: 1.2)),
-                  const SizedBox(height: 6),
-                  Text(
-                    l10n.customCakeSub,
-                    style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2),
-                  ),
-                  const SizedBox(height: 10),
-                  // Cut-out cake standing on the tile on a soft shadow, shown whole.
-                  Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      FractionallySizedBox(
-                        widthFactor: .9,
-                        child: Container(
-                          height: 12,
-                          margin: const EdgeInsets.only(bottom: 4),
-                          decoration: const BoxDecoration(
-                            borderRadius: BorderRadius.all(Radius.elliptical(80, 6)),
-                            boxShadow: [BoxShadow(color: Color(0x4DA3242A), blurRadius: 14, spreadRadius: -1)],
-                          ),
-                        ),
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 6),
-                        child: AspectRatio(
-                          aspectRatio: 480 / 453,
-                          child: AppImage(src: 'assets/images/custom_cake.png', fit: BoxFit.contain),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            child: _Tile(color: AppColors.redSoft, onTap: () => openBonusCard(context, ref), child: const BonusQrTile()),
           ),
           Expanded(
             child: Column(
@@ -216,7 +178,7 @@ class _BentoTiles extends ConsumerWidget {
                   ),
                 ),
                 Expanded(
-                  // Fills down to the bottom of the taller custom-cake tile.
+                  // Fills down to the bottom of the taller bonus card tile.
                   child: _Tile(
                     color: AppColors.red,
                     minHeight: 96,
