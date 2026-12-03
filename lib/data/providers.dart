@@ -1,11 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'api/api_client.dart';
 import 'models/models.dart';
+import 'ordr/ordr_repositories.dart';
 import 'repositories/repositories.dart';
 
 // Repositories: swap the mock for a real implementation here.
-final catalogRepositoryProvider = Provider<CatalogRepository>((ref) => const MockCatalogRepository());
-final storesRepositoryProvider = Provider<StoresRepository>((ref) => const MockStoresRepository());
+// With API_BASE_URL set, menu and stores come from ORDR; the rest are still mocks.
+final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
+  final api = ref.watch(apiClientProvider);
+  return api == null ? const MockCatalogRepository() : OrdrCatalogRepository(api);
+});
+final storesRepositoryProvider = Provider<StoresRepository>((ref) {
+  final api = ref.watch(apiClientProvider);
+  return api == null ? const MockStoresRepository() : OrdrStoresRepository(api);
+});
 final deliveryRepositoryProvider = Provider<DeliveryRepository>((ref) => const MockDeliveryRepository());
 final ordersRepositoryProvider = Provider<OrdersRepository>((ref) => const MockOrdersRepository());
 final authRepositoryProvider = Provider<AuthRepository>((ref) => const MockAuthRepository());

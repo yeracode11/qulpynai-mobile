@@ -9,9 +9,16 @@ import '../../core/state/app_state.dart';
 import '../../features/auth/auth_controller.dart';
 
 /// Backend address, set at build time:
-/// `flutter run --dart-define=API_BASE_URL=https://api.example.kz`.
+/// `flutter run --dart-define=API_BASE_URL=https://api.ordr.kz/api/v2/external/`.
 /// Empty means the app runs on mock repositories.
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+/// ORDR application key (`ordr_…`), sent as `X-Api-Key` on every request.
+/// Passed at build time with `--dart-define=ORDR_API_KEY=…`, never committed.
+const ordrApiKey = String.fromEnvironment('ORDR_API_KEY');
+
+/// App version for the `X-App-Version` header, e.g. `0.1.0`.
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');
 
 /// A request that failed. [statusCode] is null when the server wasn't reached.
 class ApiException implements Exception {
@@ -35,6 +42,7 @@ class ApiClient {
     required this.baseUrl,
     required this.token,
     required this.language,
+    this.apiKey = '',
     this.onUnauthorized,
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 20),
@@ -43,17 +51,23 @@ class ApiClient {
   final String baseUrl;
   final Duration timeout;
 
+  /// Sent as `X-Api-Key` when not empty.
+  final String apiKey;
+
   /// Current bearer token, null when signed out.
   final String? Function() token;
 
-  /// `ru` or `kk`, sent as Accept-Language.
+  /// `ru` or `kk`, sent as Accept-Language and Content-Language
+  /// (ORDR picks the language of names and addresses from the latter).
   final String Function() language;
 
   /// Called on HTTP 401 (expired or revoked token).
   final void Function()? onUnauthorized;
   final http.Client _http;
 
-  Future<Object?> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
+  /// [language] overrides the app language for this one request, e.g. to
+  /// fetch the menu in both `ru` and `kk`.
+  Future<Object?> get(String path, {Map<String, String>? query, String? language}) => _send('GET', path, query: query, language: language);
 
   Future<Object?> post(String path, {Object? body}) => _send('POST', path, body: body);
 
@@ -61,12 +75,18 @@ class ApiClient {
 
   Future<Object?> delete(String path) => _send('DELETE', path);
 
-  Future<Object?> _send(String method, String path, {Map<String, String>? query, Object? body}) async {
-    final uri = Uri.parse(baseUrl).resolve(path).replace(queryParameters: query);
+  Future<Object?> _send(String method, String path, {Map<String, String>? query, Object? body, String? language}) async {
+    // A base without a trailing slash would drop its last segment on resolve().
+    final base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
+    final uri = Uri.parse(base).resolve(path).replace(queryParameters: query);
+    final lang = language ?? this.language();
     final request = http.Request(method, uri)
       ..headers.addAll({
         HttpHeaders.acceptHeader: 'application/json',
-        HttpHeaders.acceptLanguageHeader: language(),
+        HttpHeaders.acceptLanguageHeader: lang,
+        HttpHeaders.contentLanguageHeader: lang,
+        'X-App-Version': '$appVersion ${Platform.operatingSystem}',
+        if (apiKey.isNotEmpty) 'X-Api-Key': apiKey,
         if (token() case final bearer?) HttpHeaders.authorizationHeader: 'Bearer $bearer',
       });
     if (body != null) {
@@ -96,7 +116,14 @@ class ApiClient {
     }
     if (response.statusCode == 401) onUnauthorized?.call();
     if (response.statusCode >= 400) {
-      final detail = json is Map ? (json['detail'] ?? json['message'] ?? json['error']) : null;
+      // ORDR: {"error": {"message": "delivery.out_of_zone", "meta": {...}}}
+      // or {"errors": {"field": ["key"]}}; older backends: {"detail": "..."}.
+      final error = json is Map ? json['error'] : null;
+      final detail = error is Map
+          ? error['message']
+          : json is Map
+          ? (json['detail'] ?? json['message'] ?? error ?? json['errors'])
+          : null;
       throw ApiException(detail?.toString() ?? 'HTTP ${response.statusCode}', statusCode: response.statusCode);
     }
     return json;
@@ -108,6 +135,7 @@ final apiClientProvider = Provider<ApiClient?>((ref) {
   if (apiBaseUrl.isEmpty) return null;
   return ApiClient(
     baseUrl: apiBaseUrl,
+    apiKey: ordrApiKey,
     token: () => ref.read(authProvider)?.token,
     language: () => ref.read(localeProvider).languageCode,
     onUnauthorized: () => unawaited(ref.read(authProvider.notifier).signOut()),

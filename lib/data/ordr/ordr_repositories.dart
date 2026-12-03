@@ -1,0 +1,156 @@
+import '../api/api_client.dart';
+import '../models/models.dart';
+import '../repositories/repositories.dart';
+import 'ordr_mappers.dart';
+
+/// City whose menu and branches the app shows, until a city picker exists.
+/// `--dart-define=ORDR_CITY_ID=1` (1 is Almaty on the ORDR test stand).
+const ordrCityId = int.fromEnvironment('ORDR_CITY_ID', defaultValue: 1);
+
+/// GETs [path] in `ru` and `kk` at once and returns both `data` payloads.
+/// A failed `kk` request falls back to Russian only.
+Future<(T, T?)> _bothLanguages<T>(ApiClient api, String path, Map<String, String> query) async {
+  final ru = api.get(path, query: query, language: 'ru');
+  final kk = api.get(path, query: query, language: 'kk').then<Object?>((v) => v, onError: (Object _) => null);
+  // Both run in parallel; awaited one by one so a failure stays an ApiException.
+  final ruJson = await ru;
+  final kkJson = await kk;
+  final kkData = kkJson is Map ? kkJson['data'] : null;
+  return (_data<T>(ruJson, path), kkData is T ? kkData : null);
+}
+
+T _data<T>(Object? json, String path) {
+  final data = json is Map ? json['data'] : null;
+  if (data is! T) throw ApiException('unexpected response from $path');
+  return data;
+}
+
+/// Menu from ORDR (`menu/products`). The whole menu is loaded once and
+/// kept; categories, lists and product cards are read from it.
+///
+/// ORDR has no banners, reviews or cake constructor yet, so those still
+/// come from [fallback] (the mocks).
+class OrdrCatalogRepository implements CatalogRepository {
+  OrdrCatalogRepository(this._api, {this.cityId = ordrCityId, this.fallback = const MockCatalogRepository()});
+
+  final ApiClient _api;
+  final int cityId;
+  final CatalogRepository fallback;
+
+  Future<_Menu>? _menu;
+
+  Future<_Menu> _load() => _menu ??= _fetch().catchError((Object e) {
+    _menu = null; // let the next call retry
+    throw e;
+  });
+
+  Future<_Menu> _fetch() async {
+    final (ru, kk) = await _bothLanguages<Map<String, Object?>>(_api, 'menu/products', {'city_id': '$cityId'});
+    final products = OrdrMappers.products(ru, kk);
+    return _Menu(
+      categories: OrdrMappers.categories(ru, kk),
+      products: products,
+      byId: {for (final p in products) p.id: p},
+      categoryIdsOf: {
+        for (final p in (ru['products'] as List?)?.whereType<Map<String, Object?>>() ?? const <Map<String, Object?>>[])
+          '${p['id']}': {
+            for (final c in (p['category_ids'] as List?) ?? [p['category_id']]) '$c',
+          },
+      },
+      parentOf: {
+        for (final c in (ru['categories'] as List?)?.whereType<Map<String, Object?>>() ?? const <Map<String, Object?>>[])
+          if (c['parent_id'] != null) '${c['id']}': '${c['parent_id']}',
+      },
+      popular: OrdrMappers.popularIds(ru),
+      upsell: OrdrMappers.upsellIds(ru),
+    );
+  }
+
+  @override
+  Future<List<Category>> categories() async => (await _load()).categories;
+
+  @override
+  Future<List<Product>> products({String? categoryId}) async {
+    final menu = await _load();
+    if (categoryId == null) return menu.products;
+    // A product shows in each of its categories, and in the parent of a subcategory.
+    return menu.products.where((p) {
+      final ids = menu.categoryIdsOf[p.id] ?? {p.categoryId};
+      return ids.contains(categoryId) || ids.any((id) => menu.parentOf[id] == categoryId);
+    }).toList();
+  }
+
+  @override
+  Future<List<Product>> hits() async {
+    final menu = await _load();
+    final ids = menu.popular.isNotEmpty ? menu.popular : [for (final p in menu.products) p.id];
+    return menu.pick(ids.take(8));
+  }
+
+  @override
+  Future<List<Product>> upsell() async {
+    final menu = await _load();
+    // Without ORDR recommendations, suggest the next bestsellers after the hits.
+    final ids = menu.upsell.isNotEmpty ? menu.upsell : menu.popular.skip(8);
+    return menu.pick(ids.take(3));
+  }
+
+  @override
+  Future<Product> product(String id) async {
+    final p = (await _load()).byId[id];
+    if (p == null) throw ApiException('product $id not in menu', statusCode: 404);
+    return p;
+  }
+
+  @override
+  Future<List<Promo>> promos() => fallback.promos();
+
+  @override
+  Future<List<Review>> reviews(String productId) => fallback.reviews(productId);
+
+  @override
+  Future<void> addReview(String productId, Review review) => fallback.addReview(productId, review);
+
+  @override
+  Future<List<CakeSize>> cakeSizes() => fallback.cakeSizes();
+
+  @override
+  Future<List<CakeAddon>> cakeAddons() => fallback.cakeAddons();
+}
+
+class _Menu {
+  const _Menu({
+    required this.categories,
+    required this.products,
+    required this.byId,
+    required this.categoryIdsOf,
+    required this.parentOf,
+    required this.popular,
+    required this.upsell,
+  });
+
+  final List<Category> categories;
+  final List<Product> products;
+  final Map<String, Product> byId;
+  final Map<String, Set<String>> categoryIdsOf;
+  final Map<String, String> parentOf;
+  final List<String> popular;
+  final List<String> upsell;
+
+  List<Product> pick(Iterable<String> ids) => [for (final id in ids) ?byId[id]];
+}
+
+/// Pickup branches of the city from ORDR (`terminals`).
+class OrdrStoresRepository implements StoresRepository {
+  OrdrStoresRepository(this._api, {this.cityId = ordrCityId, DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  final ApiClient _api;
+  final int cityId;
+  final DateTime Function() _clock;
+
+  @override
+  Future<List<Store>> stores() async {
+    final (ru, kk) = await _bothLanguages<List<Object?>>(_api, 'terminals', {'city_id': '$cityId'});
+    return OrdrMappers.stores(ru, kk, now: _clock());
+  }
+}
