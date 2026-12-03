@@ -95,7 +95,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ref.invalidate(profileProvider);
         if (!mounted) return;
         final next = widget.next;
-        if (next != null && next.startsWith('/')) {
+        if (next == '/profile') {
+          // A tab: switch to it, dropping the sign-in screens.
+          context.go(next!);
+        } else if (next != null && next.startsWith('/')) {
           final router = GoRouter.of(context);
           router.pop();
           router.push(next);

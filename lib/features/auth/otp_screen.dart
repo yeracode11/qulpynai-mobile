@@ -90,7 +90,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     ref.invalidate(profileProvider);
     if (!mounted) return;
     final next = widget.next;
-    if (next != null && next.startsWith('/')) {
+    if (next == '/profile') {
+      // A tab: switch to it, dropping the sign-in screens.
+      context.go(next!);
+    } else if (next != null && next.startsWith('/')) {
       // Close the code and phone screens, then continue where the user was.
       final router = GoRouter.of(context);
       router.pop();

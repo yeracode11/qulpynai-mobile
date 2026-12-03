@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/auth/auth_controller.dart';
 import 'api/api_client.dart';
 import 'models/models.dart';
 import 'ordr/ordr_auth.dart';
@@ -44,5 +45,9 @@ final cakeAddonsProvider = FutureProvider<List<CakeAddon>>((ref) => ref.watch(ca
 final storesProvider = FutureProvider<List<Store>>((ref) => ref.watch(storesRepositoryProvider).stores());
 final deliveryZonesProvider = FutureProvider<List<DeliveryZone>>((ref) => ref.watch(deliveryRepositoryProvider).zones());
 final ordersProvider = FutureProvider<List<Order>>((ref) => ref.watch(ordersRepositoryProvider).orders());
-final profileProvider = FutureProvider<UserProfile>((ref) => ref.watch(profileRepositoryProvider).me());
+final profileProvider = FutureProvider<UserProfile>((ref) {
+  // Reload on sign-in and sign-out; ORDR answers 401 to a guest.
+  ref.watch(authProvider);
+  return ref.watch(profileRepositoryProvider).me();
+});
 final bonusRulesProvider = FutureProvider<BonusRules>((ref) => ref.watch(profileRepositoryProvider).bonusRules());

@@ -11,6 +11,8 @@ import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/buttons.dart';
+import '../../data/api/api_client.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/lang_switch.dart';
 import '../../core/widgets/visuals.dart';
@@ -31,13 +33,37 @@ class ProfileScreen extends ConsumerWidget {
       (Icons.notifications_none_rounded, l10n.notifications, () => context.push('/notifications')),
       (Icons.chat_bubble_outline_rounded, l10n.support, () => context.push('/support')),
     ];
+    // With ORDR the profile belongs to a signed-in customer; mocks show the demo one.
+    if (ref.watch(apiClientProvider) != null && !ref.watch(isSignedInProvider)) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 20,
+                children: [
+                  const QLogo(),
+                  Text(l10n.profileSignIn, style: AppText.heading(22, height: 1.25), textAlign: TextAlign.center),
+                  PillButton(label: l10n.signIn, onPressed: () => context.push('/login?next=/profile')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: AsyncView(
+          onRetry: () => ref.invalidate(profileProvider),
           value: ref.watch(profileProvider),
           builder: (user) {
-            final name = context.tr(user.name);
+            // A customer who signed in through Telegram may have no name yet.
+            final hasName = context.tr(user.name).trim().isNotEmpty;
+            final name = hasName ? context.tr(user.name) : formatPhone(user.phone);
             return ListView(
               padding: EdgeInsets.fromLTRB(16, 10, 16, tabBarClearance(context)),
               children: [
@@ -49,18 +75,23 @@ class ProfileScreen extends ConsumerWidget {
                       CircleAvatar(
                         radius: 32,
                         backgroundColor: AppColors.teal,
-                        child: Text(name.characters.first, style: AppText.heading(24, color: AppColors.white)),
+                        child: !hasName
+                            ? const Icon(Icons.person_rounded, color: AppColors.white, size: 30)
+                            : Text(name.characters.first, style: AppText.heading(24, color: AppColors.white)),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 6,
-                        children: [
-                          Text(name, style: AppText.heading(24)),
-                          Text(
-                            formatPhone(user.phone),
-                            style: AppText.num(13, weight: FontWeight.w600, color: AppColors.muted),
-                          ),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 6,
+                          children: [
+                            Text(name, style: AppText.heading(24)),
+                            if (hasName)
+                              Text(
+                                formatPhone(user.phone),
+                                style: AppText.num(13, weight: FontWeight.w600, color: AppColors.muted),
+                              ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
