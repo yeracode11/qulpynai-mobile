@@ -73,8 +73,8 @@ class _HomeBento extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final top = MediaQuery.paddingOf(context).top;
-    final heroHeight = 420.0 + top - 54;
+    // Full-height story banner; the sheet with the tiles peeks in below it.
+    final heroHeight = MediaQuery.sizeOf(context).height * .82;
     return Scaffold(
       body: SingleChildScrollView(
         padding: EdgeInsets.only(bottom: tabBarClearance(context)),
