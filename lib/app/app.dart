@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/state/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../data/ordr/ordr_cart.dart';
 import '../l10n/app_localizations.dart';
 import 'router.dart';
 
@@ -11,6 +12,8 @@ class QulpynaiApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Keeps the ORDR cart in step with the device cart (does nothing on mocks).
+    ref.listen(ordrCartSyncProvider, (_, _) {});
     return MaterialApp.router(
       title: 'Qulpynai',
       debugShowCheckedModeBanner: false,

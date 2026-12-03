@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/state/app_state.dart';
+import '../../core/storage/key_value_store.dart';
 import '../../features/auth/auth_controller.dart';
 
 /// Backend address, set at build time:
@@ -36,13 +37,16 @@ class ApiException implements Exception {
 
 /// Thin JSON-over-HTTP client shared by the real repositories.
 /// Adds the bearer token and language, decodes JSON, and turns every
-/// failure into an [ApiException]. A 401 signs the user out.
+/// failure into an [ApiException]. On a 401 it refreshes the session once
+/// and repeats the request; when that fails, the user is signed out.
 class ApiClient {
   ApiClient({
     required this.baseUrl,
     required this.token,
     required this.language,
     this.apiKey = '',
+    this.cartToken,
+    this.refreshSession,
     this.onUnauthorized,
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 20),
@@ -61,21 +65,46 @@ class ApiClient {
   /// (ORDR picks the language of names and addresses from the latter).
   final String Function() language;
 
-  /// Called on HTTP 401 (expired or revoked token).
+  /// Guest cart token, sent as `X-Cart-Token` while it exists (ORDR moves
+  /// the guest cart to the customer on the first signed-in request).
+  final String? Function()? cartToken;
+
+  /// Gets a new access token after a 401; true when it did. Requests to
+  /// `auth/…` never trigger it.
+  final Future<bool> Function()? refreshSession;
+
+  /// Called on HTTP 401 that a refresh couldn't fix.
   final void Function()? onUnauthorized;
   final http.Client _http;
+
+  String? _bearer() => switch (token()) {
+    final t? => 'Bearer $t',
+    null => null,
+  };
 
   /// [language] overrides the app language for this one request, e.g. to
   /// fetch the menu in both `ru` and `kk`.
   Future<Object?> get(String path, {Map<String, String>? query, String? language}) => _send('GET', path, query: query, language: language);
 
-  Future<Object?> post(String path, {Object? body}) => _send('POST', path, body: body);
+  /// [headers] are added to this request; [bearer] false leaves out the
+  /// access token (used by `auth/refresh`).
+  Future<Object?> post(String path, {Object? body, Map<String, String>? headers, bool bearer = true}) =>
+      _send('POST', path, body: body, headers: headers, bearer: bearer);
 
   Future<Object?> patch(String path, {Object? body}) => _send('PATCH', path, body: body);
 
   Future<Object?> delete(String path) => _send('DELETE', path);
 
-  Future<Object?> _send(String method, String path, {Map<String, String>? query, Object? body, String? language}) async {
+  Future<Object?> _send(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    String? language,
+    Map<String, String>? headers,
+    bool bearer = true,
+    bool retried = false,
+  }) async {
     // A base without a trailing slash would drop its last segment on resolve().
     final base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
     final uri = Uri.parse(base).resolve(path).replace(queryParameters: query);
@@ -87,7 +116,9 @@ class ApiClient {
         HttpHeaders.contentLanguageHeader: lang,
         'X-App-Version': '$appVersion ${Platform.operatingSystem}',
         if (apiKey.isNotEmpty) 'X-Api-Key': apiKey,
-        if (token() case final bearer?) HttpHeaders.authorizationHeader: 'Bearer $bearer',
+        if (bearer) HttpHeaders.authorizationHeader: ?_bearer(),
+        'X-Cart-Token': ?cartToken?.call(),
+        ...?headers,
       });
     if (body != null) {
       request.headers[HttpHeaders.contentTypeHeader] = 'application/json; charset=utf-8';
@@ -114,7 +145,12 @@ class ApiClient {
         json = null;
       }
     }
-    if (response.statusCode == 401) onUnauthorized?.call();
+    if (response.statusCode == 401 && bearer && token() != null && !path.startsWith('auth/')) {
+      if (!retried && (await refreshSession?.call() ?? false)) {
+        return _send(method, path, query: query, body: body, language: language, headers: headers, retried: true);
+      }
+      onUnauthorized?.call();
+    }
     if (response.statusCode >= 400) {
       // ORDR: {"error": {"message": "delivery.out_of_zone", "meta": {...}}}
       // or {"errors": {"field": ["key"]}}; older backends: {"detail": "..."}.
@@ -137,6 +173,8 @@ final apiClientProvider = Provider<ApiClient?>((ref) {
     baseUrl: apiBaseUrl,
     apiKey: ordrApiKey,
     token: () => ref.read(authProvider)?.token,
+    cartToken: () => ref.read(keyValueStoreProvider).getString(StoreKeys.cartToken),
+    refreshSession: () => ref.read(authProvider.notifier).refresh(),
     language: () => ref.read(localeProvider).languageCode,
     onUnauthorized: () => unawaited(ref.read(authProvider.notifier).signOut()),
   );

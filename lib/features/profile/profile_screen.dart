@@ -146,7 +146,7 @@ class ProfileScreen extends ConsumerWidget {
                   child: TextButton.icon(
                     onPressed: () async {
                       final router = GoRouter.of(context);
-                      await ref.read(authProvider.notifier).signOut();
+                      await ref.read(authProvider.notifier).logOut();
                       ref.invalidate(profileProvider);
                       router.go('/login');
                     },

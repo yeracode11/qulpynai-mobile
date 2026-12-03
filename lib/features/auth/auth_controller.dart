@@ -4,15 +4,20 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/token_storage.dart';
+import '../../data/providers.dart';
 
 /// A signed-in customer: the API token and the phone it was issued for.
 class AuthSession {
-  const AuthSession({required this.token, required this.phone});
+  const AuthSession({required this.token, required this.phone, this.refreshToken});
 
+  /// Access token (ORDR: lives 1 hour).
   final String token;
   final String phone;
 
-  Map<String, Object?> toJson() => {'token': token, 'phone': phone};
+  /// Exchanged for a new pair when [token] expires; null for the mocks.
+  final String? refreshToken;
+
+  Map<String, Object?> toJson() => {'token': token, 'phone': phone, 'refreshToken': ?refreshToken};
 
   static AuthSession? tryParse(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -21,7 +26,8 @@ class AuthSession {
       final token = json['token'];
       final phone = json['phone'];
       if (token is! String || token.isEmpty || phone is! String) return null;
-      return AuthSession(token: token, phone: phone);
+      final refresh = json['refreshToken'];
+      return AuthSession(token: token, phone: phone, refreshToken: refresh is String ? refresh : null);
     } on FormatException {
       return null;
     } on TypeError {
@@ -48,6 +54,39 @@ class AuthController extends Notifier<AuthSession?> {
   Future<void> signOut() async {
     state = null;
     await ref.read(tokenStorageProvider).clear();
+  }
+
+  /// "Sign out" in the profile: ends the session on the server too.
+  /// The server call is best effort; the device forgets the tokens anyway.
+  Future<void> logOut() async {
+    if (state != null) {
+      try {
+        await ref.read(authRepositoryProvider).logout();
+      } on Exception {
+        // Offline or already expired: nothing to end on the server.
+      }
+    }
+    await signOut();
+  }
+
+  Future<bool>? _refreshing;
+
+  /// Swaps the refresh token for a new pair. Concurrent 401s share one
+  /// refresh: a second refresh with the old token would be refused.
+  Future<bool> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+
+  Future<bool> _refresh() async {
+    final session = state;
+    if (session?.refreshToken == null) return false;
+    final AuthSession? fresh;
+    try {
+      fresh = await ref.read(authRepositoryProvider).refresh(session!);
+    } on Exception {
+      return false;
+    }
+    if (fresh == null || state == null) return false;
+    await signIn(fresh);
+    return true;
   }
 }
 

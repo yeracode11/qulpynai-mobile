@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api/api_client.dart';
 import 'models/models.dart';
+import 'ordr/ordr_auth.dart';
 import 'ordr/ordr_repositories.dart';
 import 'repositories/repositories.dart';
 
 // Repositories: swap the mock for a real implementation here.
-// With API_BASE_URL set, menu and stores come from ORDR; the rest are still mocks.
+// With API_BASE_URL set, menu, stores, sign-in and profile come from ORDR;
+// delivery zones and orders are still mocks.
 final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
   final api = ref.watch(apiClientProvider);
   return api == null ? const MockCatalogRepository() : OrdrCatalogRepository(api);
@@ -17,8 +19,15 @@ final storesRepositoryProvider = Provider<StoresRepository>((ref) {
 });
 final deliveryRepositoryProvider = Provider<DeliveryRepository>((ref) => const MockDeliveryRepository());
 final ordersRepositoryProvider = Provider<OrdersRepository>((ref) => const MockOrdersRepository());
-final authRepositoryProvider = Provider<AuthRepository>((ref) => const MockAuthRepository());
-final profileRepositoryProvider = Provider<ProfileRepository>((ref) => const MockProfileRepository());
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  final api = ref.watch(apiClientProvider);
+  return api == null ? const MockAuthRepository() : OrdrAuthRepository(api);
+});
+final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
+  final api = ref.watch(apiClientProvider);
+  return api == null ? const MockProfileRepository() : OrdrProfileRepository(api);
+});
+final authConfigProvider = FutureProvider<AuthConfig>((ref) => ref.watch(authRepositoryProvider).config());
 
 // Read models.
 final categoriesProvider = FutureProvider<List<Category>>((ref) => ref.watch(catalogRepositoryProvider).categories());

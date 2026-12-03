@@ -121,11 +121,67 @@ class MockOrdersRepository implements OrdersRepository {
       });
 }
 
+/// Which sign-in buttons to show (ORDR `auth/config`).
+class AuthConfig {
+  const AuthConfig({required this.channels, this.preferred, this.otpLength = 4, this.resendSeconds = 42});
+
+  /// `phone` and/or `telegram`; empty means sign-in is closed right now.
+  final List<String> channels;
+  final String? preferred;
+  final int otpLength;
+  final int resendSeconds;
+
+  bool get phone => channels.contains('phone');
+  bool get telegram => channels.contains('telegram');
+}
+
+/// Link to the Telegram bot that confirms the phone number.
+class TelegramLink {
+  const TelegramLink({required this.token, required this.url, required this.expiresIn});
+
+  final String token;
+  final Uri url;
+  final Duration expiresIn;
+}
+
+/// Answer of the Telegram sign-in poll.
+sealed class TelegramStatus {
+  const TelegramStatus();
+}
+
+final class TelegramPending extends TelegramStatus {
+  const TelegramPending();
+}
+
+final class TelegramExpired extends TelegramStatus {
+  const TelegramExpired();
+}
+
+final class TelegramConfirmed extends TelegramStatus {
+  const TelegramConfirmed(this.session);
+
+  final AuthSession session;
+}
+
 abstract interface class AuthRepository {
+  Future<AuthConfig> config();
+
   Future<void> requestCode(String phone);
 
   /// Returns a session when the code is accepted, null when it's wrong.
   Future<AuthSession?> verifyCode(String phone, String code);
+
+  /// Bot link for Telegram sign-in; [previousToken] renews an expired one.
+  Future<TelegramLink> telegramLink({String? previousToken});
+
+  /// Polled every 2 s while the customer is in Telegram.
+  Future<TelegramStatus> telegramStatus(String token);
+
+  /// New token pair for [session], or null when it can't be renewed.
+  Future<AuthSession?> refresh(AuthSession session);
+
+  /// Ends the session on the server.
+  Future<void> logout();
 }
 
 class MockAuthRepository implements AuthRepository {
@@ -135,11 +191,26 @@ class MockAuthRepository implements AuthRepository {
   static const testCode = '1234';
 
   @override
+  Future<AuthConfig> config() async => const AuthConfig(channels: ['phone']);
+
+  @override
   Future<void> requestCode(String phone) => Future.delayed(_latency);
 
   @override
   Future<AuthSession?> verifyCode(String phone, String code) =>
       Future.delayed(_latency, () => code == testCode ? AuthSession(token: 'mock-$phone', phone: phone) : null);
+
+  @override
+  Future<TelegramLink> telegramLink({String? previousToken}) => throw UnsupportedError('no Telegram sign-in in mock mode');
+
+  @override
+  Future<TelegramStatus> telegramStatus(String token) async => const TelegramExpired();
+
+  @override
+  Future<AuthSession?> refresh(AuthSession session) async => session;
+
+  @override
+  Future<void> logout() async {}
 }
 
 abstract interface class ProfileRepository {

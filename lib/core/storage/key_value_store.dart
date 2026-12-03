@@ -55,4 +55,7 @@ abstract final class StoreKeys {
   static const favorites = 'favorites.v1';
   static const locale = 'locale';
   static const onboardingSeen = 'onboarding.seen';
+
+  /// ORDR guest cart token (`POST cart/guest`); dropped once the guest signs in.
+  static const cartToken = 'ordr.cartToken';
 }

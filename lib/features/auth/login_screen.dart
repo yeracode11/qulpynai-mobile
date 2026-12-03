@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,11 +8,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/utils/launch.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/providers.dart';
+import '../../data/repositories/repositories.dart';
+import 'auth_controller.dart';
 
-/// 1g — sign in by phone number.
+/// 1g — sign in by phone number, or through the Telegram bot when ORDR
+/// offers it (`auth/config`). In mock mode only the phone is shown.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.next});
 
@@ -25,10 +31,78 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _controller = TextEditingController(text: '707 123 45 67');
   bool _sending = false;
 
+  /// Telegram sign-in in progress: the bot link's token, polled every 2 s.
+  String? _tgToken;
+  Timer? _tgPoll;
+  bool _tgWaiting = false;
+  bool _tgPolling = false;
+
   @override
   void dispose() {
+    _tgPoll?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _telegram() async {
+    if (_tgWaiting) return;
+    final repo = ref.read(authRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final networkError = context.l10n.networkError;
+    setState(() => _tgWaiting = true);
+    final TelegramLink link;
+    try {
+      link = await repo.telegramLink(previousToken: _tgToken);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _tgWaiting = false);
+      messenger.showSnackBar(SnackBar(content: Text(networkError)));
+      return;
+    }
+    if (!mounted) return;
+    _tgToken = link.token;
+    _tgPoll?.cancel();
+    // Keeps polling while the customer is in Telegram; the tokens are
+    // ready when they come back.
+    _tgPoll = Timer.periodic(const Duration(seconds: 2), (_) => unawaited(_pollTelegram()));
+    await openExternal(context, link.url);
+  }
+
+  Future<void> _pollTelegram() async {
+    final token = _tgToken;
+    if (token == null || _tgPolling) return;
+    _tgPolling = true;
+    final TelegramStatus status;
+    try {
+      status = await ref.read(authRepositoryProvider).telegramStatus(token);
+    } on Exception {
+      return; // try again on the next tick
+    } finally {
+      _tgPolling = false;
+    }
+    if (!mounted) return;
+    switch (status) {
+      case TelegramPending():
+        return;
+      case TelegramExpired():
+        _tgPoll?.cancel();
+        setState(() => _tgWaiting = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.telegramExpired)));
+      case TelegramConfirmed(:final session):
+        _tgPoll?.cancel();
+        _tgToken = null;
+        await ref.read(authProvider.notifier).signIn(session);
+        ref.invalidate(profileProvider);
+        if (!mounted) return;
+        final next = widget.next;
+        if (next != null && next.startsWith('/')) {
+          final router = GoRouter.of(context);
+          router.pop();
+          router.push(next);
+        } else {
+          context.go('/home');
+        }
+    }
   }
 
   String get _digits => _controller.text.replaceAll(RegExp(r'\D'), '');
@@ -53,6 +127,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // Until ORDR answers (or in mock mode) the phone sign-in shows as before.
+    final config = ref.watch(authConfigProvider).value;
+    final phone = config?.phone ?? true;
+    final telegram = config?.telegram ?? false;
+    final closed = config != null && config.channels.isEmpty;
+    final telegramButton = PillButton(
+      label: _tgWaiting ? l10n.telegramWaiting : l10n.loginTelegram,
+      color: phone ? AppColors.bg : AppColors.teal,
+      foreground: phone ? AppColors.ink : AppColors.white,
+      onPressed: _tgWaiting ? null : _telegram,
+    );
     return Scaffold(
       backgroundColor: AppColors.white,
       body: SafeArea(
@@ -72,62 +157,71 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Text(l10n.loginTitle, style: AppText.heading(30, height: 1.2)),
                   const SizedBox(height: 12),
                   Text(
-                    l10n.loginText,
+                    closed
+                        ? l10n.loginClosed
+                        : phone
+                        ? l10n.loginText
+                        : l10n.loginTelegramText,
                     style: AppText.ui(15, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.45),
                   ),
-                  const SizedBox(height: 32),
-                  Text(l10n.phone, style: AppText.ui(13, color: AppColors.muted)),
-                  const SizedBox(height: 8),
-                  ValueListenableBuilder(
-                    valueListenable: _controller,
-                    builder: (context, value, _) => Container(
-                      height: 60,
-                      padding: const EdgeInsetsDirectional.symmetric(horizontal: 18),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.teal, width: 2),
-                      ),
-                      child: Row(
-                        spacing: 12,
-                        children: [
-                          Text('+7', style: AppText.num(20, color: AppColors.muted)),
-                          Expanded(
-                            child: TextField(
-                              controller: _controller,
-                              autofocus: true,
-                              keyboardType: TextInputType.phone,
-                              autofillHints: const [AutofillHints.telephoneNumberNational],
-                              inputFormatters: [FilteringTextInputFormatter.digitsOnly, _PhoneFormatter()],
-                              style: AppText.num(20),
-                              decoration: const InputDecoration(border: InputBorder.none, isCollapsed: true, hintText: '700 000 00 00'),
-                              onSubmitted: (_) => _digits.length == 10 ? _submit() : null,
+                  if (phone && !closed) ...[
+                    const SizedBox(height: 32),
+                    Text(l10n.phone, style: AppText.ui(13, color: AppColors.muted)),
+                    const SizedBox(height: 8),
+                    ValueListenableBuilder(
+                      valueListenable: _controller,
+                      builder: (context, value, _) => Container(
+                        height: 60,
+                        padding: const EdgeInsetsDirectional.symmetric(horizontal: 18),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: AppColors.teal, width: 2),
+                        ),
+                        child: Row(
+                          spacing: 12,
+                          children: [
+                            Text('+7', style: AppText.num(20, color: AppColors.muted)),
+                            Expanded(
+                              child: TextField(
+                                controller: _controller,
+                                autofocus: true,
+                                keyboardType: TextInputType.phone,
+                                autofillHints: const [AutofillHints.telephoneNumberNational],
+                                inputFormatters: [FilteringTextInputFormatter.digitsOnly, _PhoneFormatter()],
+                                style: AppText.num(20),
+                                decoration: const InputDecoration(border: InputBorder.none, isCollapsed: true, hintText: '700 000 00 00'),
+                                onSubmitted: (_) => _digits.length == 10 ? _submit() : null,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-              child: Column(
-                spacing: 14,
-                children: [
-                  ValueListenableBuilder(
-                    valueListenable: _controller,
-                    builder: (context, value, _) =>
-                        PillButton(label: l10n.getCode, loading: _sending, onPressed: _digits.length == 10 ? _submit : null),
-                  ),
-                  Text(
-                    l10n.terms,
-                    textAlign: TextAlign.center,
-                    style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted, height: 1.35),
-                  ),
-                ],
+            if (!closed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                child: Column(
+                  spacing: 14,
+                  children: [
+                    if (phone)
+                      ValueListenableBuilder(
+                        valueListenable: _controller,
+                        builder: (context, value, _) =>
+                            PillButton(label: l10n.getCode, loading: _sending, onPressed: _digits.length == 10 ? _submit : null),
+                      ),
+                    if (telegram) telegramButton,
+                    Text(
+                      l10n.terms,
+                      textAlign: TextAlign.center,
+                      style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted, height: 1.35),
+                    ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
