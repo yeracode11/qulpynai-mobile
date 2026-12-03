@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/tab_bar.dart';
+import '../../core/widgets/pull_to_refresh.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_gloss.dart';
@@ -75,156 +76,160 @@ class ProfileScreen extends ConsumerWidget {
             // A customer who signed in through Telegram may have no name yet.
             final hasName = context.tr(user.name).trim().isNotEmpty;
             final name = hasName ? context.tr(user.name) : formatPhone(user.phone);
-            return ListView(
-              padding: EdgeInsets.fromLTRB(16, 10, 16, tabBarClearance(context)),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
-                    spacing: 14,
-                    children: [
-                      CircleAvatar(
-                        radius: 32,
-                        backgroundColor: AppColors.teal,
-                        child: !hasName
-                            ? const Icon(Icons.person_rounded, color: AppColors.white, size: 30)
-                            : Text(name.characters.first, style: AppText.heading(24, color: AppColors.white)),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 6,
-                          children: [
-                            Semantics(
-                              button: ref.watch(apiClientProvider) != null,
-                              child: GestureDetector(
-                                // With ORDR the name can be changed (profile/update).
-                                onTap: ref.watch(apiClientProvider) == null ? null : () => _editName(context, ref, hasName ? name : ''),
-                                child: Text(name, style: AppText.heading(24)),
-                              ),
-                            ),
-                            if (hasName)
-                              Text(
-                                formatPhone(user.phone),
-                                style: AppText.num(13, weight: FontWeight.w600, color: AppColors.muted),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    gradient: AppGloss.fill(AppColors.red),
-                    borderRadius: BorderRadius.circular(28),
-                    boxShadow: AppGloss.glow(AppColors.red),
-                  ),
-                  child: Stack(
-                    children: [
-                      const PositionedDirectional(
-                        end: -20,
-                        top: -16,
-                        child: Opacity(opacity: .16, child: QLogo(height: 190, color: AppColors.white)),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 10,
-                          children: [
-                            Text(l10n.bonusCard, style: AppText.ui(13, color: const Color(0xD9FFFFFF))),
-                            Text(formatThousands(user.bonus), style: AppText.num(40, color: AppColors.white)),
-                            SizedBox(
-                              width: 240,
-                              child: Text(
-                                l10n.bonusHint,
-                                style: AppText.ui(12, weight: FontWeight.w500, color: const Color(0xE6FFFFFF), height: 1.33),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                QCard(
-                  radius: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < rows.length; i++)
-                        InkWell(
-                          onTap: rows[i].$3,
-                          child: Container(
-                            height: 54,
-                            decoration: BoxDecoration(
-                              border: i < rows.length - 1 ? const Border(bottom: BorderSide(color: AppColors.divider)) : null,
-                            ),
-                            child: Row(
-                              spacing: 14,
-                              children: [
-                                Icon(rows[i].$1, size: 20),
-                                Expanded(child: Text(rows[i].$2, style: AppText.ui(15))),
-                                const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.outline),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                QCard(
-                  radius: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Row(
-                    spacing: 14,
-                    children: [
-                      const Icon(Icons.language_rounded, size: 20),
-                      Expanded(child: Text(l10n.language, style: AppText.ui(15))),
-                      const LangSwitch(long: true),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Center(
-                  child: TextButton.icon(
-                    onPressed: () async {
-                      final router = GoRouter.of(context);
-                      await ref.read(authProvider.notifier).logOut();
-                      ref.invalidate(profileProvider);
-                      router.go('/login');
-                    },
-                    icon: const Icon(Icons.logout_rounded, size: 18),
-                    label: Text(l10n.logout, style: AppText.ui(14)),
-                    style: TextButton.styleFrom(foregroundColor: AppColors.redDark, minimumSize: const Size(44, 44)),
-                  ),
-                ),
-                if (kDebugMode || const bool.fromEnvironment('DEV_MENU')) ...[
-                  const SizedBox(height: 14),
-                  QCard(
-                    radius: 24,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 10,
+            return PullToRefresh(
+              onRefresh: () => refreshProfile(ref),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(16, 10, 16, tabBarClearance(context)),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      spacing: 14,
                       children: [
-                        Text(l10n.homeVariant, style: AppText.ui(13, color: AppColors.muted)),
-                        Segmented(
-                          height: 40,
-                          track: AppColors.bg,
-                          value: ref.watch(homeVariantProvider),
-                          onChanged: (v) => ref.read(homeVariantProvider.notifier).set(v),
-                          options: const [(HomeVariant.bento, '1a'), (HomeVariant.catalog, '1b'), (HomeVariant.editorial, '1c')],
+                        CircleAvatar(
+                          radius: 32,
+                          backgroundColor: AppColors.teal,
+                          child: !hasName
+                              ? const Icon(Icons.person_rounded, color: AppColors.white, size: 30)
+                              : Text(name.characters.first, style: AppText.heading(24, color: AppColors.white)),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 6,
+                            children: [
+                              Semantics(
+                                button: ref.watch(apiClientProvider) != null,
+                                child: GestureDetector(
+                                  // With ORDR the name can be changed (profile/update).
+                                  onTap: ref.watch(apiClientProvider) == null ? null : () => _editName(context, ref, hasName ? name : ''),
+                                  child: Text(name, style: AppText.heading(24)),
+                                ),
+                              ),
+                              if (hasName)
+                                Text(
+                                  formatPhone(user.phone),
+                                  style: AppText.num(13, weight: FontWeight.w600, color: AppColors.muted),
+                                ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 20),
+                  Container(
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      gradient: AppGloss.fill(AppColors.red),
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: AppGloss.glow(AppColors.red),
+                    ),
+                    child: Stack(
+                      children: [
+                        const PositionedDirectional(
+                          end: -20,
+                          top: -16,
+                          child: Opacity(opacity: .16, child: QLogo(height: 190, color: AppColors.white)),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 10,
+                            children: [
+                              Text(l10n.bonusCard, style: AppText.ui(13, color: const Color(0xD9FFFFFF))),
+                              Text(formatThousands(user.bonus), style: AppText.num(40, color: AppColors.white)),
+                              SizedBox(
+                                width: 240,
+                                child: Text(
+                                  l10n.bonusHint,
+                                  style: AppText.ui(12, weight: FontWeight.w500, color: const Color(0xE6FFFFFF), height: 1.33),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  QCard(
+                    radius: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < rows.length; i++)
+                          InkWell(
+                            onTap: rows[i].$3,
+                            child: Container(
+                              height: 54,
+                              decoration: BoxDecoration(
+                                border: i < rows.length - 1 ? const Border(bottom: BorderSide(color: AppColors.divider)) : null,
+                              ),
+                              child: Row(
+                                spacing: 14,
+                                children: [
+                                  Icon(rows[i].$1, size: 20),
+                                  Expanded(child: Text(rows[i].$2, style: AppText.ui(15))),
+                                  const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.outline),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  QCard(
+                    radius: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Row(
+                      spacing: 14,
+                      children: [
+                        const Icon(Icons.language_rounded, size: 20),
+                        Expanded(child: Text(l10n.language, style: AppText.ui(15))),
+                        const LangSwitch(long: true),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        final router = GoRouter.of(context);
+                        await ref.read(authProvider.notifier).logOut();
+                        ref.invalidate(profileProvider);
+                        router.go('/login');
+                      },
+                      icon: const Icon(Icons.logout_rounded, size: 18),
+                      label: Text(l10n.logout, style: AppText.ui(14)),
+                      style: TextButton.styleFrom(foregroundColor: AppColors.redDark, minimumSize: const Size(44, 44)),
+                    ),
+                  ),
+                  if (kDebugMode || const bool.fromEnvironment('DEV_MENU')) ...[
+                    const SizedBox(height: 14),
+                    QCard(
+                      radius: 24,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 10,
+                        children: [
+                          Text(l10n.homeVariant, style: AppText.ui(13, color: AppColors.muted)),
+                          Segmented(
+                            height: 40,
+                            track: AppColors.bg,
+                            value: ref.watch(homeVariantProvider),
+                            onChanged: (v) => ref.read(homeVariantProvider.notifier).set(v),
+                            options: const [(HomeVariant.bento, '1a'), (HomeVariant.catalog, '1b'), (HomeVariant.editorial, '1c')],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             );
           },
         ),

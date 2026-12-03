@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/tab_bar.dart';
+import '../../core/widgets/pull_to_refresh.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
@@ -40,39 +41,43 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           builder: (orders) {
             final active = orders.where((o) => o.isActive).toList();
             final past = orders.where((o) => !o.isActive).toList();
-            return ListView(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, tabBarClearance(context)),
-              children: [
-                ScreenHeader(title: l10n.orders, horizontalPadding: 0),
-                const SizedBox(height: 16),
-                Segmented(
-                  height: 44,
-                  value: _history,
-                  onChanged: (v) => setState(() => _history = v),
-                  options: [(false, '${l10n.active} · ${active.length}'), (true, l10n.history)],
-                ),
-                const SizedBox(height: 14),
-                if (!_history) ...[
-                  if (active.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Center(
-                        child: Text(l10n.noActiveOrders, style: AppText.ui(14, color: AppColors.muted)),
+            return PullToRefresh(
+              onRefresh: () => refreshOrders(ref),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(16, 4, 16, tabBarClearance(context)),
+                children: [
+                  ScreenHeader(title: l10n.orders, horizontalPadding: 0),
+                  const SizedBox(height: 16),
+                  Segmented(
+                    height: 44,
+                    value: _history,
+                    onChanged: (v) => setState(() => _history = v),
+                    options: [(false, '${l10n.active} · ${active.length}'), (true, l10n.history)],
+                  ),
+                  const SizedBox(height: 14),
+                  if (!_history) ...[
+                    if (active.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: Text(l10n.noActiveOrders, style: AppText.ui(14, color: AppColors.muted)),
+                        ),
                       ),
+                    for (final o in active) _ActiveOrderCard(order: o),
+                    const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 4, bottom: 10),
+                      child: Text(l10n.history, style: AppText.ui(16, weight: FontWeight.w700)),
                     ),
-                  for (final o in active) _ActiveOrderCard(order: o),
-                  const SizedBox(height: 20),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 4, bottom: 10),
-                    child: Text(l10n.history, style: AppText.ui(16, weight: FontWeight.w700)),
-                  ),
+                  ],
+                  for (final o in past)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _PastOrderTile(order: o),
+                    ),
                 ],
-                for (final o in past)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _PastOrderTile(order: o),
-                  ),
-              ],
+              ),
             );
           },
         ),

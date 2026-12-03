@@ -13,6 +13,7 @@ import '../../core/widgets/async_view.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/lang_switch.dart';
 import '../../core/widgets/product_widgets.dart';
+import '../../core/widgets/pull_to_refresh.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/providers.dart';
 import 'bonus_card.dart';
@@ -76,65 +77,69 @@ class _HomeBento extends ConsumerWidget {
     // Full-height story banner; the sheet with the tiles peeks in below it.
     final heroHeight = MediaQuery.sizeOf(context).height * .82;
     return Scaffold(
-      body: SingleChildScrollView(
-        padding: EdgeInsets.only(bottom: tabBarClearance(context)),
-        child: Stack(
-          children: [
-            // Promo stories.
-            PromoCarousel(height: heroHeight),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                child: Row(
-                  spacing: 10,
-                  children: const [
-                    Expanded(child: _AddressPill()),
-                    LangBadge(background: Color(0xF0FFFFFF)),
+      body: PullToRefresh(
+        onRefresh: () => refreshCatalog(ref),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(bottom: tabBarClearance(context)),
+          child: Stack(
+            children: [
+              // Promo stories.
+              PromoCarousel(height: heroHeight),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                  child: Row(
+                    spacing: 10,
+                    children: const [
+                      Expanded(child: _AddressPill()),
+                      LangBadge(background: Color(0xF0FFFFFF)),
+                    ],
+                  ),
+                ),
+              ),
+              // Sheet with bento tiles.
+              Container(
+                margin: EdgeInsets.only(top: heroHeight - 16),
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                decoration: const BoxDecoration(
+                  color: AppColors.bg,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _BentoTiles(),
+                    const SizedBox(height: 18),
+                    SectionHeader(title: l10n.hits, action: l10n.all, onAction: () => context.go('/menu')),
+                    const SizedBox(height: 12),
+                    AsyncView(
+                      value: ref.watch(hitsProvider),
+                      loadingHeight: 260,
+                      // Full product cards (big photo, price, add to cart), same as in the catalog.
+                      builder: (hits) => Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 12,
+                        children: [
+                          for (final p in hits.take(2))
+                            Expanded(
+                              child: ProductGridCard(product: p, from: ProductList.hits),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SectionHeader(title: l10n.categories),
+                    const SizedBox(height: 12),
+                    AsyncView(
+                      value: ref.watch(categoriesProvider),
+                      builder: (c) => CategoryGrid(categories: c),
+                    ),
                   ],
                 ),
               ),
-            ),
-            // Sheet with bento tiles.
-            Container(
-              margin: EdgeInsets.only(top: heroHeight - 16),
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-              decoration: const BoxDecoration(
-                color: AppColors.bg,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _BentoTiles(),
-                  const SizedBox(height: 18),
-                  SectionHeader(title: l10n.hits, action: l10n.all, onAction: () => context.go('/menu')),
-                  const SizedBox(height: 12),
-                  AsyncView(
-                    value: ref.watch(hitsProvider),
-                    loadingHeight: 260,
-                    // Full product cards (big photo, price, add to cart), same as in the catalog.
-                    builder: (hits) => Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 12,
-                      children: [
-                        for (final p in hits.take(2))
-                          Expanded(
-                            child: ProductGridCard(product: p, from: ProductList.hits),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  SectionHeader(title: l10n.categories),
-                  const SizedBox(height: 12),
-                  AsyncView(
-                    value: ref.watch(categoriesProvider),
-                    builder: (c) => CategoryGrid(categories: c),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -261,76 +266,80 @@ class _HomeCatalog extends ConsumerWidget {
     final mode = ref.watch(fulfilmentProvider);
     final street = ref.watch(profileProvider).value?.address.street;
     return Scaffold(
-      body: ListView(
-        padding: EdgeInsets.only(bottom: tabBarClearance(context)),
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-              boxShadow: [BoxShadow(color: Color(0x0D1F1A17), blurRadius: 20, offset: Offset(0, 6))],
-            ),
-            padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 4, 16, 16),
-            child: Column(
-              spacing: 12,
-              children: [
-                Row(
-                  spacing: 10,
-                  children: [
-                    const QLogo(height: 30),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => context.push('/address'),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: [
-                            Text(
-                              l10n.delivery,
-                              style: AppText.ui(11, weight: FontWeight.w500, color: AppColors.muted),
-                            ),
-                            Row(
-                              spacing: 4,
-                              children: [
-                                Flexible(
-                                  child: Text(street == null ? '…' : context.tr(street), style: AppText.ui(15, weight: FontWeight.w700)),
-                                ),
-                                const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
-                              ],
-                            ),
-                          ],
+      body: PullToRefresh(
+        onRefresh: () => refreshCatalog(ref),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(bottom: tabBarClearance(context)),
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+                boxShadow: [BoxShadow(color: Color(0x0D1F1A17), blurRadius: 20, offset: Offset(0, 6))],
+              ),
+              padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 4, 16, 16),
+              child: Column(
+                spacing: 12,
+                children: [
+                  Row(
+                    spacing: 10,
+                    children: [
+                      const QLogo(height: 30),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => context.push('/address'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(
+                                l10n.delivery,
+                                style: AppText.ui(11, weight: FontWeight.w500, color: AppColors.muted),
+                              ),
+                              Row(
+                                spacing: 4,
+                                children: [
+                                  Flexible(
+                                    child: Text(street == null ? '…' : context.tr(street), style: AppText.ui(15, weight: FontWeight.w700)),
+                                  ),
+                                  const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const LangBadge(height: 36, border: AppColors.line),
-                  ],
-                ),
-                Segmented(
-                  style: SegmentedStyle.light,
-                  height: 44,
-                  value: mode,
-                  onChanged: (m) {
-                    ref.read(fulfilmentProvider.notifier).set(m);
-                    if (m == FulfilmentMode.custom) context.push('/custom-cake');
-                  },
-                  options: [
-                    (FulfilmentMode.delivery, l10n.delivery),
-                    (FulfilmentMode.pickup, l10n.pickup),
-                    (FulfilmentMode.custom, l10n.customShort),
-                  ],
-                ),
-                const _SearchRow(),
-              ],
+                      const LangBadge(height: 36, border: AppColors.line),
+                    ],
+                  ),
+                  Segmented(
+                    style: SegmentedStyle.light,
+                    height: 44,
+                    value: mode,
+                    onChanged: (m) {
+                      ref.read(fulfilmentProvider.notifier).set(m);
+                      if (m == FulfilmentMode.custom) context.push('/custom-cake');
+                    },
+                    options: [
+                      (FulfilmentMode.delivery, l10n.delivery),
+                      (FulfilmentMode.pickup, l10n.pickup),
+                      (FulfilmentMode.custom, l10n.customShort),
+                    ],
+                  ),
+                  const _SearchRow(),
+                ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-            child: AsyncView(
-              value: ref.watch(categoriesProvider),
-              builder: (c) => CategoryGrid(categories: c),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+              child: AsyncView(
+                value: ref.watch(categoriesProvider),
+                builder: (c) => CategoryGrid(categories: c),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -409,130 +418,134 @@ class _HomeEditorialState extends ConsumerState<_HomeEditorial> {
     final categories = ref.watch(categoriesProvider).value ?? const [];
     final selectedCategory = _chip == 0 || _chip > categories.length ? null : categories[_chip - 1].id;
     return Scaffold(
-      body: ListView(
-        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 8, bottom: tabBarClearance(context)),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        spacing: 6,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
-                          ),
-                          Text(profile == null ? '…' : context.tr(profile.address.street), style: AppText.ui(13, color: AppColors.muted)),
-                        ],
-                      ),
-                    ),
-                    const LangBadge(height: 30),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(l10n.greeting(profile == null ? '' : context.tr(profile.name)), style: AppText.heading(34, height: 1.18)),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Material(
-              color: AppColors.teal,
-              borderRadius: BorderRadius.circular(28),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => context.go('/menu'),
-                child: SizedBox(
-                  height: 200,
-                  child: Stack(
+      body: PullToRefresh(
+        onRefresh: () => refreshCatalog(ref),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + 8, bottom: tabBarClearance(context)),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      PositionedDirectional(
-                        end: -60,
-                        bottom: -10,
-                        height: 200,
-                        child: Image.asset('assets/images/baganashil.png', excludeFromSemantics: true),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: SizedBox(
-                          width: 190,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 8,
-                            children: [
-                              Container(
-                                height: 26,
-                                padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
-                                decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(13)),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  spacing: 6,
-                                  children: [
-                                    Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
-                                    ),
-                                    Flexible(
-                                      child: Text(
-                                        l10n.freshTime('06:30'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppText.ui(11, weight: FontWeight.w700, color: AppColors.tealDark),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Text(l10n.freshToday, style: AppText.heading(24, color: AppColors.white, height: 1.15)),
-                              const SizedBox(height: 6),
-                              Row(
-                                spacing: 6,
-                                children: [
-                                  Text(
-                                    l10n.promoCta,
-                                    style: AppText.ui(13, weight: FontWeight.w700, color: AppColors.white),
-                                  ),
-                                  const Icon(Icons.arrow_forward_rounded, size: 14, color: AppColors.white),
-                                ],
-                              ),
-                            ],
-                          ),
+                      Expanded(
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
+                            ),
+                            Text(profile == null ? '…' : context.tr(profile.address.street), style: AppText.ui(13, color: AppColors.muted)),
+                          ],
                         ),
                       ),
+                      const LangBadge(height: 30),
                     ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(l10n.greeting(profile == null ? '' : context.tr(profile.name)), style: AppText.heading(34, height: 1.18)),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Material(
+                color: AppColors.teal,
+                borderRadius: BorderRadius.circular(28),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => context.go('/menu'),
+                  child: SizedBox(
+                    height: 200,
+                    child: Stack(
+                      children: [
+                        PositionedDirectional(
+                          end: -60,
+                          bottom: -10,
+                          height: 200,
+                          child: Image.asset('assets/images/baganashil.png', excludeFromSemantics: true),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: SizedBox(
+                            width: 190,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 8,
+                              children: [
+                                Container(
+                                  height: 26,
+                                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+                                  decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(13)),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 6,
+                                    children: [
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
+                                      ),
+                                      Flexible(
+                                        child: Text(
+                                          l10n.freshTime('06:30'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppText.ui(11, weight: FontWeight.w700, color: AppColors.tealDark),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(l10n.freshToday, style: AppText.heading(24, color: AppColors.white, height: 1.15)),
+                                const SizedBox(height: 6),
+                                Row(
+                                  spacing: 6,
+                                  children: [
+                                    Text(
+                                      l10n.promoCta,
+                                      style: AppText.ui(13, weight: FontWeight.w700, color: AppColors.white),
+                                    ),
+                                    const Icon(Icons.arrow_forward_rounded, size: 14, color: AppColors.white),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 18),
-          ChipRow(
-            labels: [l10n.all, ...categories.take(4).map((c) => context.tr(c.name))],
-            selected: _chip,
-            onSelected: (i) => setState(() => _chip = i),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 230,
-            child: AsyncView(
-              value: ref.watch(productsProvider(selectedCategory)),
-              builder: (products) => ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
-                itemCount: products.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (_, i) => ProductShelfCard(product: products[i]),
+            const SizedBox(height: 18),
+            ChipRow(
+              labels: [l10n.all, ...categories.take(4).map((c) => context.tr(c.name))],
+              selected: _chip,
+              onSelected: (i) => setState(() => _chip = i),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 230,
+              child: AsyncView(
+                value: ref.watch(productsProvider(selectedCategory)),
+                builder: (products) => ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+                  itemCount: products.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (_, i) => ProductShelfCard(product: products[i]),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
