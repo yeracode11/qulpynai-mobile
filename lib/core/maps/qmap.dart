@@ -148,6 +148,92 @@ class _QMapState extends ConsumerState<QMap> {
   bool _ready = false;
   bool _moving = false;
 
+  /// Whether the native map view exists. It is only created while the map
+  /// is on screen and its page has finished sliding in, and dropped when
+  /// the page is hidden (another tab, a page on top). A MapKit view created
+  /// under another page, e.g. the stores tab opened from checkout, or kept
+  /// while hidden, comes back black.
+  bool _live = false;
+
+  /// New native view each time the map comes back on screen.
+  int _generation = 0;
+
+  ModalRoute<Object?>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != _route) {
+      _route?.animation?.removeStatusListener(_onRouteAnimation);
+      _route?.secondaryAnimation?.removeStatusListener(_onRouteAnimation);
+      _route = route
+        ?..animation?.addStatusListener(_onRouteAnimation)
+        ..secondaryAnimation?.addStatusListener(_onRouteAnimation);
+    }
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _showTimer?.cancel();
+    _route?.animation?.removeStatusListener(_onRouteAnimation);
+    _route?.secondaryAnimation?.removeStatusListener(_onRouteAnimation);
+    if (_live) widget.controller?._map = null;
+    super.dispose();
+  }
+
+  void _onRouteAnimation(AnimationStatus _) => _sync();
+
+  /// On screen: tab visible, page fully in, nothing covering it.
+  bool get _onScreen {
+    if (!TickerMode.valuesOf(context).enabled) return false;
+    final route = _route;
+    if (route == null) return true;
+    return route.isCurrent && (route.animation?.isCompleted ?? true) && (route.secondaryAnimation?.isDismissed ?? true);
+  }
+
+  Timer? _showTimer;
+
+  void _sync() {
+    if (!mounted) return;
+    final show = _onScreen;
+    if (show == _live) {
+      if (!show) _showTimer?.cancel();
+      return;
+    }
+    if (show) {
+      // Wait out a page that may still be sliding away on top: the tab's own
+      // page can't tell when checkout above the tabs is popping (iOS slide
+      // is 500 ms).
+      _showTimer?.cancel();
+      _showTimer = Timer(_settle, () {
+        if (mounted && _onScreen && !_live) {
+          setState(() {
+            _live = true;
+            _generation++;
+            _ready = false;
+            _moving = false;
+          });
+        }
+      });
+    } else {
+      _showTimer?.cancel();
+      // Rebuild outside of the animation callback / dependency change.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_onScreen && _live) {
+          setState(() {
+            _live = false;
+            widget.controller?._map = null;
+          });
+        }
+      });
+      WidgetsBinding.instance.scheduleFrame();
+    }
+  }
+
+  static const _settle = Duration(milliseconds: 550);
+
   Future<void> _place(ym.YandexMapController map) async {
     final update = ym.CameraUpdate.newCameraPosition(ym.CameraPosition(target: _pt(widget.center), zoom: widget.zoom));
     await map.moveCamera(update);
@@ -161,8 +247,11 @@ class _QMapState extends ConsumerState<QMap> {
   @override
   Widget build(BuildContext context) {
     if (ref.watch(mapKitReadyProvider).value != true) return widget.fallback;
+    // Off screen or still sliding in: the drawn placeholder stands in.
+    if (!_live) return widget.fallback;
     final QMap(:zones, :pins, :controller, :onCameraMove, :onCameraIdle) = widget;
     return ym.YandexMap(
+      key: ValueKey(_generation),
       mode2DEnabled: true,
       rotateGesturesEnabled: false,
       tiltGesturesEnabled: false,
