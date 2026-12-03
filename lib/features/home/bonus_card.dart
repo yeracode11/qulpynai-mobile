@@ -53,12 +53,17 @@ class BonusQrTile extends ConsumerWidget {
             dimension: 112,
             child: phone == null
                 ? const Icon(Icons.qr_code_2_rounded, size: 72, color: AppColors.inkSoft)
-                : ExcludeSemantics(child: _Qr(data: bonusQrData(phone), background: const Color(0x00000000))),
+                : ExcludeSemantics(
+                    child: _Qr(data: bonusQrData(phone), background: const Color(0x00000000)),
+                  ),
           ),
         ),
         if (phone == null) ...[
           const SizedBox(height: 6),
-          Text(l10n.bonusCardSignIn, style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2)),
+          Text(
+            l10n.bonusCardSignIn,
+            style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2),
+          ),
         ],
       ],
     );

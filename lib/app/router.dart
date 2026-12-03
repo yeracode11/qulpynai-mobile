@@ -15,6 +15,7 @@ import '../features/notifications/notifications_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../features/product/custom_cake_screen.dart';
+import '../core/widgets/product_widgets.dart';
 import '../features/product/product_screen.dart';
 import '../features/product/reviews_screen.dart';
 import '../features/profile/profile_screen.dart';
@@ -77,7 +78,8 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/product/:id',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (_, s) => ProductScreen(productId: s.pathParameters['id']!),
+      builder: (_, s) =>
+          ProductScreen(productId: s.pathParameters['id']!, from: ProductList.values.asNameMap()[s.uri.queryParameters['from']]),
       routes: [
         GoRoute(
           path: 'reviews',

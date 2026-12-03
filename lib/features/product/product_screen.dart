@@ -10,6 +10,7 @@ import '../../core/utils/l10n.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
+import '../../core/widgets/product_widgets.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
@@ -18,12 +19,13 @@ import '../favorites/favorites_controller.dart';
 
 /// 1d — product sheet: nutrition, tabs, sticky add-to-cart bar.
 ///
-/// Swiping sideways goes to the next or previous product of the same
-/// category, in menu order.
+/// Swiping sideways goes to the next or previous product of the list it
+/// was opened from ([from]), or else of its category, in menu order.
 class ProductScreen extends ConsumerStatefulWidget {
-  const ProductScreen({super.key, required this.productId});
+  const ProductScreen({super.key, required this.productId, this.from});
 
   final String productId;
+  final ProductList? from;
 
   @override
   ConsumerState<ProductScreen> createState() => _ProductScreenState();
@@ -42,6 +44,12 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
   }
 
   List<String>? _siblings() {
+    if (widget.from == ProductList.hits) {
+      final loaded = ref.watch(hitsProvider).value;
+      if (loaded == null) return null; // wait, don't settle on the category
+      final hits = [for (final p in loaded) p.id];
+      if (hits.contains(widget.productId)) return hits;
+    }
     final categoryId = ref.watch(productProvider(widget.productId)).value?.categoryId;
     if (categoryId == null) return null;
     final ids = [for (final p in ref.watch(productsProvider(categoryId)).value ?? const <Product>[]) p.id];

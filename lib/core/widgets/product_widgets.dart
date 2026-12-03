@@ -14,6 +14,12 @@ import '../utils/l10n.dart';
 import 'buttons.dart';
 import 'visuals.dart';
 
+/// Lists a product card can be opened from and swiped through.
+enum ProductList { hits }
+
+/// Route of the product card; [from] picks what a sideways swipe goes through.
+String productPath(String id, {ProductList? from}) => from == null ? '/product/$id' : '/product/$id?from=${from.name}';
+
 void addToCartWithToast(BuildContext context, WidgetRef ref, Product p) {
   HapticFeedback.lightImpact();
   // Options (size, inscription) are picked on the product card first.
@@ -61,9 +67,13 @@ class FavoriteButton extends ConsumerWidget {
 
 /// Two-column grid card (design 1i).
 class ProductGridCard extends ConsumerWidget {
-  const ProductGridCard({super.key, required this.product});
+  const ProductGridCard({super.key, required this.product, this.from});
 
   final Product product;
+
+  /// List the product card swipes through, e.g. [ProductList.hits];
+  /// null swipes through the product's category.
+  final ProductList? from;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,7 +85,7 @@ class ProductGridCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(24),
         child: InkWell(
           borderRadius: BorderRadius.circular(24),
-          onTap: () => context.push('/product/${product.id}'),
+          onTap: () => context.push(productPath(product.id, from: from)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
             child: Column(
@@ -147,16 +157,20 @@ class ProductGridCard extends ConsumerWidget {
 
 /// Horizontal shelf card (design 1c).
 class ProductShelfCard extends ConsumerWidget {
-  const ProductShelfCard({super.key, required this.product});
+  const ProductShelfCard({super.key, required this.product, this.from});
 
   final Product product;
+
+  /// List the product card swipes through, e.g. [ProductList.hits];
+  /// null swipes through the product's category.
+  final ProductList? from;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return SizedBox(
       width: 156,
       child: GestureDetector(
-        onTap: () => context.push('/product/${product.id}'),
+        onTap: () => context.push(productPath(product.id, from: from)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,

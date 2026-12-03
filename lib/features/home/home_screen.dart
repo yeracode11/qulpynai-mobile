@@ -116,7 +116,12 @@ class _HomeBento extends ConsumerWidget {
                     builder: (hits) => Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 12,
-                      children: [for (final p in hits.take(2)) Expanded(child: ProductGridCard(product: p))],
+                      children: [
+                        for (final p in hits.take(2))
+                          Expanded(
+                            child: ProductGridCard(product: p, from: ProductList.hits),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -190,10 +195,7 @@ class _BentoTiles extends ConsumerWidget {
                         // The balance sits in the middle of the tile.
                         Expanded(
                           child: Center(
-                            child: Text(
-                              bonus == null ? '—' : formatThousands(bonus),
-                              style: AppText.num(26, color: AppColors.white),
-                            ),
+                            child: Text(bonus == null ? '—' : formatThousands(bonus), style: AppText.num(26, color: AppColors.white)),
                           ),
                         ),
                         const SizedBox(height: 16),
