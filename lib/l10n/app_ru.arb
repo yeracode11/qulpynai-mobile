@@ -287,17 +287,7 @@
   "floor": "Этаж",
   "save": "Сохранить",
   "rating": "Оценка",
-  "faq1a": "Доставка стоит {fee}. От {from} доставим бесплатно.",
-  "@faq1a": {
-    "placeholders": {
-      "fee": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      }
-    }
-  },
+  "faq1a": "Стоимость зависит от адреса и суммы заказа. Точную цену доставки покажем при оформлении, до оплаты.",
   "shareText": "{name} — {price} в пекарне Qulpynai",
   "@shareText": {
     "placeholders": {

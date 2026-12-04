@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/state/app_state.dart';
 import '../core/storage/key_value_store.dart';
 import '../features/auth/auth_controller.dart';
 import 'api/api_client.dart';
@@ -140,14 +141,31 @@ class AddressNotifier extends Notifier<Address> {
 }
 
 final addressProvider = NotifierProvider<AddressNotifier, Address>(AddressNotifier.new);
+
+/// How often the status of an active ORDR order is checked.
+const ordersPollInterval = Duration(seconds: 15);
+
 final ordersProvider = FutureProvider<List<Order>>((ref) async {
   // With ORDR, orders belong to a signed-in customer; a guest has none.
   if (ref.watch(apiClientProvider) != null && ref.watch(authProvider) == null) return const [];
   final orders = await ref.watch(ordersRepositoryProvider).orders();
-  // ORDR status is polled: while an order is on its way, refresh every 15 s.
+  // ORDR status is polled: while an order is on its way, refresh every
+  // 15 s, but only while the app is on screen. A check that falls due in
+  // the background runs as soon as the app is opened again.
   if (ref.read(apiClientProvider) != null && orders.any((o) => o.isActive)) {
-    final timer = Timer(const Duration(seconds: 15), ref.invalidateSelf);
-    ref.onDispose(timer.cancel);
+    var due = false;
+    final timer = Timer(ordersPollInterval, () {
+      if (ref.read(appForegroundProvider)) {
+        ref.invalidateSelf();
+      } else {
+        due = true;
+      }
+    });
+    ref
+      ..onDispose(timer.cancel)
+      ..listen(appForegroundProvider, (_, onScreen) {
+        if (onScreen && due) ref.invalidateSelf();
+      });
   }
   return orders;
 });

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:qulpynai_mobile/core/state/app_state.dart';
 import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
 import 'package:qulpynai_mobile/data/models/models.dart';
@@ -158,5 +159,31 @@ void main() {
       final c = open();
       expect(await c.read(deliveryZonesProvider.future), isEmpty);
     });
+  });
+
+  testWidgets('order status is not polled while the app is in the background', (tester) async {
+    final c = open(
+      session: const AuthSession(token: 't', phone: '+7'),
+    );
+    answer = (path) => path == 'orders'
+        ? _ok([
+            {'id': 1, 'order_number': 101, 'status': 'CookingStarted', 'total': 1500, 'items': <Object?>[]},
+          ])
+        : null;
+    final sub = c.listen(ordersProvider, (_, _) {});
+    addTearDown(sub.close);
+    await tester.runAsync(() => c.read(ordersProvider.future));
+    int polls() => paths.where((p) => p == 'orders').length;
+    expect(polls(), 1);
+
+    c.read(appForegroundProvider.notifier).set(false);
+    await tester.pump(ordersPollInterval * 3);
+    await tester.runAsync(pumpEventQueue);
+    expect(polls(), 1, reason: 'no requests in the background');
+
+    c.read(appForegroundProvider.notifier).set(true);
+    await tester.pump();
+    await tester.runAsync(() => c.read(ordersProvider.future));
+    expect(polls(), 2, reason: 'one check right after coming back');
   });
 }

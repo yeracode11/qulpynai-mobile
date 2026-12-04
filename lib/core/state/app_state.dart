@@ -64,3 +64,28 @@ class FulfilmentNotifier extends Notifier<FulfilmentMode> {
 }
 
 final fulfilmentProvider = NotifierProvider<FulfilmentNotifier, FulfilmentMode>(FulfilmentNotifier.new);
+
+/// Whether the app is on screen. Polling (order status) pauses while it is
+/// in the background. Without a Flutter binding (plain unit tests) the app
+/// counts as on screen.
+class AppForegroundNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final WidgetsBinding binding;
+    try {
+      binding = WidgetsBinding.instance;
+    } on FlutterError {
+      return true;
+    }
+    final listener = AppLifecycleListener(binding: binding, onStateChange: (s) => state = s == AppLifecycleState.resumed);
+    ref.onDispose(listener.dispose);
+    final now = binding.lifecycleState;
+    return now == null || now == AppLifecycleState.resumed;
+  }
+
+  /// For tests.
+  @visibleForTesting
+  void set(bool value) => state = value;
+}
+
+final appForegroundProvider = NotifierProvider<AppForegroundNotifier, bool>(AppForegroundNotifier.new);

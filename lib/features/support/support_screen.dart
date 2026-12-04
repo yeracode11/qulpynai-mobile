@@ -6,7 +6,6 @@ import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/utils/launch.dart';
 import '../../core/widgets/visuals.dart';
-import '../../data/mock/mock_data.dart';
 
 /// Contacts (phone, WhatsApp, email from qulpynai.kz) and an FAQ.
 class SupportScreen extends StatelessWidget {
@@ -15,11 +14,7 @@ class SupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final faq = [
-      (l10n.faq1q, l10n.faq1a(formatTenge(MockData.deliveryFee), formatTenge(MockData.freeDeliveryFrom))),
-      (l10n.faq2q, l10n.faq2a),
-      (l10n.faq3q, l10n.faq3a),
-    ];
+    final faq = [(l10n.faq1q, l10n.faq1a), (l10n.faq2q, l10n.faq2a), (l10n.faq3q, l10n.faq3a)];
     return Scaffold(
       body: SafeArea(
         bottom: false,
