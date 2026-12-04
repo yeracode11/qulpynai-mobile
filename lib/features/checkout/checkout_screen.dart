@@ -19,6 +19,7 @@ import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
 import '../cart/cart_controller.dart';
 import '../cart/cart_screen.dart';
+import 'store_picker.dart';
 
 /// 1k — checkout: delivery/pickup, address, time slot, recipient.
 /// With ORDR every choice is saved to the server cart, which answers with
@@ -130,7 +131,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final cart = ref.watch(cartProvider);
     final ordr = ref.watch(apiClientProvider) != null;
     final server = ref.watch(ordrCartSyncProvider);
-    final store = pickup && ordr ? ref.watch(pickupStoreProvider).value : null;
+    final store = pickup ? ref.watch(pickupStoreProvider).value : null;
     // Payment problems are solved on the next screen.
     final problem = server?.problems.where((p) => !OrdrProblems.isPayment(p)).firstOrNull;
     final total = server != null && server.totals.total > 0 ? server.totals.total : cart.total;
@@ -167,8 +168,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(22),
                       onTap: () async {
-                        // The store picked there is sent when checkout opens again.
-                        if (pickup) return context.go('/stores');
+                        if (pickup) {
+                          if (await pickPickupStore(context, ref) && mounted) unawaited(_saveChoices());
+                          return;
+                        }
                         await context.push('/address');
                         if (mounted) unawaited(_saveChoices());
                       },
@@ -190,7 +193,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 children: [
                                   Text(
                                     pickup
-                                        ? (store == null ? 'Qulpynai · Абая' : 'Qulpynai · ${store.name}')
+                                        ? (store == null ? 'Qulpynai' : 'Qulpynai · ${store.name}')
                                         : (profile == null ? '…' : context.tr(profile.address.street)),
                                     style: AppText.ui(15, weight: FontWeight.w700),
                                   ),

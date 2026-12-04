@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
+import 'package:qulpynai_mobile/core/state/app_state.dart';
 import 'package:qulpynai_mobile/data/mock/mock_data.dart';
 import 'package:qulpynai_mobile/data/providers.dart';
 import 'package:qulpynai_mobile/data/repositories/repositories.dart';
@@ -77,6 +78,26 @@ void main() {
     await tester.tap(find.text('Отправить'));
     await _settle(tester);
     expect(find.text('Самый вкусный торт'), findsOneWidget);
+  });
+
+  testWidgets('pickup store is picked from a list right on checkout', (tester) async {
+    final container = await _open(tester, '/cart');
+    container.read(cartProvider.notifier).add(MockData.products.first);
+    container.read(fulfilmentProvider.notifier).set(FulfilmentMode.pickup);
+    appRouter.push('/checkout');
+    await _settle(tester);
+    final stores = container.read(storesProvider).requireValue;
+    expect(find.text('Qulpynai · ${stores.first.name}'), findsOneWidget);
+
+    await tester.tap(find.text('Qulpynai · ${stores.first.name}'));
+    await _settle(tester);
+    expect(find.text('Магазин самовывоза'), findsOneWidget);
+    await tester.tap(find.text(stores[1].name).last);
+    await _settle(tester);
+
+    expect(container.read(pickupStoreIdProvider), stores[1].id);
+    expect(find.text('Qulpynai · ${stores[1].name}'), findsOneWidget);
+    expect(appRouter.state.uri.path, '/checkout');
   });
 
   testWidgets('paying while signed out goes through sign-in and back to payment', (tester) async {
