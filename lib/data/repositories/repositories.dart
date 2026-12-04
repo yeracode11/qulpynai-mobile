@@ -19,10 +19,17 @@ abstract interface class CatalogRepository {
   Future<void> addReview(String productId, Review review);
   Future<List<CakeSize>> cakeSizes();
   Future<List<CakeAddon>> cakeAddons();
+
+  /// Ids of products matching [query], best first; null when the backend
+  /// has no search and the app filters the menu itself.
+  Future<List<String>?> search(String query);
 }
 
 class MockCatalogRepository implements CatalogRepository {
   const MockCatalogRepository();
+
+  @override
+  Future<List<String>?> search(String query) async => null;
 
   @override
   Future<List<Category>> categories() => Future.delayed(_latency, () => MockData.categories);
@@ -65,6 +72,9 @@ class MockCatalogRepository implements CatalogRepository {
 
 abstract interface class StoresRepository {
   Future<List<Store>> stores();
+
+  /// When delivery orders are taken in the city; null offers fixed slots.
+  Future<OrderTiming?> deliveryTiming();
 }
 
 class MockStoresRepository implements StoresRepository {
@@ -72,6 +82,9 @@ class MockStoresRepository implements StoresRepository {
 
   @override
   Future<List<Store>> stores() => Future.delayed(_latency, () => MockData.stores);
+
+  @override
+  Future<OrderTiming?> deliveryTiming() async => null;
 }
 
 abstract interface class DeliveryRepository {

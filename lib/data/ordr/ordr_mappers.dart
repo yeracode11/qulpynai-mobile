@@ -175,6 +175,31 @@ abstract final class OrdrMappers {
       location: GeoPoint(_double(t['lat'])!, _double(t['lng'])!),
       opensAt: opens,
       closesAt: closes,
+      timing: {'pickup': orderTiming(t, 'pickup'), if (_modeOn(t['slot_minutes'], 'dine_in')) 'dine_in': orderTiming(t, 'dine_in')},
+    );
+  }
+
+  static bool _modeOn(Object? perMode, String mode) => perMode is Map && perMode.containsKey(mode);
+
+  /// Terminal settings for [mode] (`delivery`, `pickup`, `dine_in`).
+  /// Delivery uses `delivery_work_days` when the terminal has them.
+  static OrderTiming orderTiming(Map<String, Object?> t, String mode) {
+    final intervals = t['order_intervals'];
+    int? perMode(String key) {
+      final v = t[key];
+      return v is Map ? _int(v[mode]) : _int(v);
+    }
+
+    final days = mode == 'delivery' && _list(t['delivery_work_days']).isNotEmpty ? t['delivery_work_days'] : t['work_days'];
+    return OrderTiming(
+      asap: intervals is! Map || intervals['asap'] != false,
+      scheduled: intervals is! Map || intervals['datetime'] != false,
+      preorder: t['preorder_allowed'] != false,
+      slotMinutes: perMode('slot_minutes') ?? _int(t['order_interval_minutes']) ?? 60,
+      horizonDays: _int(t['horizon_days']) ?? 3,
+      prepMinutes: _int(t['prep_time_minutes']) ?? 0,
+      cutoffMinutes: perMode('order_cutoff_minutes') ?? 0,
+      hours: {for (var w = 1; w <= 7; w++) w: hoursOn(days, w)},
     );
   }
 

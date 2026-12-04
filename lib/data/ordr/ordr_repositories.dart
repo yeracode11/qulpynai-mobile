@@ -115,6 +115,16 @@ class OrdrCatalogRepository implements CatalogRepository {
   final Map<String, Product> _cards = {};
 
   @override
+  Future<List<String>?> search(String query) async {
+    final q = query.trim();
+    if (q.length < 3) return null; // ORDR doesn't take shorter queries
+    final json = await _api.get('menu/search', query: {'q': q.length > 100 ? q.substring(0, 100) : q, 'city_id': '$cityId'});
+    final ids = json is Map && json['data'] is Map ? (json['data']! as Map)['product_ids'] : null;
+    if (ids is! List) throw const ApiException('unexpected response from menu/search');
+    return [for (final id in ids) '$id'];
+  }
+
+  @override
   Future<List<Promo>> promos() => fallback.promos();
 
   @override
@@ -167,6 +177,16 @@ class OrdrStoresRepository implements StoresRepository {
     final (ru, kk) = await _bothLanguages<List<Object?>>(_api, 'terminals', {'city_id': '$cityId'});
     return OrdrMappers.stores(ru, kk, now: _clock());
   }
+
+  /// The server picks the delivering branch by address; until then the
+  /// first delivering branch's settings stand for the city.
+  @override
+  Future<OrderTiming?> deliveryTiming() async {
+    final json = await _api.get('terminals', query: {'city_id': '$cityId'});
+    final data = json is Map ? json['data'] : null;
+    final terminal = data is List ? data.whereType<Map<String, Object?>>().where((t) => t['is_delivery'] == true).firstOrNull : null;
+    return terminal == null ? null : OrdrMappers.orderTiming(terminal, 'delivery');
+  }
 }
 
 /// Order history from ORDR (`orders`): orders from every channel —
@@ -206,7 +226,16 @@ class OrdrCities {
     return [
       for (final c in ru.whereType<Map<String, Object?>>())
         if (c['active'] != false && c['id'] is num)
-          City(id: (c['id']! as num).toInt(), name: LocalizedText('${c['name'] ?? ''}', '${kkById[c['id']]?['name'] ?? c['name'] ?? ''}')),
+          City(
+            id: (c['id']! as num).toInt(),
+            name: LocalizedText('${c['name'] ?? ''}', '${kkById[c['id']]?['name'] ?? c['name'] ?? ''}'),
+            modes: c['mode_master'] is Map
+                ? {
+                    for (final MapEntry(:key, :value) in (c['mode_master']! as Map).entries)
+                      if (value == true) '$key',
+                  }
+                : const {'delivery', 'pickup'},
+          ),
     ];
   }
 }

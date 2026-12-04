@@ -7,10 +7,85 @@ export 'localized_text.dart';
 
 /// A city the menu can be shown for (ORDR `cities`).
 class City {
-  const City({required this.id, required this.name});
+  const City({required this.id, required this.name, this.modes = const {'delivery', 'pickup'}});
 
   final int id;
   final LocalizedText name;
+
+  /// Ways to get an order that work in the city (ORDR `mode_master`):
+  /// `delivery`, `pickup`, `dine_in`, `express`.
+  final Set<String> modes;
+}
+
+/// When a branch takes orders for one way of getting them (ORDR terminal
+/// settings). All times are the branch's local time.
+class OrderTiming {
+  const OrderTiming({
+    this.asap = true,
+    this.scheduled = true,
+    this.preorder = true,
+    this.slotMinutes = 60,
+    this.horizonDays = 3,
+    this.prepMinutes = 0,
+    this.cutoffMinutes = 0,
+    this.hours = const {},
+  });
+
+  /// "As soon as possible" is offered.
+  final bool asap;
+
+  /// A time can be picked.
+  final bool scheduled;
+
+  /// Days after today can be picked.
+  final bool preorder;
+  final int slotMinutes;
+
+  /// How many days ahead, today included, can be picked.
+  final int horizonDays;
+
+  /// The earliest slot today starts at least this long from now.
+  final int prepMinutes;
+
+  /// The last slot ends at least this long before closing.
+  final int cutoffMinutes;
+
+  /// Opening and closing minute by weekday (1 = Monday). A missing day is
+  /// open round the clock; a day off is (1440, 0).
+  final Map<int, (int, int)> hours;
+
+  (int, int) hoursOn(int weekday) => hours[weekday] ?? (0, 24 * 60);
+
+  /// Start times to offer on [day] days from [now]; `null` first means
+  /// "as soon as possible". Empty when nothing can be picked that day.
+  List<DateTime?> slots(DateTime now, int day) {
+    if (day > 0 && !preorder) return const [];
+    if (day >= horizonDays.clamp(1, 30)) return const [];
+    final date = DateTime(now.year, now.month, now.day + day);
+    var (open, close) = hoursOn(date.weekday);
+    if (open >= 24 * 60 && close == 0) return const []; // day off
+    if (close <= open) close += 24 * 60; // past midnight
+    final step = slotMinutes <= 0 ? 60 : slotMinutes;
+    final nowMinutes = now.hour * 60 + now.minute;
+    // "As soon as possible" only while an order made now is ready before closing.
+    final openNow = day == 0 && nowMinutes >= open && nowMinutes + prepMinutes <= close - cutoffMinutes;
+    var first = open;
+    if (day == 0) first = first > nowMinutes + prepMinutes ? first : nowMinutes + prepMinutes;
+    first = (first + step - 1) ~/ step * step; // on the slot grid
+    final out = <DateTime?>[if (day == 0 && asap && openNow) null];
+    if (scheduled) {
+      for (var m = first; m + step <= close - cutoffMinutes; m += step) {
+        out.add(date.add(Duration(minutes: m)));
+      }
+    }
+    return out;
+  }
+
+  /// Days from today that have something to pick, at most [max].
+  List<int> days(DateTime now, {int max = 7}) => [
+    for (var d = 0; d < max; d++)
+      if (slots(now, d).isNotEmpty) d,
+  ];
 }
 
 /// Colour family of a category tile; the UI maps it to brand colours.
@@ -189,7 +264,12 @@ class Store {
     required this.location,
     required this.opensAt,
     required this.closesAt,
+    this.timing = const {},
   });
+
+  /// When this branch takes orders, by way of getting them (`pickup`,
+  /// `dine_in`); empty without ORDR, where checkout offers fixed slots.
+  final Map<String, OrderTiming> timing;
 
   final String id;
   final String name;

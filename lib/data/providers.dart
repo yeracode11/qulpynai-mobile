@@ -89,6 +89,22 @@ final reviewsProvider = FutureProvider.family<List<Review>, String>((ref, id) =>
 final cakeSizesProvider = FutureProvider<List<CakeSize>>((ref) => ref.watch(catalogRepositoryProvider).cakeSizes());
 final cakeAddonsProvider = FutureProvider<List<CakeAddon>>((ref) => ref.watch(catalogRepositoryProvider).cakeAddons());
 final storesProvider = FutureProvider<List<Store>>((ref) => ref.watch(storesRepositoryProvider).stores());
+
+/// When delivery orders are taken; null (mocks) means fixed slots.
+final deliveryTimingProvider = FutureProvider<OrderTiming?>((ref) => ref.watch(storesRepositoryProvider).deliveryTiming());
+
+/// Product ids for a search query from the backend, best first; null when
+/// the app should filter the menu itself.
+final searchIdsProvider = FutureProvider.autoDispose.family<List<String>?, String>(
+  (ref, query) => ref.watch(catalogRepositoryProvider).search(query),
+);
+
+/// Ways to get an order in the current city (ORDR `mode_master`).
+final cityModesProvider = Provider<Set<String>>((ref) {
+  final id = ref.watch(cityIdProvider);
+  final city = (ref.watch(citiesProvider).value ?? const <City>[]).where((c) => c.id == id).firstOrNull;
+  return city?.modes ?? const {'delivery', 'pickup'};
+});
 final deliveryZonesProvider = FutureProvider<List<DeliveryZone>>((ref) => ref.watch(deliveryRepositoryProvider).zones());
 final ordersProvider = FutureProvider<List<Order>>((ref) async {
   if (ref.watch(apiClientProvider) != null) ref.watch(authProvider);

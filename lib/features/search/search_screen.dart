@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,26 +32,48 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _query = TextEditingController();
   ProductSort _sort = ProductSort.popular;
 
+  /// Query sent to the backend search, a moment after typing stops.
+  String _sent = '';
+  Timer? _debounce;
+
   @override
   void initState() {
     super.initState();
-    _query.addListener(() => setState(() {}));
+    _query.addListener(_onType);
+  }
+
+  void _onType() {
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _sent = _query.text.trim());
+    });
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _query.dispose();
     super.dispose();
   }
 
-  List<Product> _filter(List<Product> all) {
+  /// Results for the query. The backend's search (ORDR: by name,
+  /// description and composition, typo-tolerant) is used once it has
+  /// answered for what is typed; until then, and without it, the menu is
+  /// filtered here.
+  List<Product> _filter(List<Product> all, List<String>? serverIds) {
     final q = _query.text.trim().toLowerCase();
     final words = q.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    final found = all.where((p) {
-      if (widget.categoryId != null && p.categoryId != widget.categoryId) return false;
-      final haystack = '${p.name.ru} ${p.name.kk} ${p.description.ru}'.toLowerCase();
-      return words.every(haystack.contains);
-    }).toList();
+    final byId = {for (final p in all) p.id: p};
+    final found =
+        (serverIds != null && _sent == _query.text.trim()
+                ? [for (final id in serverIds) ?byId[id]]
+                : all.where((p) {
+                    final haystack = '${p.name.ru} ${p.name.kk} ${p.description.ru}'.toLowerCase();
+                    return words.every(haystack.contains);
+                  }))
+            .where((p) => widget.categoryId == null || p.categoryId == widget.categoryId)
+            .toList();
     switch (_sort) {
       case ProductSort.popular:
         break;
@@ -127,7 +151,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: AsyncView(
                 value: ref.watch(productsProvider(null)),
                 builder: (all) {
-                  final results = _filter(all);
+                  final results = _filter(all, _sent.length >= 3 ? ref.watch(searchIdsProvider(_sent)).value : null);
                   if (results.isEmpty) return _NothingFound(onShowAll: _query.clear);
                   return GridView.builder(
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

@@ -13,6 +13,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/api/api_client.dart';
+import '../../data/models/models.dart';
 import '../../data/ordr/ordr_cart.dart';
 import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
@@ -52,33 +53,65 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   OrdrCartSync get _sync => ref.read(ordrCartSyncProvider.notifier);
 
-  /// ORDR slots for day [day]: as soon as possible (today only) and whole
-  /// hours. Mock mode keeps the design's sample labels.
-  List<DateTime?> _slotStarts(int day) {
-    final now = DateTime.now();
-    if (day == 0) {
-      final next = DateTime(now.year, now.month, now.day, now.hour + 2);
-      return [null, next, next.add(const Duration(hours: 1))];
+  /// Days and start times to offer. With ORDR they follow the branch's
+  /// settings (hours, slot length, days ahead, cut-off); without them,
+  /// whole hours. Mock mode keeps the design's sample slots.
+  static _Plan _plan({required bool ordr, required OrderTiming? timing, required int day, required DateTime now}) {
+    if (timing != null) {
+      final days = timing.days(now);
+      final d = days.contains(day) ? day : (days.firstOrNull ?? 0);
+      return _Plan(days: days, day: d, starts: timing.slots(now, d), step: timing.slotMinutes);
     }
-    final date = DateTime(now.year, now.month, now.day + day);
-    return [
-      for (final h in [10, 13, 16]) DateTime(date.year, date.month, date.day, h),
-    ];
+    final d = day.clamp(0, 2);
+    if (!ordr) return _Plan(days: const [0, 1, 2], day: d, starts: const [null, null, null], step: 60);
+    if (d == 0) {
+      final next = DateTime(now.year, now.month, now.day, now.hour + 2);
+      return _Plan(days: const [0, 1, 2], day: d, starts: [null, next, next.add(const Duration(hours: 1))], step: 60);
+    }
+    final date = DateTime(now.year, now.month, now.day + d);
+    return _Plan(
+      days: const [0, 1, 2],
+      day: d,
+      starts: [
+        for (final h in [10, 13, 16]) DateTime(date.year, date.month, date.day, h),
+      ],
+      step: 60,
+    );
   }
 
-  static String _hh(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:00';
+  static String _two(int n) => n.toString().padLeft(2, '0');
 
-  static String _local(DateTime t) => '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}T${_hh(t)}:00';
+  static String _hhmm(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
+
+  static String _local(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)}T${_hhmm(t)}:00';
+
+  /// Settings that decide the slots for [mode]: the picked branch's for
+  /// pickup and eating in, the city's delivering branch for delivery.
+  static OrderTiming? _timingFor(FulfilmentMode mode, Store? store, OrderTiming? delivery) =>
+      mode.atStore ? store?.timing[mode.ordrMode] : delivery;
 
   /// Sends mode, place and time to ORDR; quiet on errors (the next choice
   /// sends them again, and problems show under the button).
   Future<void> _saveChoices() async {
     if (!_sync.enabled || ref.read(cartProvider).isEmpty) return;
-    final pickup = ref.read(fulfilmentProvider) == FulfilmentMode.pickup;
-    final start = _slotStarts(_day)[_slot];
-    final fields = <String, Object?>{'mode': pickup ? 'pickup' : 'delivery', 'scheduled_at': start == null ? null : _local(start)};
-    if (pickup) {
-      final store = await ref.read(pickupStoreProvider.future);
+    final mode = ref.read(fulfilmentProvider);
+    final atStore = mode.atStore;
+    Store? store;
+    OrderTiming? delivery;
+    try {
+      if (atStore) {
+        store = await ref.read(pickupStoreProvider.future);
+      } else {
+        delivery = await ref.read(deliveryTimingProvider.future);
+      }
+    } on ApiException {
+      // Fall back to whole hours; the server still checks the time.
+    }
+    if (!mounted) return;
+    final plan = _plan(ordr: true, timing: _timingFor(mode, store, delivery), day: _day, now: DateTime.now());
+    final start = plan.starts.isEmpty ? null : plan.starts[_slot.clamp(0, plan.starts.length - 1)];
+    final fields = <String, Object?>{'mode': mode.ordrMode, 'scheduled_at': start == null ? null : _local(start)};
+    if (atStore) {
       if (int.tryParse(store?.id ?? '') case final id?) fields['terminal_id'] = id;
     } else {
       final address = (await ref.read(profileProvider.future)).address;
@@ -122,25 +155,67 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     unawaited(router.push(signedIn ? '/payment' : '/login?next=%2Fpayment'));
   }
 
+  Widget _slotChip(List<String> slots, int i, int selected) => Semantics(
+    selected: i == selected,
+    button: true,
+    child: GestureDetector(
+      onTap: () {
+        setState(() => _slot = i);
+        unawaited(_saveChoices());
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        height: 44,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: i == selected ? AppColors.red : AppColors.line, width: i == selected ? 2 : 1.5),
+        ),
+        child: Text(
+          slots[i],
+          textAlign: TextAlign.center,
+          style: slots[i] == context.l10n.asap
+              ? AppText.ui(12, weight: FontWeight.w700, color: i == selected ? AppColors.redDark : AppColors.ink, height: 1.15)
+              : AppText.num(13, color: i == selected ? AppColors.redDark : AppColors.ink),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final mode = ref.watch(fulfilmentProvider);
-    final pickup = mode == FulfilmentMode.pickup;
+    final pickup = mode.atStore;
     final profile = ref.watch(profileProvider).value;
     final cart = ref.watch(cartProvider);
     final ordr = ref.watch(apiClientProvider) != null;
     final server = ref.watch(ordrCartSyncProvider);
     final store = pickup ? ref.watch(pickupStoreProvider).value : null;
+    final delivery = ordr && !pickup ? ref.watch(deliveryTimingProvider).value : null;
     // Payment problems are solved on the next screen.
     final problem = server?.problems.where((p) => !OrdrProblems.isPayment(p)).firstOrNull;
     final total = server != null && server.totals.total > 0 ? server.totals.total : cart.total;
     final now = DateTime.now();
-    final dayAfter = now.add(const Duration(days: 2));
-    final days = [l10n.today, l10n.tomorrow, '${dayAfter.day.toString().padLeft(2, '0')}.${dayAfter.month.toString().padLeft(2, '0')}'];
+    final plan = _plan(ordr: ordr, timing: _timingFor(mode, store, delivery), day: _day, now: now);
+    String dayLabel(int d) {
+      if (d == 0) return l10n.today;
+      if (d == 1) return l10n.tomorrow;
+      final date = DateTime(now.year, now.month, now.day + d);
+      return '${_two(date.day)}.${_two(date.month)}';
+    }
+
+    final slot = plan.starts.isEmpty ? 0 : _slot.clamp(0, plan.starts.length - 1);
     final slots = ordr
-        ? [for (final t in _slotStarts(_day)) t == null ? l10n.asap : '${_hh(t)}–${_hh(t.add(const Duration(hours: 1)))}']
+        ? [for (final t in plan.starts) t == null ? l10n.asap : '${_hhmm(t)}–${_hhmm(t.add(Duration(minutes: plan.step)))}']
         : [l10n.asap, '14:00–15:00', '15:00–16:00'];
+    final modes = ordr ? ref.watch(cityModesProvider) : const {'delivery', 'pickup'};
+    final modeOptions = [
+      if (modes.contains('delivery')) (FulfilmentMode.delivery, l10n.delivery),
+      if (modes.contains('pickup')) (FulfilmentMode.pickup, l10n.pickup),
+      if (modes.contains('dine_in')) (FulfilmentMode.dineIn, l10n.dineIn),
+    ];
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -152,12 +227,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
                   Segmented(
-                    value: pickup ? FulfilmentMode.pickup : FulfilmentMode.delivery,
+                    value: mode == FulfilmentMode.custom ? FulfilmentMode.delivery : mode,
                     onChanged: (m) {
                       ref.read(fulfilmentProvider.notifier).set(m);
                       unawaited(_saveChoices());
                     },
-                    options: [(FulfilmentMode.delivery, l10n.delivery), (FulfilmentMode.pickup, l10n.pickup)],
+                    options: modeOptions,
                   ),
                   const SizedBox(height: 12),
                   Material(
@@ -223,17 +298,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         Text(l10n.whenDeliver, style: AppText.ui(15, weight: FontWeight.w700)),
                         Wrap(
                           spacing: 8,
+                          runSpacing: 8,
                           children: [
-                            for (var i = 0; i < days.length; i++)
+                            for (final d in plan.days)
                               QChip(
-                                label: days[i],
-                                selected: i == _day,
+                                label: dayLabel(d),
+                                selected: d == plan.day,
                                 color: AppColors.bg,
                                 selectedColor: AppColors.redSoft,
                                 selectedForeground: AppColors.redDark,
                                 onTap: () {
                                   setState(() {
-                                    _day = i;
+                                    _day = d;
                                     if (ordr) _slot = 0;
                                   });
                                   unawaited(_saveChoices());
@@ -241,46 +317,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               ),
                           ],
                         ),
-                        Row(
-                          spacing: 8,
-                          children: [
-                            for (var i = 0; i < slots.length; i++)
-                              Expanded(
-                                child: Semantics(
-                                  selected: i == _slot,
-                                  button: true,
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      setState(() => _slot = i);
-                                      unawaited(_saveChoices());
-                                    },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 150),
-                                      height: 44,
-                                      alignment: Alignment.center,
-                                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(color: i == _slot ? AppColors.red : AppColors.line, width: i == _slot ? 2 : 1.5),
-                                      ),
-                                      child: Text(
-                                        slots[i],
-                                        textAlign: TextAlign.center,
-                                        style: i == 0
-                                            ? AppText.ui(
-                                                12,
-                                                weight: FontWeight.w700,
-                                                color: i == _slot ? AppColors.redDark : AppColors.ink,
-                                                height: 1.15,
-                                              )
-                                            : AppText.num(13, color: i == _slot ? AppColors.redDark : AppColors.ink),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                        if (slots.isEmpty)
+                          Text(l10n.noSlots, style: AppText.ui(13, color: AppColors.muted))
+                        else if (slots.length <= 3)
+                          Row(spacing: 8, children: [for (var i = 0; i < slots.length; i++) Expanded(child: _slotChip(slots, i, slot))])
+                        else
+                          // Many slots: a row to scroll, the picked one kept in reach.
+                          SizedBox(
+                            height: 44,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: slots.length,
+                              separatorBuilder: (_, _) => const SizedBox(width: 8),
+                              itemBuilder: (_, i) => SizedBox(width: 112, child: _slotChip(slots, i, slot)),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -400,4 +451,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ),
     );
   }
+}
+
+/// Days and start times offered at checkout; a null start is "as soon as possible".
+class _Plan {
+  const _Plan({required this.days, required this.day, required this.starts, required this.step});
+
+  /// Days from today that can be picked.
+  final List<int> days;
+
+  /// The picked day, one of [days].
+  final int day;
+  final List<DateTime?> starts;
+
+  /// Slot length in minutes.
+  final int step;
 }
