@@ -26,9 +26,7 @@ Map<String, Object?> terminal({bool preorder = true}) => {
   'order_intervals': {'asap': true, 'datetime': true},
   'work_days': [
     for (var d = 1; d <= 7; d++)
-      d == 7
-          ? {'day_of_week': 7, 'is_day_off': true}
-          : {'day_of_week': d, 'open_time': '09:00', 'close_time': '21:00'},
+      d == 7 ? {'day_of_week': 7, 'is_day_off': true} : {'day_of_week': d, 'open_time': '09:00', 'close_time': '21:00'},
   ],
   'delivery_work_days': <Object?>[],
 };

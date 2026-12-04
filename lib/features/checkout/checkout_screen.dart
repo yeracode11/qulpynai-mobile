@@ -114,7 +114,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (atStore) {
       if (int.tryParse(store?.id ?? '') case final id?) fields['terminal_id'] = id;
     } else {
-      final address = (await ref.read(profileProvider.future)).address;
+      final address = ref.read(addressProvider);
       if (address.location case final p?) {
         fields.addAll({
           'coordinates': [p.lat, p.lng],
@@ -189,6 +189,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final mode = ref.watch(fulfilmentProvider);
     final pickup = mode.atStore;
     final profile = ref.watch(profileProvider).value;
+    final address = ref.watch(addressProvider);
     final cart = ref.watch(cartProvider);
     final ordr = ref.watch(apiClientProvider) != null;
     final server = ref.watch(ordrCartSyncProvider);
@@ -196,7 +197,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final delivery = ordr && !pickup ? ref.watch(deliveryTimingProvider).value : null;
     // Payment problems are solved on the next screen.
     final problem = server?.problems.where((p) => !OrdrProblems.isPayment(p)).firstOrNull;
-    final total = server != null && server.totals.total > 0 ? server.totals.total : cart.total;
+    final total = server != null && server.totals.total > 0 ? server.totals.total : (ordr ? cart.subtotal : cart.total);
     final now = DateTime.now();
     final plan = _plan(ordr: ordr, timing: _timingFor(mode, store, delivery), day: _day, now: now);
     String dayLabel(int d) {
@@ -269,15 +270,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                   Text(
                                     pickup
                                         ? (store == null ? 'Qulpynai' : 'Qulpynai · ${store.name}')
-                                        : (profile == null ? '…' : context.tr(profile.address.street)),
+                                        : (address.street.ru.trim().isEmpty ? l10n.addAddress : context.tr(address.street)),
                                     style: AppText.ui(15, weight: FontWeight.w700),
                                   ),
                                   Text(
                                     pickup
                                         ? (store == null ? l10n.pickupSub : context.tr(store.address))
-                                        : profile == null
+                                        : address.street.ru.trim().isEmpty
                                         ? ''
-                                        : l10n.apartment(profile.address.apartment, profile.address.floor),
+                                        : l10n.apartment(address.apartment, address.floor),
                                     style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
                                   ),
                                 ],

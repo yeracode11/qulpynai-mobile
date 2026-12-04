@@ -61,4 +61,7 @@ abstract final class StoreKeys {
 
   /// ORDR city id picked by the customer.
   static const cityId = 'ordr.cityId';
+
+  /// Delivery address, kept on the device (ORDR has no saved addresses).
+  static const address = 'address.v1';
 }

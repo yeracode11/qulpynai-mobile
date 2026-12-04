@@ -409,6 +409,32 @@ class Address {
 
   /// Point picked on the map; null until the customer picks one.
   final GeoPoint? location;
+
+  /// Nothing entered yet.
+  bool get isEmpty => street.ru.trim().isEmpty && location == null;
+
+  Map<String, Object?> toJson() => {
+    'street': {'ru': street.ru, 'kk': street.kk},
+    'apartment': apartment,
+    'floor': floor,
+    if (location case final p?) 'location': [p.lat, p.lng],
+  };
+
+  /// Null for a malformed entry.
+  static Address? tryFromJson(Object? json) {
+    if (json is! Map) return null;
+    final street = json['street'];
+    if (street is! Map || street['ru'] is! String) return null;
+    final loc = json['location'];
+    return Address(
+      street: LocalizedText(street['ru'] as String, street['kk'] is String ? street['kk'] as String : street['ru'] as String),
+      apartment: json['apartment'] is String ? json['apartment'] as String : '',
+      floor: json['floor'] is String ? json['floor'] as String : '',
+      location: loc is List && loc.length == 2 && loc[0] is num && loc[1] is num
+          ? GeoPoint((loc[0] as num).toDouble(), (loc[1] as num).toDouble())
+          : null,
+    );
+  }
 }
 
 /// Delivery zone drawn on the map, mirrors the backend's `DeliveryZone`

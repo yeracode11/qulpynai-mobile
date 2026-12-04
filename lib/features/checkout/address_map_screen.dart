@@ -46,14 +46,10 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
       builder: (_) => _AddressForm(initial: current),
     );
     if (updated == null || !mounted) return;
-    await ref
-        .read(profileRepositoryProvider)
-        .updateAddress(
-          Address(street: updated.street, apartment: updated.apartment, floor: updated.floor, location: _point ?? current.location),
-        );
-    if (!mounted) return;
+    ref
+        .read(addressProvider.notifier)
+        .set(Address(street: updated.street, apartment: updated.apartment, floor: updated.floor, location: _point ?? current.location));
     setState(() => _moved = false);
-    ref.invalidate(profileProvider);
   }
 
   /// With ORDR, names the street under the pin (`geocode/reverse`). When
@@ -69,12 +65,10 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
       return;
     }
     if (found == null || !mounted || _point != p) return;
-    await ref
-        .read(profileRepositoryProvider)
-        .updateAddress(Address(street: LocalizedText.same(found.address), apartment: current.apartment, floor: current.floor, location: p));
-    if (!mounted) return;
+    ref
+        .read(addressProvider.notifier)
+        .set(Address(street: LocalizedText.same(found.address), apartment: current.apartment, floor: current.floor, location: p));
     setState(() => _moved = !found!.hasHouse);
-    ref.invalidate(profileProvider);
   }
 
   Future<void> _locate() async {
@@ -93,23 +87,23 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
 
   Future<void> _confirm(Address address, GeoPoint point) async {
     final router = GoRouter.of(context);
-    await ref
-        .read(profileRepositoryProvider)
-        .updateAddress(Address(street: address.street, apartment: address.apartment, floor: address.floor, location: point));
-    ref.invalidate(profileProvider);
+    ref
+        .read(addressProvider.notifier)
+        .set(Address(street: address.street, apartment: address.apartment, floor: address.floor, location: point));
     router.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final address = ref.watch(profileProvider).value?.address;
-    final zonesValue = ref.watch(deliveryZonesProvider);
-    final zones = zonesValue.value ?? const <DeliveryZone>[];
+    final Address? address = ref.watch(addressProvider);
+    // ORDR checks the zone itself at checkout; only the mocks draw zones.
+    final ordr = ref.watch(apiClientProvider) != null;
+    final zones = ref.watch(deliveryZonesProvider).value ?? const <DeliveryZone>[];
     final start = address?.location ?? GeoPoint.almaty;
     final point = _point ?? start;
     final zone = zones.where((z) => z.contains(point)).firstOrNull;
-    final outside = zonesValue.hasValue && zone == null;
+    final outside = zones.isNotEmpty && zone == null;
     final eta = l10n.etaRange('30', '45');
     return Scaffold(
       body: Stack(
@@ -147,7 +141,8 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         AnimatedOpacity(
-                          opacity: _moving ? 0 : 1,
+                          // The delivery time is the mocks' guess; ORDR gives it at checkout.
+                          opacity: _moving || ordr ? 0 : 1,
                           duration: const Duration(milliseconds: 150),
                           child: Container(
                             height: 30,
@@ -238,7 +233,7 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                         _AddressField(address: address, moved: _moved, onTap: address == null ? null : () => _editAddress(address)),
                         if (outside)
                           _ZoneNote(ok: false, title: l10n.outOfZone, body: l10n.outOfZoneHint)
-                        else
+                        else if (!ordr)
                           _ZoneNote(
                             ok: true,
                             title: zone == null ? l10n.inZone : '${l10n.inZone} · ${zone.name}',
@@ -249,7 +244,7 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                           ),
                         PillButton(
                           label: l10n.confirmAddress,
-                          onPressed: address == null || outside ? null : () => _confirm(address, point),
+                          onPressed: address == null || outside || address.street.ru.trim().isEmpty ? null : () => _confirm(address, point),
                         ),
                       ],
                     ),

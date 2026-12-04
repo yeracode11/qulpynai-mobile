@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/storage/key_value_store.dart';
 import '../features/auth/auth_controller.dart';
 import 'api/api_client.dart';
+import 'mock/mock_data.dart';
 import 'models/models.dart';
 import 'ordr/ordr_auth.dart';
 import 'ordr/ordr_repositories.dart';
@@ -105,9 +107,42 @@ final cityModesProvider = Provider<Set<String>>((ref) {
   final city = (ref.watch(citiesProvider).value ?? const <City>[]).where((c) => c.id == id).firstOrNull;
   return city?.modes ?? const {'delivery', 'pickup'};
 });
-final deliveryZonesProvider = FutureProvider<List<DeliveryZone>>((ref) => ref.watch(deliveryRepositoryProvider).zones());
+
+/// Delivery zones drawn on the address map. ORDR doesn't send zone
+/// borders (it checks the address itself), so with ORDR there are none.
+final deliveryZonesProvider = FutureProvider<List<DeliveryZone>>((ref) async {
+  if (ref.watch(apiClientProvider) != null) return const [];
+  return ref.watch(deliveryRepositoryProvider).zones();
+});
+
+/// Delivery address, the same for guests and signed-in customers, saved
+/// on the device. The mocks start with the demo customer's address.
+class AddressNotifier extends Notifier<Address> {
+  static const empty = Address(street: LocalizedText.same(''), apartment: '', floor: '');
+
+  @override
+  Address build() {
+    final raw = ref.read(keyValueStoreProvider).getString(StoreKeys.address);
+    if (raw != null) {
+      try {
+        if (Address.tryFromJson(jsonDecode(raw)) case final saved?) return saved;
+      } on FormatException {
+        // fall through to the default
+      }
+    }
+    return ref.read(apiClientProvider) == null ? MockData.user.address : empty;
+  }
+
+  void set(Address address) {
+    state = address;
+    ref.read(keyValueStoreProvider).setString(StoreKeys.address, jsonEncode(address.toJson())).ignore();
+  }
+}
+
+final addressProvider = NotifierProvider<AddressNotifier, Address>(AddressNotifier.new);
 final ordersProvider = FutureProvider<List<Order>>((ref) async {
-  if (ref.watch(apiClientProvider) != null) ref.watch(authProvider);
+  // With ORDR, orders belong to a signed-in customer; a guest has none.
+  if (ref.watch(apiClientProvider) != null && ref.watch(authProvider) == null) return const [];
   final orders = await ref.watch(ordersRepositoryProvider).orders();
   // ORDR status is polled: while an order is on its way, refresh every 15 s.
   if (ref.read(apiClientProvider) != null && orders.any((o) => o.isActive)) {

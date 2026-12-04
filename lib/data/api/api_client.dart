@@ -113,6 +113,7 @@ class ApiClient {
     final base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
     final uri = Uri.parse(base).resolve(path).replace(queryParameters: query);
     final lang = language ?? this.language();
+    final sentToken = bearer ? token() : null;
     final request = http.Request(method, uri)
       ..headers.addAll({
         HttpHeaders.acceptHeader: 'application/json',
@@ -149,11 +150,18 @@ class ApiClient {
         json = null;
       }
     }
-    if (response.statusCode == 401 && bearer && token() != null && !path.startsWith('auth/')) {
-      if (!retried && (await refreshSession?.call() ?? false)) {
-        return _send(method, path, query: query, body: body, language: language, headers: headers, retried: true);
+    if (response.statusCode == 401 && bearer && sentToken != null && !path.startsWith('auth/')) {
+      if (!retried) {
+        // Another request refreshed the session meanwhile: just repeat.
+        final current = token();
+        final fresh = current != null && current != sentToken;
+        // A refresh that fails on the network throws: the request fails as
+        // offline and the customer stays signed in.
+        if (fresh || (await refreshSession?.call() ?? false)) {
+          return _send(method, path, query: query, body: body, language: language, headers: headers, retried: true);
+        }
       }
-      onUnauthorized?.call();
+      if (token() == sentToken) onUnauthorized?.call();
     }
     if (response.statusCode >= 400) {
       // ORDR: {"error": {"message": "delivery.out_of_zone", "meta": {...}}}

@@ -135,7 +135,12 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     if (picked.contains(o.id)) {
       picked.remove(o.id);
     } else {
-      if (g.single || picked.length >= g.maxSelect) picked.clear();
+      if (g.single) {
+        picked.clear();
+      } else if (g.maxSelect > 0 && picked.length >= g.maxSelect) {
+        // At the limit the earliest pick gives way, the others stay.
+        picked.remove(picked.first);
+      }
       picked.add(o.id);
     }
   });

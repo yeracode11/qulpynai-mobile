@@ -15,6 +15,7 @@ import '../../core/widgets/lang_switch.dart';
 import '../../core/widgets/product_widgets.dart';
 import '../../core/widgets/pull_to_refresh.dart';
 import '../../core/widgets/visuals.dart';
+import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import 'bonus_card.dart';
 import 'promo_carousel.dart';
@@ -39,8 +40,8 @@ class _AddressPill extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(profileProvider).value;
-    final street = profile == null ? '…' : context.tr(profile.address.street);
+    final address = ref.watch(addressProvider);
+    final street = _streetOr(context, address);
     return Material(
       color: const Color(0xF0FFFFFF),
       shape: const StadiumBorder(),
@@ -264,7 +265,6 @@ class _HomeCatalog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final mode = ref.watch(fulfilmentProvider);
-    final street = ref.watch(profileProvider).value?.address.street;
     return Scaffold(
       body: PullToRefresh(
         onRefresh: () => refreshCatalog(ref),
@@ -301,7 +301,10 @@ class _HomeCatalog extends ConsumerWidget {
                                 spacing: 4,
                                 children: [
                                   Flexible(
-                                    child: Text(street == null ? '…' : context.tr(street), style: AppText.ui(15, weight: FontWeight.w700)),
+                                    child: Text(
+                                      _streetOr(context, ref.watch(addressProvider)),
+                                      style: AppText.ui(15, weight: FontWeight.w700),
+                                    ),
                                   ),
                                   const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
                                 ],
@@ -440,7 +443,7 @@ class _HomeEditorialState extends ConsumerState<_HomeEditorial> {
                               height: 8,
                               decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
                             ),
-                            Text(profile == null ? '…' : context.tr(profile.address.street), style: AppText.ui(13, color: AppColors.muted)),
+                            Text(_streetOr(context, ref.watch(addressProvider)), style: AppText.ui(13, color: AppColors.muted)),
                           ],
                         ),
                       ),
@@ -550,3 +553,7 @@ class _HomeEditorialState extends ConsumerState<_HomeEditorial> {
     );
   }
 }
+
+/// The delivery street, or a prompt to add one.
+String _streetOr(BuildContext context, Address address) =>
+    address.street.ru.trim().isEmpty ? context.l10n.addAddress : context.tr(address.street);

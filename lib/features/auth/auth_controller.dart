@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/token_storage.dart';
+import '../../data/api/api_client.dart';
 import '../../data/providers.dart';
 
 /// A signed-in customer: the API token and the phone it was issued for.
@@ -72,7 +73,8 @@ class AuthController extends Notifier<AuthSession?> {
   Future<bool>? _refreshing;
 
   /// Swaps the refresh token for a new pair. Concurrent 401s share one
-  /// refresh: a second refresh with the old token would be refused.
+  /// refresh: a second refresh with the old token would be refused. False
+  /// when the server refused it; throws [ApiException] when offline.
   Future<bool> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<bool> _refresh() async {
@@ -81,7 +83,9 @@ class AuthController extends Notifier<AuthSession?> {
     final AuthSession? fresh;
     try {
       fresh = await ref.read(authRepositoryProvider).refresh(session!);
-    } on Exception {
+    } on ApiException catch (e) {
+      // Offline or a server error: keep the session, the request fails as is.
+      if (e.isNetwork || (e.statusCode ?? 0) >= 500) rethrow;
       return false;
     }
     if (fresh == null || state == null) return false;

@@ -270,9 +270,9 @@ class OrdrCartSync extends Notifier<ServerCart?> {
         },
   ];
 
-  /// Sends the whole device cart. Errors are kept quiet: the next change
-  /// sends it again.
-  Future<void> push() async {
+  /// Sends the whole device cart. Errors are kept quiet unless [strict]:
+  /// the next change sends it again.
+  Future<void> push({bool strict = false}) async {
     _timer?.cancel();
     final api = _api;
     if (api == null) return;
@@ -286,11 +286,18 @@ class OrdrCartSync extends Notifier<ServerCart?> {
         if (token is! String) return;
         await _store.setString(StoreKeys.cartToken, token);
       }
-      _accept(await api.post('cart/items/save', body: {'items': items}), signedIn: signedIn);
+      final seq = ++_sent;
+      final answer = await api.post('cart/items/save', body: {'items': items});
+      // An older save that answers late must not overwrite a newer cart.
+      if (seq == _sent) _accept(answer, signedIn: signedIn);
     } on ApiException {
+      if (strict) rethrow;
       return;
     }
   }
+
+  /// Number of the last `cart/items/save` sent.
+  int _sent = 0;
 
   /// Saves checkout choices (`cart/checkout/update`): only the given
   /// fields change, null erases one. Returns the recalculated cart.
@@ -331,7 +338,9 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   /// cart is emptied, as the server's is.
   Future<PlacedOrder> createOrder() async {
     final api = _api!;
-    await push();
+    // The order is made from the server cart, so it must match the device
+    // cart first; if it can't be sent, no order with a stale cart.
+    await push(strict: true);
     Object? json;
     for (var attempt = 0; ; attempt++) {
       try {
