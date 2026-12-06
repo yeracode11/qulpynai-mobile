@@ -128,10 +128,14 @@ class OrdrCatalogRepository implements CatalogRepository {
   Future<List<Promo>> promos() => fallback.promos();
 
   @override
-  Future<List<Review>> reviews(String productId) => fallback.reviews(productId);
+  Future<List<Review>> reviews(String productId) async => List.unmodifiable(_reviews[productId] ?? const <Review>[]);
 
+  /// ORDR has no reviews: the sample ones must not show as real, so only
+  /// what the customer wrote in this session is kept, on the device.
   @override
-  Future<void> addReview(String productId, Review review) => fallback.addReview(productId, review);
+  Future<void> addReview(String productId, Review review) async => (_reviews[productId] ??= []).insert(0, review);
+
+  final Map<String, List<Review>> _reviews = {};
 
   @override
   Future<List<CakeSize>> cakeSizes() => fallback.cakeSizes();

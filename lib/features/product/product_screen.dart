@@ -214,26 +214,28 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                       spacing: 12,
                       children: [
                         Expanded(child: Text(context.tr(p.name), style: AppText.heading(26, height: 1.23))),
-                        Material(
-                          color: AppColors.white,
-                          shape: const StadiumBorder(),
-                          child: InkWell(
-                            customBorder: const StadiumBorder(),
-                            onTap: () => context.push('/product/${p.id}/reviews'),
-                            child: Container(
-                              height: 28,
-                              padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 4,
-                                children: [
-                                  const Icon(Icons.star_rounded, size: 16, color: AppColors.red),
-                                  Text(p.rating.toStringAsFixed(1), style: AppText.num(13)),
-                                ],
+                        // No rating badge until the product has reviews.
+                        if (p.reviewsCount > 0)
+                          Material(
+                            color: AppColors.white,
+                            shape: const StadiumBorder(),
+                            child: InkWell(
+                              customBorder: const StadiumBorder(),
+                              onTap: () => context.push('/product/${p.id}/reviews'),
+                              child: Container(
+                                height: 28,
+                                padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 4,
+                                  children: [
+                                    const Icon(Icons.star_rounded, size: 16, color: AppColors.red),
+                                    Text(p.rating.toStringAsFixed(1), style: AppText.num(13)),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                     if (context.tr(p.description).isNotEmpty)

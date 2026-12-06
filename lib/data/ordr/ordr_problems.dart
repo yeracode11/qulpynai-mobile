@@ -30,6 +30,10 @@ abstract final class OrdrProblems {
     'cart.coupon_invalid': LocalizedText('Промокод не подходит', 'Промокод жарамсыз'),
     'loyalty.spend_exceeds_max': LocalizedText('Столько бонусов списать нельзя', 'Мұнша бонусты есептен шығаруға болмайды'),
     'order.kaspi_no_account': LocalizedText('На этом номере нет Kaspi.kz', 'Бұл нөмірде Kaspi.kz жоқ'),
+    'cart.local_only': LocalizedText(
+      'Торт на заказ пока оформляется через поддержку. Уберите его из корзины, чтобы заказать остальное',
+      'Арнайы торт әзірге қолдау қызметі арқылы рәсімделеді. Қалғанына тапсырыс беру үшін оны себеттен алып тастаңыз',
+    ),
     'error.many_attempts': LocalizedText('Слишком часто. Попробуйте чуть позже', 'Тым жиі. Сәлден кейін көріңіз'),
   };
 

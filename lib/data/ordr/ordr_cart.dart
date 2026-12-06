@@ -338,6 +338,11 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   /// cart is emptied, as the server's is.
   Future<PlacedOrder> createOrder() async {
     final api = _api!;
+    // Lines ORDR doesn't know (the custom cake) would silently be left out
+    // of the order and then wiped with the cart.
+    if (ref.read(cartProvider).lines.any((l) => int.tryParse(l.product.id) == null)) {
+      throw const OrderRefused([CartProblem('cart.local_only')]);
+    }
     // The order is made from the server cart, so it must match the device
     // cart first; if it can't be sent, no order with a stale cart.
     await push(strict: true);

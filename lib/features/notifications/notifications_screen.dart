@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/visuals.dart';
+import '../../data/api/api_client.dart';
 import '../../data/mock/mock_data.dart';
 import '../../data/models/models.dart';
 
@@ -53,7 +54,11 @@ class NotificationsScreen extends ConsumerWidget {
                   const SizedBox(height: 22),
                   Text(l10n.notifRecent, style: AppText.headline),
                   const SizedBox(height: 10),
-                  for (final n in MockData.notifications) Padding(padding: const EdgeInsets.only(bottom: 10), child: _NotificationTile(n)),
+                  // ORDR has no notifications yet; the samples are for the mock build only.
+                  if (ref.watch(apiClientProvider) == null)
+                    for (final n in MockData.notifications) Padding(padding: const EdgeInsets.only(bottom: 10), child: _NotificationTile(n))
+                  else
+                    Text(l10n.notifEmpty, style: AppText.ui(14, color: AppColors.muted)),
                 ],
               ),
             ),
