@@ -99,7 +99,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
           Positioned(
-            top: 440 + top - 54,
+            // Small phones give the photo less room so the text fits.
+            top: (440 + top - 54).clamp(0, MediaQuery.sizeOf(context).height * .5).toDouble(),
             left: 0,
             right: 0,
             bottom: 0,
@@ -111,37 +112,47 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
               child: SafeArea(
                 top: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    QLogo(semanticLabel: l10n.appTitle),
-                    const SizedBox(height: 14),
-                    Text(l10n.onbTitle, style: AppText.heading(30, height: 1.2)),
-                    const SizedBox(height: 14),
-                    Text(
-                      l10n.onbText,
-                      style: AppText.ui(15, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.45),
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      spacing: 6,
-                      children: [
-                        for (var i = 0; i < 3; i++)
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            width: i == _page ? 24 : 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: i == _page ? AppColors.red : AppColors.line,
-                              borderRadius: BorderRadius.circular(3),
+                // Scrolls when the text doesn't fit (small phone, large text).
+                child: LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: box.maxHeight),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            QLogo(semanticLabel: l10n.appTitle),
+                            const SizedBox(height: 14),
+                            Text(l10n.onbTitle, style: AppText.heading(30, height: 1.2)),
+                            const SizedBox(height: 14),
+                            Text(
+                              l10n.onbText,
+                              style: AppText.ui(15, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.45),
                             ),
-                          ),
-                      ],
+                            const SizedBox(height: 18),
+                            Row(
+                              spacing: 6,
+                              children: [
+                                for (var i = 0; i < 3; i++)
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    width: i == _page ? 24 : 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: i == _page ? AppColors.red : AppColors.line,
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const Spacer(),
+                            PillButton(label: l10n.start, onPressed: () => context.push('/login')),
+                            const SizedBox(height: 16),
+                          ],
+                        ),
+                      ),
                     ),
-                    const Spacer(),
-                    PillButton(label: l10n.start, onPressed: () => context.push('/login')),
-                    const SizedBox(height: 16),
-                  ],
+                  ),
                 ),
               ),
             ),

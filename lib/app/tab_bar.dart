@@ -107,12 +107,11 @@ class _TabItem extends StatelessWidget {
               spacing: 4,
               children: [
                 Icon(icon, size: 22, color: color),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: AppText.ui(10, color: color),
+                // Long labels ("Магазины", "Дүкендер") shrink to fit the tab
+                // on small phones and with large text, instead of being cut.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, softWrap: false, style: AppText.ui(10, color: color)),
                 ),
               ],
             ),

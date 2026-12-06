@@ -157,11 +157,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom),
                     itemCount: results.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      mainAxisExtent: 276,
+                      mainAxisExtent: productGridExtent(context),
                     ),
                     itemBuilder: (_, i) => ProductGridCard(product: results[i]),
                   );

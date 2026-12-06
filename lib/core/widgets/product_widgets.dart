@@ -14,6 +14,13 @@ import '../utils/l10n.dart';
 import 'buttons.dart';
 import 'visuals.dart';
 
+/// Height of a [ProductGridCard] cell: the design's 276 px, taller with
+/// large system text so the name, price and button still fit.
+double productGridExtent(BuildContext context) {
+  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+  return 276 + (scale > 1 ? (scale - 1) * 150 : 0);
+}
+
 /// Lists a product card can be opened from and swiped through.
 enum ProductList { hits }
 
@@ -123,7 +130,16 @@ class ProductGridCard extends ConsumerWidget {
                 ),
                 Padding(
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 6),
-                  child: SizedBox(height: 34, child: Text(context.tr(product.name), maxLines: 2, style: AppText.ui(13, height: 1.25))),
+                  // Two lines of the name, as tall as the system text needs.
+                  child: SizedBox(
+                    height: MediaQuery.textScalerOf(context).scale(34),
+                    child: Text(
+                      context.tr(product.name),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.ui(13, height: 1.25),
+                    ),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 6),

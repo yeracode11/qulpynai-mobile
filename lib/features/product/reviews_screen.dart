@@ -64,7 +64,11 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                       return ListView(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
                         children: [
-                          _Summary(rating: product?.rating ?? 0, count: product?.reviewsCount ?? reviews.length),
+                          // Counted from the reviews shown, so the number matches the list.
+                          _Summary(
+                            rating: reviews.isEmpty ? 0 : reviews.fold<int>(0, (s, r) => s + r.rating) / reviews.length,
+                            count: reviews.length,
+                          ),
                           const SizedBox(height: 14),
                           Wrap(
                             spacing: 8,

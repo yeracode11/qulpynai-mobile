@@ -165,9 +165,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        height: 44,
+        // Grows with large system text instead of cutting the time.
+        constraints: const BoxConstraints(minHeight: 44),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: i == selected ? AppColors.red : AppColors.line, width: i == selected ? 2 : 1.5),
@@ -321,11 +322,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         if (slots.isEmpty)
                           Text(l10n.noSlots, style: AppText.ui(13, color: AppColors.muted))
                         else if (slots.length <= 3)
-                          Row(spacing: 8, children: [for (var i = 0; i < slots.length; i++) Expanded(child: _slotChip(slots, i, slot))])
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 8,
+                              children: [for (var i = 0; i < slots.length; i++) Expanded(child: _slotChip(slots, i, slot))],
+                            ),
+                          )
                         else
                           // Many slots: a row to scroll, the picked one kept in reach.
                           SizedBox(
-                            height: 44,
+                            height: MediaQuery.textScalerOf(context).scale(44).clamp(44, 72),
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               itemCount: slots.length,
