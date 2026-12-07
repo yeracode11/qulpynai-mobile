@@ -18,6 +18,8 @@ import '../core/widgets/product_widgets.dart';
 import '../features/product/product_screen.dart';
 import '../features/product/reviews_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../core/utils/launch.dart';
+import '../features/legal/legal_doc_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/stores/stores_screen.dart';
 import '../features/support/support_screen.dart';
@@ -97,6 +99,12 @@ final appRouter = GoRouter(
     ),
     GoRoute(path: '/favorites', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const FavoritesScreen()),
     GoRoute(path: '/notifications', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const NotificationsScreen()),
+    GoRoute(
+      path: '/legal/:doc',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, state) =>
+          LegalDocScreen(doc: LegalDoc.values.firstWhere((d) => d.name == state.pathParameters['doc'], orElse: () => LegalDoc.all)),
+    ),
     GoRoute(path: '/support', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const SupportScreen()),
   ],
 );

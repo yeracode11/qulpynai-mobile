@@ -208,5 +208,6 @@
   "legalOffer": "Жария оферта",
   "legalPersonalData": "Дербес деректерді өңдеуге келісім",
   "legalMarketing": "Жарнама алуға келісім",
-  "legalAll": "Барлық құжаттар"
+  "legalAll": "Барлық құжаттар",
+  "openInBrowser": "Браузерде ашу"
 }

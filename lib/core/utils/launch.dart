@@ -52,5 +52,3 @@ enum LegalDoc {
 
   Uri url(String languageCode) => Uri.https('qulpynai.kz', '/${languageCode == 'kk' ? 'kk' : 'ru'}/legal${slug.isEmpty ? '' : '/$slug'}');
 }
-
-Future<void> openLegal(BuildContext context, LegalDoc doc) => openExternal(context, doc.url(Localizations.localeOf(context).languageCode));

@@ -322,7 +322,7 @@ class LegalDocsCard extends StatelessWidget {
             Semantics(
               link: true,
               child: InkWell(
-                onTap: () => openLegal(context, docs[i].$1),
+                onTap: () => context.push('/legal/${docs[i].$1.name}'),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 50),
                   padding: const EdgeInsets.symmetric(vertical: 10),
