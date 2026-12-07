@@ -513,7 +513,7 @@ abstract final class MockData {
     ),
   ];
 
-  /// Size by pieces, inscription and extras of a whole cake (mock of the
+  /// Size by pieces and extras of a whole cake (mock of the
   /// ORDR modifier groups a cake would carry). Pieces cost a share of [price].
   static List<ModifierGroup> cakeOptions(int price) {
     int piece(int parts) => (price / parts / 50).round() * 50 - price;
@@ -528,13 +528,6 @@ abstract final class MockData {
           ModifierOption(id: 9002, name: const LocalizedText('Половина', 'Жартысы'), priceDelta: piece(2)),
           ModifierOption(id: 9003, name: const LocalizedText('Четверть', 'Ширегі'), priceDelta: piece(4)),
           ModifierOption(id: 9004, name: const LocalizedText('Кусочек', 'Бір кесім'), priceDelta: piece(8)),
-        ],
-      ),
-      const ModifierGroup(
-        id: 901,
-        name: LocalizedText('Надпись на торте', 'Тортқа жазу'),
-        options: [
-          ModifierOption(id: 9011, name: LocalizedText('Например: С днём рождения!', 'Мысалы: Туған күніңмен!'), commentEnabled: true),
         ],
       ),
       const ModifierGroup(

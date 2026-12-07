@@ -116,13 +116,13 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
       },
   };
 
-  /// Text for options that take one (the cake inscription), by option id.
+  /// Text for options that take one, by option id.
   final Map<int, TextEditingController> _comments = {};
 
   TextEditingController _comment(int optionId) => _comments.putIfAbsent(optionId, () => TextEditingController()..addListener(_refresh));
 
-  /// A group of one option with a text (the cake inscription) is shown as
-  /// a plain text field: the option counts as picked while text is typed.
+  /// A group of one option with a text is shown as a plain text field:
+  /// the option counts as picked while text is typed.
   static bool _isText(ModifierGroup g) => g.options.length == 1 && g.options.first.commentEnabled;
 
   /// Size by pieces (whole, half, quarter, slice): shown as picture tiles.
