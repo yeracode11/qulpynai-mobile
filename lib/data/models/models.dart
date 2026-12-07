@@ -347,16 +347,58 @@ class Review {
   final int photos;
 }
 
+enum Gender { male, female }
+
 class UserProfile {
-  const UserProfile({required this.name, required this.phone, required this.bonus, required this.address});
+  const UserProfile({
+    required this.name,
+    required this.phone,
+    required this.bonus,
+    required this.address,
+    this.surname = '',
+    this.email = '',
+    this.birthday,
+    this.gender,
+  });
 
-  UserProfile copyWith({int? bonus, Address? address, LocalizedText? name}) =>
-      UserProfile(name: name ?? this.name, phone: phone, bonus: bonus ?? this.bonus, address: address ?? this.address);
+  UserProfile copyWith({int? bonus, Address? address, ProfileChanges? changes}) => UserProfile(
+    name: changes?.name == null ? name : LocalizedText.same(changes!.name!),
+    surname: changes?.surname ?? surname,
+    email: changes?.email ?? email,
+    birthday: changes?.birthday ?? birthday,
+    gender: changes?.gender ?? gender,
+    phone: phone,
+    bonus: bonus ?? this.bonus,
+    address: address ?? this.address,
+  );
 
+  /// First name.
   final LocalizedText name;
+  final String surname;
   final String phone;
+  final String email;
+
+  /// Set once; after that only an operator can change it (ORDR rule).
+  final DateTime? birthday;
+  final Gender? gender;
   final int bonus;
   final Address address;
+
+  /// First name and surname, for the profile header and the order recipient.
+  LocalizedText get fullName => surname.isEmpty ? name : LocalizedText('${name.ru} $surname'.trim(), '${name.kk} $surname'.trim());
+}
+
+/// Fields the customer changed on the edit screen; null means unchanged.
+class ProfileChanges {
+  const ProfileChanges({this.name, this.surname, this.email, this.birthday, this.gender});
+
+  final String? name;
+  final String? surname;
+  final String? email;
+  final DateTime? birthday;
+  final Gender? gender;
+
+  bool get isEmpty => name == null && surname == null && email == null && birthday == null && gender == null;
 }
 
 /// Loyalty rules: 1 bonus = 1 ₸. The customer can pay part of the goods

@@ -353,7 +353,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                profile == null ? '' : context.tr(profile.name),
+                                profile == null ? '' : context.tr(profile.fullName),
                                 style: AppText.ui(14),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

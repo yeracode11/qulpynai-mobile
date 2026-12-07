@@ -340,5 +340,19 @@
   "legalPersonalData": "Согласие на обработку персональных данных",
   "legalMarketing": "Согласие на получение рекламы",
   "legalAll": "Все документы",
-  "openInBrowser": "Открыть в браузере"
+  "openInBrowser": "Открыть в браузере",
+  "editProfile": "Редактировать профиль",
+  "firstName": "Имя",
+  "surname": "Фамилия",
+  "email": "Эл. почта",
+  "birthday": "День рождения",
+  "birthdayOnce": "Указывается один раз, потом изменить нельзя",
+  "birthdayLocked": "Изменить может только оператор",
+  "gender": "Пол",
+  "genderMale": "Мужской",
+  "genderFemale": "Женский",
+  "emailInvalid": "Проверьте адрес почты",
+  "profileSaved": "Профиль сохранён",
+  "profileNotSaved": "Не удалось сохранить, попробуйте ещё раз",
+  "phoneSignIn": "Номер, по которому вы входите"
 }

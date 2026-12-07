@@ -209,5 +209,19 @@
   "legalPersonalData": "Дербес деректерді өңдеуге келісім",
   "legalMarketing": "Жарнама алуға келісім",
   "legalAll": "Барлық құжаттар",
-  "openInBrowser": "Браузерде ашу"
+  "openInBrowser": "Браузерде ашу",
+  "editProfile": "Профильді өңдеу",
+  "firstName": "Аты",
+  "surname": "Тегі",
+  "email": "Эл. пошта",
+  "birthday": "Туған күн",
+  "birthdayOnce": "Бір рет көрсетіледі, кейін өзгертуге болмайды",
+  "birthdayLocked": "Тек оператор өзгерте алады",
+  "gender": "Жынысы",
+  "genderMale": "Ер",
+  "genderFemale": "Әйел",
+  "emailInvalid": "Пошта мекенжайын тексеріңіз",
+  "profileSaved": "Профиль сақталды",
+  "profileNotSaved": "Сақталмады, қайталап көріңіз",
+  "phoneSignIn": "Кіретін нөміріңіз"
 }

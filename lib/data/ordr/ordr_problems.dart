@@ -34,8 +34,15 @@ abstract final class OrdrProblems {
       'Часть товаров в корзине больше нельзя заказать. Уберите их, чтобы заказать остальное',
       'Себеттегі кейбір тауарларға енді тапсырыс беру мүмкін емес. Қалғанына тапсырыс беру үшін оларды алып тастаңыз',
     ),
+    'profile.birthday_immutable': LocalizedText(
+      'День рождения уже указан, изменить его может только оператор',
+      'Туған күн көрсетілген, оны тек оператор өзгерте алады',
+    ),
     'error.many_attempts': LocalizedText('Слишком часто. Попробуйте чуть позже', 'Тым жиі. Сәлден кейін көріңіз'),
   };
+
+  /// Customer text for an ORDR error key, or null when the key is unknown.
+  static String? known(String key, String lang) => _texts[key]?.resolve(lang);
 
   static String text(CartProblem p, String lang) {
     if (p.key == 'delivery.below_min_order') {

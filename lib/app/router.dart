@@ -20,6 +20,7 @@ import '../features/product/reviews_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../core/utils/launch.dart';
 import '../features/legal/legal_doc_screen.dart';
+import '../features/profile/edit_profile_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/stores/stores_screen.dart';
 import '../features/support/support_screen.dart';
@@ -70,7 +71,10 @@ final appRouter = GoRouter(
             GoRoute(
               path: '/profile',
               builder: (_, _) => const ProfileScreen(),
-              routes: [GoRoute(path: 'orders', builder: (_, _) => const OrdersScreen())],
+              routes: [
+                GoRoute(path: 'orders', builder: (_, _) => const OrdersScreen()),
+                GoRoute(path: 'edit', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const EditProfileScreen()),
+              ],
             ),
           ],
         ),

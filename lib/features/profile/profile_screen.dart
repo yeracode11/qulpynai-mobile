@@ -76,48 +76,55 @@ class ProfileScreen extends ConsumerWidget {
           value: ref.watch(profileProvider),
           builder: (user) {
             // A customer who signed in through Telegram may have no name yet.
-            final hasName = context.tr(user.name).trim().isNotEmpty;
-            final name = hasName ? context.tr(user.name) : formatPhone(user.phone);
+            final hasName = context.tr(user.fullName).trim().isNotEmpty;
+            final name = hasName ? context.tr(user.fullName) : formatPhone(user.phone);
             return PullToRefresh(
               onRefresh: () => refreshProfile(ref),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(16, 10, 16, tabBarClearance(context)),
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      spacing: 14,
-                      children: [
-                        CircleAvatar(
-                          radius: 32,
-                          backgroundColor: AppColors.teal,
-                          child: !hasName
-                              ? const Icon(Icons.person_rounded, color: AppColors.white, size: 30)
-                              : Text(name.characters.first, style: AppText.heading(24, color: AppColors.white)),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 6,
-                            children: [
-                              Semantics(
-                                button: ref.watch(apiClientProvider) != null,
-                                child: GestureDetector(
-                                  // With ORDR the name can be changed (profile/update).
-                                  onTap: ref.watch(apiClientProvider) == null ? null : () => _editName(context, ref, hasName ? name : ''),
-                                  child: Text(name, style: AppText.heading(24)),
-                                ),
+                  Semantics(
+                    button: true,
+                    label: l10n.editProfile,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => context.push('/profile/edit'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Row(
+                          spacing: 14,
+                          children: [
+                            CircleAvatar(
+                              radius: 32,
+                              backgroundColor: AppColors.teal,
+                              child: !hasName
+                                  ? const Icon(Icons.person_rounded, color: AppColors.white, size: 30)
+                                  : Text(name.characters.first, style: AppText.heading(24, color: AppColors.white)),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 6,
+                                children: [
+                                  Text(name, style: AppText.heading(24)),
+                                  if (hasName)
+                                    Text(
+                                      formatPhone(user.phone),
+                                      style: AppText.num(13, weight: FontWeight.w600, color: AppColors.muted),
+                                    ),
+                                ],
                               ),
-                              if (hasName)
-                                Text(
-                                  formatPhone(user.phone),
-                                  style: AppText.num(13, weight: FontWeight.w600, color: AppColors.muted),
-                                ),
-                            ],
-                          ),
+                            ),
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
+                              child: const Icon(Icons.edit_rounded, size: 20, color: AppColors.primaryInk),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -261,38 +268,6 @@ Future<void> _pickCity(BuildContext context, WidgetRef ref, List<City> cities) a
     ),
   );
   if (picked != null) ref.read(cityIdProvider.notifier).set(picked);
-}
-
-Future<void> _editName(BuildContext context, WidgetRef ref, String current) async {
-  final kk = Localizations.localeOf(context).languageCode == 'kk';
-  final messenger = ScaffoldMessenger.of(context);
-  final controller = TextEditingController(text: current);
-  final name = await showDialog<String>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(kk ? 'Атыңыз' : 'Ваше имя'),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        autofillHints: const [AutofillHints.givenName],
-        onSubmitted: (v) => Navigator.pop(c, v),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: Text(kk ? 'Болдырмау' : 'Отмена')),
-        TextButton(onPressed: () => Navigator.pop(c, controller.text), child: Text(kk ? 'Сақтау' : 'Сохранить')),
-      ],
-    ),
-  );
-  controller.dispose();
-  final trimmed = name?.trim() ?? '';
-  if (trimmed.isEmpty || trimmed == current) return;
-  try {
-    await ref.read(profileRepositoryProvider).updateName(trimmed);
-    ref.invalidate(profileProvider);
-  } on Exception {
-    messenger.showSnackBar(SnackBar(content: Text(kk ? 'Сақталмады' : 'Не сохранилось')));
-  }
 }
 
 /// Offer, consents and the list of all documents on qulpynai.kz.

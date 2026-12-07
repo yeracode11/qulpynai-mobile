@@ -222,8 +222,8 @@ abstract interface class ProfileRepository {
   Future<UserProfile> me();
   Future<void> updateAddress(Address address);
 
-  /// Saves the customer's name (ORDR `profile/update`).
-  Future<void> updateName(String name);
+  /// Saves the changed profile fields (ORDR `profile/update`).
+  Future<void> updateProfile(ProfileChanges changes);
   Future<BonusRules> bonusRules();
 }
 
@@ -239,7 +239,7 @@ class MockProfileRepository implements ProfileRepository {
   Future<void> updateAddress(Address address) => Future.delayed(_latency, () => _me = _me.copyWith(address: address));
 
   @override
-  Future<void> updateName(String name) => Future.delayed(_latency, () => _me = _me.copyWith(name: LocalizedText.same(name)));
+  Future<void> updateProfile(ProfileChanges changes) => Future.delayed(_latency, () => _me = _me.copyWith(changes: changes));
 
   @override
   Future<BonusRules> bonusRules() => Future.delayed(_latency, () => MockData.bonusRules);

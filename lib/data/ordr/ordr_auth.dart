@@ -107,8 +107,16 @@ class OrdrProfileRepository implements ProfileRepository {
     final bonus = _loyalty(); // never throws, runs alongside the profile request
     final p = _data(await _api.get('profile'));
     final loyalty = await bonus;
-    final name = [p['name'], p['surname']].whereType<String>().where((s) => s.isNotEmpty).join(' ');
-    return UserProfile(name: LocalizedText.same(name), phone: p['phone'] as String? ?? '', bonus: loyalty, address: _address);
+    return UserProfile(
+      name: LocalizedText.same((p['name'] as String? ?? '').trim()),
+      surname: (p['surname'] as String? ?? '').trim(),
+      email: p['email'] as String? ?? '',
+      birthday: DateTime.tryParse(p['birthday'] as String? ?? ''),
+      gender: Gender.values.where((g) => g.name == p['gender']).firstOrNull,
+      phone: p['phone'] as String? ?? '',
+      bonus: loyalty,
+      address: _address,
+    );
   }
 
   /// Bonus balance; 0 when the program is off or the request fails.
@@ -125,7 +133,17 @@ class OrdrProfileRepository implements ProfileRepository {
   Future<void> updateAddress(Address address) async => _address = address;
 
   @override
-  Future<void> updateName(String name) => _api.post('profile/update', body: {'name': name});
+  Future<void> updateProfile(ProfileChanges c) => _api.post(
+    'profile/update',
+    body: {
+      'name': ?c.name,
+      'surname': ?c.surname,
+      'email': ?c.email,
+      if (c.birthday case final b?)
+        'birthday': '${b.year.toString().padLeft(4, '0')}-${b.month.toString().padLeft(2, '0')}-${b.day.toString().padLeft(2, '0')}',
+      'gender': ?c.gender?.name,
+    },
+  );
 
   @override
   Future<BonusRules> bonusRules() => fallback.bonusRules();
