@@ -241,6 +241,7 @@
   "favoritesEmpty": "Здесь пока пусто",
   "favoritesEmptyHint": "Нажмите на сердечко у товара, и он сохранится здесь",
   "removeFavorite": "Убрать из избранного",
+  "removeExtra": "Убрать",
   "notifRecent": "Последние",
   "notifSettings": "Что присылать",
   "notifOrders": "Статус заказа",

@@ -26,10 +26,12 @@ abstract final class MockData {
     ),
   ];
 
-  static const products = <Product>[
+  static final products = <Product>[
     Product(
       id: '97',
       categoryId: '30',
+      modifierGroups: cakeOptions(8500),
+      hasModifiers: true,
       name: LocalizedText('Шпинатный торт', 'Шпинат торты'),
       price: 8500,
       weightGrams: 1250,
@@ -148,6 +150,8 @@ abstract final class MockData {
     Product(
       id: '88',
       categoryId: '30',
+      modifierGroups: cakeOptions(8200),
+      hasModifiers: true,
       name: LocalizedText('Торт «Молочная девочка»', '«Аппақ қыз» торты'),
       price: 8200,
       weightGrams: 1128,
@@ -265,6 +269,8 @@ abstract final class MockData {
     Product(
       id: '84',
       categoryId: '30',
+      modifierGroups: cakeOptions(7500),
+      hasModifiers: true,
       name: LocalizedText('Торт «Красный бархат»', '«Қызыл мақпал» торты'),
       price: 7500,
       weightGrams: 1347,
@@ -383,6 +389,8 @@ abstract final class MockData {
     Product(
       id: '85',
       categoryId: '30',
+      modifierGroups: cakeOptions(8000),
+      hasModifiers: true,
       name: LocalizedText('Торт «Клубника»', '«Құлпынай» торты'),
       price: 8000,
       weightGrams: 1195,
@@ -480,6 +488,8 @@ abstract final class MockData {
     Product(
       id: '94',
       categoryId: '30',
+      modifierGroups: cakeOptions(8000),
+      hasModifiers: true,
       name: LocalizedText('Торт «Черничный»', '«Қаражидек» торты'),
       price: 8000,
       weightGrams: 1155,
@@ -502,6 +512,43 @@ abstract final class MockData {
       ),
     ),
   ];
+
+  /// Size by pieces, inscription and extras of a whole cake (mock of the
+  /// ORDR modifier groups a cake would carry). Pieces cost a share of [price].
+  static List<ModifierGroup> cakeOptions(int price) {
+    int piece(int parts) => (price / parts / 50).round() * 50 - price;
+    return [
+      ModifierGroup(
+        id: 900,
+        name: const LocalizedText('Размер', 'Өлшемі'),
+        required: true,
+        minSelect: 1,
+        options: [
+          const ModifierOption(id: 9001, name: LocalizedText('Целый', 'Тұтас'), isDefault: true),
+          ModifierOption(id: 9002, name: const LocalizedText('Половина', 'Жартысы'), priceDelta: piece(2)),
+          ModifierOption(id: 9003, name: const LocalizedText('Четверть', 'Ширегі'), priceDelta: piece(4)),
+          ModifierOption(id: 9004, name: const LocalizedText('Кусочек', 'Бір кесім'), priceDelta: piece(8)),
+        ],
+      ),
+      const ModifierGroup(
+        id: 901,
+        name: LocalizedText('Надпись на торте', 'Тортқа жазу'),
+        options: [
+          ModifierOption(id: 9011, name: LocalizedText('Например: С днём рождения!', 'Мысалы: Туған күніңмен!'), commentEnabled: true),
+        ],
+      ),
+      const ModifierGroup(
+        id: 902,
+        name: LocalizedText('Дополнительно', 'Қосымша'),
+        single: false,
+        maxSelect: 2,
+        options: [
+          ModifierOption(id: 9021, name: LocalizedText('Свечка', 'Шам'), priceDelta: 500),
+          ModifierOption(id: 9022, name: LocalizedText('Подарочная коробка', 'Сыйлық қорабы'), priceDelta: 1200),
+        ],
+      ),
+    ];
+  }
 
   static const promos = <Promo>[
     Promo(

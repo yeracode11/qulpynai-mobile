@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_gloss.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
+import '../../core/widgets/glass.dart';
 import '../../core/widgets/product_widgets.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
@@ -99,7 +101,6 @@ class _ProductBody extends ConsumerStatefulWidget {
 
 class _ProductBodyState extends ConsumerState<_ProductBody> {
   int _variant = 0;
-  int _qty = 1;
   int _tab = 0;
 
   Product get p => widget.product;
@@ -120,7 +121,22 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
 
   TextEditingController _comment(int optionId) => _comments.putIfAbsent(optionId, () => TextEditingController()..addListener(_refresh));
 
-  void _refresh() => setState(() {});
+  /// A group of one option with a text (the cake inscription) is shown as
+  /// a plain text field: the option counts as picked while text is typed.
+  static bool _isText(ModifierGroup g) => g.options.length == 1 && g.options.first.commentEnabled;
+
+  /// Size by pieces (whole, half, quarter, slice): shown as picture tiles.
+  static bool _isSize(ModifierGroup g) => g.single && g.options.length > 1 && g.options.every((o) => _pieceShare(o.name.ru) != null);
+
+  /// Extras picked several at a time: shown as cards with a "+" button.
+  static bool _isExtras(ModifierGroup g) => !g.single && !_isText(g);
+
+  void _refresh() => setState(() {
+    for (final g in p.modifierGroups.where(_isText)) {
+      final o = g.options.first;
+      _picked[g.id] = _comment(o.id).text.trim().isEmpty ? {} : {o.id};
+    }
+  });
 
   @override
   void dispose() {
@@ -168,16 +184,32 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
   int get _unitPrice => _current.price + _modifiers.fold(0, (s, m) => s + m.priceDelta);
 
   void _add() {
-    ref.read(cartProvider.notifier).add(p, variant: _current, qty: _qty, modifiers: _modifiers);
+    ref.read(cartProvider.notifier).add(p, variant: _current, modifiers: _modifiers);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.addedToCart), duration: const Duration(seconds: 1)));
-    context.pop();
+    if (context.canPop()) context.pop();
   }
+
+  Widget _textField(ModifierOption o, {required String hint}) => TextField(
+    controller: _comment(o.id),
+    maxLength: 60,
+    textCapitalization: TextCapitalization.sentences,
+    style: AppText.ui(15, weight: FontWeight.w500),
+    decoration: InputDecoration(
+      hintText: hint,
+      hintStyle: AppText.ui(15, weight: FontWeight.w500, color: AppColors.muted),
+      filled: true,
+      fillColor: AppColors.divider,
+      counterText: '',
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final top = MediaQuery.paddingOf(context).top;
-    final photoHeight = 380.0 + top - 54;
+    final photoHeight = 400.0 + top - 54;
     final isFavorite = ref.watch(favoritesProvider.select((f) => f.contains(p.id)));
     final tabs = [l10n.tabComposition, l10n.tabStorage, '${l10n.tabReviews} · ${p.reviewsCount}'];
     // Expand to the full screen so the add-to-cart bar sticks to the bottom
@@ -192,10 +224,9 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
               SizedBox(
                 height: photoHeight,
                 width: double.infinity,
-                child: Container(
-                  color: AppColors.stripeA,
-                  alignment: Alignment.center,
-                  child: ProductPhoto(asset: p.image, size: 240),
+                child: ColoredBox(
+                  color: AppColors.bgDeep,
+                  child: AppImage(src: p.image, fit: BoxFit.cover),
                 ),
               ),
               Container(
@@ -256,44 +287,47 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                             ),
                         ],
                       ),
-                    for (final g in p.modifierGroups)
+                    for (final g in p.modifierGroups.where((g) => !_isExtras(g)))
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 10,
                         children: [
-                          Text(g.required ? '${context.tr(g.name)} *' : context.tr(g.name), style: AppText.ui(15, weight: FontWeight.w700)),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final o in g.options)
-                                if (o.inStock)
-                                  QChip(
-                                    label: o.priceDelta > 0 ? '${context.tr(o.name)} +${formatTenge(o.priceDelta)}' : context.tr(o.name),
-                                    selected: _picked[g.id]!.contains(o.id),
-                                    onTap: () => _toggle(g, o),
-                                  ),
-                            ],
+                          Text(
+                            g.required && !_isSize(g) ? '${context.tr(g.name)} *' : context.tr(g.name),
+                            style: AppText.ui(16, weight: FontWeight.w700),
                           ),
-                          for (final o in g.options)
-                            if (o.commentEnabled && _picked[g.id]!.contains(o.id))
-                              TextField(
-                                controller: _comment(o.id),
-                                maxLength: 60,
-                                textCapitalization: TextCapitalization.sentences,
-                                style: AppText.ui(14, weight: FontWeight.w500),
-                                decoration: InputDecoration(
-                                  hintText: context.tr(o.name),
-                                  filled: true,
-                                  fillColor: AppColors.bg,
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                                ),
-                              ),
+                          if (_isSize(g))
+                            _SizePicker(
+                              photo: p.image,
+                              options: [
+                                for (final o in g.options)
+                                  if (o.inStock) o,
+                              ],
+                              picked: _picked[g.id]!,
+                              onPick: (o) => _picked[g.id]!.contains(o.id) ? null : _toggle(g, o),
+                            )
+                          else if (_isText(g))
+                            _textField(g.options.first, hint: context.tr(g.options.first.name))
+                          else ...[
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final o in g.options)
+                                  if (o.inStock)
+                                    QChip(
+                                      label: o.priceDelta > 0 ? '${context.tr(o.name)} +${formatTenge(o.priceDelta)}' : context.tr(o.name),
+                                      selected: _picked[g.id]!.contains(o.id),
+                                      onTap: () => _toggle(g, o),
+                                    ),
+                              ],
+                            ),
+                            for (final o in g.options)
+                              if (o.commentEnabled && _picked[g.id]!.contains(o.id)) _textField(o, hint: context.tr(o.name)),
+                          ],
                         ],
                       ),
-                    if (p.nutrition case final n?) _NutritionCard(n: n),
+                    const SizedBox(height: 2),
                     _Tabs(
                       labels: tabs,
                       selected: _tab,
@@ -303,6 +337,26 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                       context.tr(_tab == 0 ? p.composition : p.storage).isEmpty ? '—' : context.tr(_tab == 0 ? p.composition : p.storage),
                       style: AppText.ui(13, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.46),
                     ),
+                    if (p.nutrition case final n?) _NutritionCard(n: n),
+                    for (final g in p.modifierGroups.where(_isExtras)) ...[
+                      Text(context.tr(g.name), style: AppText.ui(16, weight: FontWeight.w700)),
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: EdgeInsets.zero,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          mainAxisExtent: 220 + (MediaQuery.textScalerOf(context).scale(14) / 14 - 1).clamp(0, 2) * 60,
+                        ),
+                        itemCount: g.options.where((o) => o.inStock).length,
+                        itemBuilder: (_, i) {
+                          final o = g.options.where((o) => o.inStock).elementAt(i);
+                          return _ExtraCard(option: o, picked: _picked[g.id]!.contains(o.id), onTap: () => _toggle(g, o));
+                        },
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -334,7 +388,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
             ),
           ),
         ),
-        // Sticky add-to-cart bar.
+        // Floating add-to-cart button with the price.
         PositionedDirectional(
           start: 16,
           end: 16,
@@ -342,28 +396,32 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
           child: SafeArea(
             top: false,
             minimum: const EdgeInsets.only(bottom: 16),
-            child: Container(
-              height: 72,
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(36),
-                boxShadow: const [BoxShadow(color: Color(0x241F1A17), blurRadius: 30, offset: Offset(0, 10))],
-              ),
-              child: Row(
-                spacing: 8,
-                children: [
-                  QtyStepper(
-                    qty: _qty,
-                    incrementLabel: l10n.increase,
-                    decrementLabel: l10n.decrease,
-                    onIncrement: () => setState(() => _qty++),
-                    onDecrement: () => setState(() => _qty = _qty > 1 ? _qty - 1 : 1),
+            child: Center(
+              child: LiquidGlass(
+                radius: 34,
+                tint: const Color(0xD9FFFFFF),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Semantics(
+                    button: true,
+                    enabled: _complete,
+                    label: '${l10n.addToCart}, ${formatTenge(_unitPrice)}',
+                    child: ExcludeSemantics(
+                      child: Material(
+                        color: _complete ? AppColors.primary : AppColors.primary.withValues(alpha: .5),
+                        shape: const StadiumBorder(),
+                        child: InkWell(
+                          customBorder: const StadiumBorder(),
+                          onTap: _complete ? _add : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                            child: Text('+ ${formatTenge(_unitPrice)}', style: AppText.num(22, color: AppColors.white, height: 1.27)),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  Expanded(
-                    child: PillButton(label: l10n.addToCart, trailing: formatTenge(_unitPrice * _qty), onPressed: _complete ? _add : null),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -443,7 +501,7 @@ class _Tabs extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.only(bottom: 10),
                     decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: i == selected ? AppColors.ink : Colors.transparent, width: 2)),
+                      border: Border(bottom: BorderSide(color: i == selected ? AppColors.primary : Colors.transparent, width: 2)),
                     ),
                     child: Text(
                       labels[i],
@@ -457,6 +515,189 @@ class _Tabs extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Share of a whole cake an option name stands for, or null if the name
+/// isn't a size: whole 1, half ½, quarter ¼, slice ⅛.
+double? _pieceShare(String ru) {
+  final n = ru.toLowerCase();
+  if (n.contains('целы')) return 1;
+  if (n.contains('половин')) return .5;
+  if (n.contains('четверт')) return .25;
+  if (n.contains('кусоч') || n.contains('кусок')) return .125;
+  return null;
+}
+
+/// Size tiles: the product photo cut to the share of the cake each size is.
+class _SizePicker extends StatelessWidget {
+  const _SizePicker({required this.photo, required this.options, required this.picked, required this.onPick});
+
+  final String photo;
+  final List<ModifierOption> options;
+  final Set<int> picked;
+  final ValueChanged<ModifierOption> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final big = MediaQuery.textScalerOf(context).scale(10) > 13;
+    return Row(
+      spacing: 10,
+      children: [
+        for (final o in options)
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: picked.contains(o.id),
+              label: context.tr(o.name),
+              child: ExcludeSemantics(
+                child: GestureDetector(
+                  onTap: () => onPick(o),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
+                    decoration: BoxDecoration(
+                      color: picked.contains(o.id) ? AppColors.primarySoft : AppColors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: picked.contains(o.id) ? AppColors.primary : Colors.transparent),
+                      boxShadow: AppGloss.card,
+                    ),
+                    child: Column(
+                      spacing: 2,
+                      children: [
+                        SizedBox.square(
+                          dimension: 52,
+                          // The whole cake faded, with the share this size is in full colour.
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Opacity(opacity: .22, child: ClipOval(child: _zoomed(photo))),
+                              ClipPath(clipper: _PieceClipper(_pieceShare(o.name.ru) ?? 1), child: _zoomed(photo)),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          context.tr(o.name),
+                          maxLines: big ? 2 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: AppText.ui(
+                            12,
+                            weight: FontWeight.w700,
+                            color: picked.contains(o.id) ? AppColors.primaryInk : AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Product photo zoomed so the cake, not the plate margin, fills the circle.
+Widget _zoomed(String photo) => Transform.scale(
+  scale: 1.25,
+  child: AppImage(src: photo, fit: BoxFit.cover),
+);
+
+/// Circle (the cake seen from above) cut to a wedge of [share].
+class _PieceClipper extends CustomClipper<Path> {
+  const _PieceClipper(this.share);
+
+  final double share;
+
+  @override
+  Path getClip(Size size) {
+    final rect = Offset.zero & size;
+    if (share >= 1) return Path()..addOval(rect.deflate(2));
+    final circle = rect.deflate(2);
+    final sweep = share * 2 * 3.141592653589793;
+    // Pieces start at 12 o'clock and go clockwise, like a clock face.
+    const pi = 3.141592653589793;
+    final start = -pi / 2;
+    return Path()
+      ..moveTo(circle.center.dx, circle.center.dy)
+      ..arcTo(circle, start, sweep, false)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_PieceClipper old) => old.share != share;
+}
+
+/// Extra (candle, gift box) as a card with a "+" that adds it to the cake.
+class _ExtraCard extends StatelessWidget {
+  const _ExtraCard({required this.option, required this.picked, required this.onTap});
+
+  final ModifierOption option;
+  final bool picked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: AppGloss.panel,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: AppGloss.card,
+        border: Border.all(color: picked ? AppColors.primary : Colors.transparent, width: 1.5),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(18)),
+                    child: Center(
+                      child: Icon(
+                        option.name.ru.toLowerCase().contains('свеч') ? Icons.cake_outlined : Icons.card_giftcard_rounded,
+                        size: 44,
+                        color: AppColors.faint,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: Text(context.tr(option.name), maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.ui(14, height: 1.1)),
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(formatTenge(option.priceDelta), style: AppText.num(15))),
+                      CircleIconButton(
+                        icon: picked ? Icons.check_rounded : Icons.add_rounded,
+                        tooltip: picked ? l10n.removeExtra : l10n.addToCart,
+                        onPressed: onTap,
+                        background: AppColors.primary,
+                        foreground: AppColors.white,
+                        size: 36,
+                        shadow: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
