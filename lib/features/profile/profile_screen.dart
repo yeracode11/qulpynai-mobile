@@ -334,7 +334,7 @@ class LegalDocsCard extends StatelessWidget {
                     children: [
                       const Icon(Icons.description_outlined, size: 20),
                       Expanded(child: Text(docs[i].$2, style: AppText.ui(15))),
-                      const Icon(Icons.open_in_new_rounded, size: 16, color: AppColors.outline),
+                      const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.outline),
                     ],
                   ),
                 ),

@@ -10,14 +10,16 @@ abstract final class Contacts {
   static const email = 'feedback@qulpynai.kz';
 }
 
-/// Opens [uri] in another app (dialer, WhatsApp, maps, mail). Shows a
-/// snackbar when nothing on the phone can handle it.
-Future<void> openExternal(BuildContext context, Uri uri) async {
+/// Opens [uri] in another app (dialer, WhatsApp, maps, mail), or with
+/// [LaunchMode.inAppBrowserView] in a browser sheet inside the app
+/// (SFSafariViewController / Chrome Custom Tabs). Shows a snackbar when
+/// nothing on the phone can handle it.
+Future<void> openExternal(BuildContext context, Uri uri, {LaunchMode mode = LaunchMode.externalApplication}) async {
   final messenger = ScaffoldMessenger.of(context);
   final message = context.l10n.couldNotOpen;
   var opened = false;
   try {
-    opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    opened = await launchUrl(uri, mode: mode);
   } on Exception {
     opened = false;
   }
