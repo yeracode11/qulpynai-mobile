@@ -12,6 +12,7 @@ import 'models/models.dart';
 import 'ordr/ordr_auth.dart';
 import 'ordr/ordr_repositories.dart';
 import 'repositories/repositories.dart';
+import 'site/site_content.dart';
 
 /// ORDR city whose menu and branches the app shows; saved on the device.
 class CityIdNotifier extends Notifier<int> {
@@ -55,7 +56,8 @@ final citiesProvider = FutureProvider<List<City>>((ref) async {
 
 // Repositories: swap the mock for a real implementation here.
 // With API_BASE_URL set, everything the ORDR API covers comes from ORDR;
-// banners, reviews, the cake builder and delivery zones are still mocks.
+// reviews and delivery zones are still mocks. Home banners come from our
+// site admin when SITE_API_URL is set (see [siteContentProvider]).
 final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
   final api = ref.watch(apiClientProvider);
   return api == null ? const MockCatalogRepository() : OrdrCatalogRepository(api, cityId: ref.watch(cityIdProvider));
@@ -79,16 +81,27 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
 });
 final authConfigProvider = FutureProvider<AuthConfig>((ref) => ref.watch(authRepositoryProvider).config());
 
+/// Content from our site admin that ORDR doesn't have; null without
+/// SITE_API_URL, and then the mocks are used.
+final siteContentProvider = Provider<SiteContentRepository?>(
+  (ref) => siteApiUrl.isEmpty ? null : SiteContentRepository(siteApiUrl),
+);
+
 // Read models.
 final categoriesProvider = FutureProvider<List<Category>>((ref) => ref.watch(catalogRepositoryProvider).categories());
-final promosProvider = FutureProvider<List<Promo>>((ref) => ref.watch(catalogRepositoryProvider).promos());
+final promosProvider = FutureProvider<List<Promo>>((ref) {
+  final site = ref.watch(siteContentProvider);
+  return site == null ? ref.watch(catalogRepositoryProvider).promos() : site.banners();
+});
 final hitsProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).hits());
 final upsellProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).upsell());
 final productsProvider = FutureProvider.family<List<Product>, String?>(
   (ref, categoryId) => ref.watch(catalogRepositoryProvider).products(categoryId: categoryId),
 );
 final productProvider = FutureProvider.family<Product, String>((ref, id) => ref.watch(catalogRepositoryProvider).product(id));
-final reviewsProvider = FutureProvider.family<List<Review>, String>((ref, id) => ref.watch(catalogRepositoryProvider).reviews(id));
+final reviewsProvider = FutureProvider.family<List<Review>, String>(
+  (ref, id) => ref.watch(catalogRepositoryProvider).reviews(id),
+);
 final storesProvider = FutureProvider<List<Store>>((ref) => ref.watch(storesRepositoryProvider).stores());
 
 /// When delivery orders are taken; null (mocks) means fixed slots.

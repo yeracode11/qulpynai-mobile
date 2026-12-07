@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/utils/launch.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
@@ -59,6 +63,16 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
     if (_autoplay && _count > 1 && !_timer.isAnimating) _timer.forward();
   }
 
+  /// An in-app route is pushed; a web address from the admin opens in
+  /// the browser sheet inside the app.
+  void _open(BuildContext context, String link) {
+    if (link.startsWith('https://')) {
+      unawaited(openExternal(context, Uri.parse(link), mode: LaunchMode.inAppBrowserView));
+    } else {
+      unawaited(context.push(link));
+    }
+  }
+
   @override
   void dispose() {
     _timer.dispose();
@@ -99,7 +113,7 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
                 _restartTimer();
               },
               itemBuilder: (context, i) =>
-                  _Slide(promo: promos[i], onTap: promos[i].link == null ? null : () => context.push(promos[i].link!)),
+                  _Slide(promo: promos[i], onTap: promos[i].link == null ? null : () => _open(context, promos[i].link!)),
             ),
           ),
           PositionedDirectional(
