@@ -34,6 +34,7 @@ class _LegalDocScreenState extends State<LegalDocScreen> {
   WebViewController? _controller;
   var _progress = 0;
   var _failed = false;
+  var _canGoBack = false;
   Uri? _url;
 
   @override
@@ -52,6 +53,8 @@ class _LegalDocScreenState extends State<LegalDocScreen> {
           onPageStarted: (_) {
             if (mounted) setState(() => _failed = false);
           },
+          onUrlChange: (_) => _syncHistory(),
+          onPageFinished: (_) => _syncHistory(),
           onWebResourceError: (e) {
             if ((e.isForMainFrame ?? true) && mounted) setState(() => _failed = true);
           },
@@ -68,22 +71,22 @@ class _LegalDocScreenState extends State<LegalDocScreen> {
       ..loadRequest(_url!);
   }
 
-  Future<void> _back() async {
-    final controller = _controller;
-    if (controller != null && await controller.canGoBack()) {
-      await controller.goBack();
-    } else if (mounted) {
-      Navigator.of(context).maybePop();
-    }
+  /// Keeps [PopScope] in sync with the page history: with nothing to go
+  /// back to, the header button and the back gesture close the screen.
+  Future<void> _syncHistory() async {
+    final canGoBack = await _controller?.canGoBack() ?? false;
+    if (mounted && canGoBack != _canGoBack) setState(() => _canGoBack = canGoBack);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
+      canPop: !_canGoBack,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        await _controller?.goBack();
+        await _syncHistory();
       },
       child: Scaffold(
         backgroundColor: Colors.white,
