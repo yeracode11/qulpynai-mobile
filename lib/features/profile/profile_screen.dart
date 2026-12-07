@@ -11,6 +11,7 @@ import '../../core/theme/app_gloss.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/utils/launch.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/buttons.dart';
 import '../../data/api/api_client.dart';
@@ -50,7 +51,7 @@ class ProfileScreen extends ConsumerWidget {
       return Scaffold(
         body: SafeArea(
           child: Center(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -59,6 +60,7 @@ class ProfileScreen extends ConsumerWidget {
                   const QLogo(),
                   Text(l10n.profileSignIn, style: AppText.heading(22, height: 1.25), textAlign: TextAlign.center),
                   PillButton(label: l10n.signIn, onPressed: () => context.push('/login?next=/profile')),
+                  const LegalDocsCard(),
                 ],
               ),
             ),
@@ -194,6 +196,8 @@ class ProfileScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  const LegalDocsCard(),
                   const SizedBox(height: 6),
                   Center(
                     child: TextButton.icon(
@@ -288,5 +292,56 @@ Future<void> _editName(BuildContext context, WidgetRef ref, String current) asyn
     ref.invalidate(profileProvider);
   } on Exception {
     messenger.showSnackBar(SnackBar(content: Text(kk ? 'Сақталмады' : 'Не сохранилось')));
+  }
+}
+
+/// Offer, consents and the list of all documents on qulpynai.kz.
+class LegalDocsCard extends StatelessWidget {
+  const LegalDocsCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final docs = [
+      (LegalDoc.offer, l10n.legalOffer),
+      (LegalDoc.personalData, l10n.legalPersonalData),
+      (LegalDoc.marketing, l10n.legalMarketing),
+      (LegalDoc.all, l10n.legalAll),
+    ];
+    return QCard(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.legalDocs,
+            style: AppText.ui(13, weight: FontWeight.w600, color: AppColors.muted),
+          ),
+          for (var i = 0; i < docs.length; i++)
+            Semantics(
+              link: true,
+              child: InkWell(
+                onTap: () => openLegal(context, docs[i].$1),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 50),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    border: i < docs.length - 1 ? const Border(bottom: BorderSide(color: AppColors.divider)) : null,
+                  ),
+                  child: Row(
+                    spacing: 14,
+                    children: [
+                      const Icon(Icons.description_outlined, size: 20),
+                      Expanded(child: Text(docs[i].$2, style: AppText.ui(15))),
+                      const Icon(Icons.open_in_new_rounded, size: 16, color: AppColors.outline),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

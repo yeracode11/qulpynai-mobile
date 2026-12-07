@@ -36,3 +36,19 @@ Future<void> openWhatsApp(BuildContext context, {String? text}) =>
 /// 2GIS route to an address in Almaty; falls back to the browser if 2GIS isn't installed.
 Future<void> openRoute(BuildContext context, String address) =>
     openExternal(context, Uri.https('2gis.kz', '/almaty/search/${Uri.encodeComponent(address)}'));
+
+/// Legal documents published on qulpynai.kz, in the app language.
+enum LegalDoc {
+  offer('offer'),
+  personalData('personal-data-consent'),
+  marketing('marketing-consent'),
+  all('');
+
+  const LegalDoc(this.slug);
+
+  final String slug;
+
+  Uri url(String languageCode) => Uri.https('qulpynai.kz', '/${languageCode == 'kk' ? 'kk' : 'ru'}/legal${slug.isEmpty ? '' : '/$slug'}');
+}
+
+Future<void> openLegal(BuildContext context, LegalDoc doc) => openExternal(context, doc.url(Localizations.localeOf(context).languageCode));
