@@ -95,7 +95,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
               start: 16,
               end: 16,
               bottom: 16,
-              child: PillButton(label: l10n.leaveReview, color: AppColors.ink, onPressed: () => _leaveReview(context)),
+              child: PillButton(label: l10n.leaveReview, onPressed: () => _leaveReview(context)),
             ),
           ],
         ),
@@ -146,7 +146,7 @@ class _Summary extends StatelessWidget {
                           child: LinearProgressIndicator(
                             value: share,
                             minHeight: 6,
-                            color: AppColors.red,
+                            color: AppColors.primary,
                             backgroundColor: AppColors.divider,
                           ),
                         ),

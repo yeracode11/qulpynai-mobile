@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_gloss.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
@@ -60,7 +61,7 @@ class _CustomCakeScreenState extends ConsumerState<CustomCakeScreen> {
     final addons = addonsAsync.value;
     final ready = sizes != null && addons != null;
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -73,20 +74,21 @@ class _CustomCakeScreenState extends ConsumerState<CustomCakeScreen> {
                       children: [
                         Container(
                           height: 220,
-                          decoration: BoxDecoration(color: AppColors.tealSoft, borderRadius: BorderRadius.circular(28)),
+                          decoration: BoxDecoration(gradient: AppGloss.tint(AppColors.tealSoft), borderRadius: BorderRadius.circular(28)),
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              SizedBox.square(
-                                dimension: 180,
-                                child: StripedPlaceholder(
-                                  label: l10n.cakePreview,
+                              // White plate behind the cake photo.
+                              Container(
+                                width: 170,
+                                height: 170,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xE6FFFFFF),
                                   shape: BoxShape.circle,
-                                  a: const Color(0xB3FFFFFF),
-                                  b: const Color(0x59FFFFFF),
-                                  labelColor: const Color(0xFF2E6A6A),
+                                  boxShadow: [BoxShadow(color: Color(0x1A1F1A17), blurRadius: 18, offset: Offset(0, 8))],
                                 ),
                               ),
+                              Image.asset('assets/images/custom_cake.png', width: 176, semanticLabel: l10n.cakePreview),
                               PositionedDirectional(
                                 start: 14,
                                 bottom: 14,
@@ -131,7 +133,7 @@ class _CustomCakeScreenState extends ConsumerState<CustomCakeScreen> {
                                   hintText: l10n.inscriptionHint,
                                   hintStyle: AppText.ui(14, weight: FontWeight.w500, color: AppColors.muted),
                                   filled: true,
-                                  fillColor: AppColors.bg,
+                                  fillColor: AppColors.divider,
                                   counterText: '',
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),

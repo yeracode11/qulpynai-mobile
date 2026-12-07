@@ -20,7 +20,7 @@ class AsyncView<T> extends StatelessWidget {
       data: builder,
       loading: () => SizedBox(
         height: loadingHeight,
-        child: const Center(child: CircularProgressIndicator(color: AppColors.red, strokeWidth: 2.4)),
+        child: const Center(child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2.4)),
       ),
       error: (e, st) => SizedBox(
         height: loadingHeight,

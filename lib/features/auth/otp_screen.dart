@@ -203,7 +203,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         border: active
             ? Border.all(color: AppColors.teal, width: 2)
             : _error
-            ? Border.all(color: AppColors.red, width: 2)
+            ? Border.all(color: AppColors.primary, width: 2)
             : null,
       ),
       child: filled

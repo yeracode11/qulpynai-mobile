@@ -143,7 +143,7 @@ class _StoreRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: selected ? AppColors.red : const Color(0x00000000), width: 2),
+            border: Border.all(color: selected ? AppColors.primary : const Color(0x00000000), width: 2),
           ),
           child: Row(
             spacing: 12,
@@ -162,7 +162,7 @@ class _StoreRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (selected) const Icon(Icons.check_circle_rounded, color: AppColors.red, semanticLabel: '✓'),
+              if (selected) const Icon(Icons.check_circle_rounded, color: AppColors.primary, semanticLabel: '✓'),
             ],
           ),
         ),

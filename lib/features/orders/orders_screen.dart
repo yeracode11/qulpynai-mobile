@@ -212,8 +212,8 @@ class _PastOrderTile extends ConsumerWidget {
           QChip(
             label: l10n.repeat,
             selected: true,
-            selectedColor: AppColors.redSoft,
-            selectedForeground: AppColors.redDark,
+            selectedColor: AppColors.primarySoft,
+            selectedForeground: AppColors.primaryInk,
             onTap: () => repeatOrder(context, ref, order),
           ),
         ],

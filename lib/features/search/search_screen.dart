@@ -91,6 +91,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
     final scope = categories.where((c) => c.id == widget.categoryId).firstOrNull;
     return Scaffold(
+      backgroundColor: AppColors.white,
       body: SafeArea(
         bottom: false,
         child: Column(

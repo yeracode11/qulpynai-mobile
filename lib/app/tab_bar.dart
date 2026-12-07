@@ -8,7 +8,7 @@ import '../core/utils/l10n.dart';
 import '../core/widgets/glass.dart';
 import '../features/cart/cart_controller.dart';
 
-/// Floating pill tab bar with a separate red cart button (design QTabBar).
+/// Floating pill tab bar with icon-only tabs and a separate teal cart button.
 class QTabBar extends ConsumerWidget {
   const QTabBar({super.key, required this.currentIndex, required this.onTap});
 
@@ -20,10 +20,10 @@ class QTabBar extends ConsumerWidget {
     final l10n = context.l10n;
     final count = ref.watch(cartProvider.select((c) => c.count));
     final tabs = [
-      (Icons.home_outlined, l10n.tabHome),
-      (Icons.grid_view_rounded, l10n.tabMenu),
-      (Icons.place_outlined, l10n.tabStores),
-      (Icons.person_outline_rounded, l10n.tabProfile),
+      (Icons.home_rounded, l10n.tabHome),
+      (Icons.cake_rounded, l10n.tabMenu),
+      (Icons.location_on_rounded, l10n.tabStores),
+      (Icons.person_rounded, l10n.tabProfile),
     ];
     // Floating bar sits just above the home indicator instead of on top of
     // the full safe-area inset plus extra padding.
@@ -39,6 +39,7 @@ class QTabBar extends ConsumerWidget {
             Expanded(
               child: LiquidGlass(
                 radius: 34,
+                tint: const Color(0xD9FFFFFF),
                 child: SizedBox(
                   height: 68,
                   child: Padding(
@@ -76,44 +77,32 @@ class _TabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Ink (not muted grey) for idle tabs: the glass can sit over any photo.
-    final color = active ? AppColors.red : AppColors.ink;
+    // Icon-only tabs (Figma 1.0); the label stays for screen readers and as
+    // a long-press tooltip.
     return Semantics(
       selected: active,
       button: true,
       label: label,
       child: ExcludeSemantics(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            height: 56,
-            // The selected tab sits in a brighter glass drop with a light rim.
-            decoration: BoxDecoration(
-              gradient: active
-                  ? const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xF2FFFFFF), Color(0xB3FFF1F1)],
-                    )
-                  : null,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: active ? const Color(0xCCFFFFFF) : Colors.transparent),
-              boxShadow: active ? const [BoxShadow(color: Color(0x1AE42F30), blurRadius: 12, offset: Offset(0, 4))] : null,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 4,
-              children: [
-                Icon(icon, size: 22, color: color),
-                // Long labels ("Магазины", "Дүкендер") shrink to fit the tab
-                // on small phones and with large text, instead of being cut.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label, maxLines: 1, softWrap: false, style: AppText.ui(10, color: color)),
+        child: Tooltip(
+          message: label,
+          triggerMode: TooltipTriggerMode.longPress,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 56,
+                height: 56,
+                // The selected tab sits on a white disc.
+                decoration: BoxDecoration(
+                  color: active ? AppColors.white : Colors.transparent,
+                  shape: BoxShape.circle,
+                  boxShadow: active ? const [BoxShadow(color: Color(0x0D000000), blurRadius: 7, offset: Offset(0, 2))] : null,
                 ),
-              ],
+                child: Icon(icon, size: 28, color: active ? AppColors.primary : AppColors.primaryInk),
+              ),
             ),
           ),
         ),
@@ -135,38 +124,40 @@ class _CartButton extends StatelessWidget {
       child: ExcludeSemantics(
         child: GestureDetector(
           onTap: () => context.push('/cart'),
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
+          child: Container(
+            width: 68,
+            height: 68,
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: Color(0x59E42F30), blurRadius: 24, offset: Offset(0, 8))],
-            ),
-            child: LiquidGlass(
-              radius: 34,
-              tint: const Color(0xD9E42F30),
-              shadow: false,
-              child: SizedBox(
-                width: 68,
-                height: 68,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    const Icon(Icons.shopping_bag_outlined, size: 26, color: AppColors.white),
-                    if (count > 0)
-                      PositionedDirectional(
-                        top: 6,
-                        end: 6,
-                        child: Container(
-                          constraints: const BoxConstraints(minWidth: 20),
-                          height: 20,
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(10)),
-                          child: Text('$count', style: AppText.num(11, color: AppColors.red)),
-                        ),
-                      ),
-                  ],
-                ),
+              border: Border.all(color: AppColors.white),
+              // Teal with a light sheen from the top-right corner.
+              gradient: const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF85D4D4), AppColors.primary],
+                stops: [0, .4],
               ),
+              boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: .35), blurRadius: 20, offset: const Offset(0, 8))],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                const Icon(Icons.shopping_basket_rounded, size: 32, color: AppColors.white),
+                if (count > 0)
+                  PositionedDirectional(
+                    top: -2,
+                    end: 4,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 20),
+                      height: 20,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(10)),
+                      child: Text('$count', style: AppText.num(12, color: AppColors.primaryInk)),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

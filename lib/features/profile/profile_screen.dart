@@ -122,9 +122,9 @@ class ProfileScreen extends ConsumerWidget {
                   Container(
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      gradient: AppGloss.fill(AppColors.red),
+                      gradient: AppGloss.fill(AppColors.primary),
                       borderRadius: BorderRadius.circular(28),
-                      boxShadow: AppGloss.glow(AppColors.red),
+                      boxShadow: AppGloss.glow(AppColors.primary),
                     ),
                     child: Stack(
                       children: [
@@ -249,7 +249,7 @@ Future<void> _pickCity(BuildContext context, WidgetRef ref, List<City> cities) a
           for (final city in cities)
             ListTile(
               title: Text(c.tr(city.name), style: AppText.ui(16)),
-              trailing: city.id == current ? const Icon(Icons.check_rounded, color: AppColors.red) : null,
+              trailing: city.id == current ? const Icon(Icons.check_rounded, color: AppColors.primary) : null,
               onTap: () => Navigator.pop(c, city.id),
             ),
         ],

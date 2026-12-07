@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_gloss.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
@@ -155,12 +156,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(28)),
+                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(24), boxShadow: AppGloss.card),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 8,
                       children: [
-                        Text(l10n.total, style: AppText.ui(13, color: const Color(0xB3FFFFFF))),
+                        Text(l10n.total, style: AppText.ui(13, color: AppColors.white)),
                         Text(formatTenge(amount), style: AppText.num(38, color: AppColors.white)),
                         if (writeOff > 0)
                           Text(
@@ -168,8 +169,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             style: AppText.num(
                               12,
                               weight: FontWeight.w600,
-                              color: const Color(0xB3FFFFFF),
-                            ).copyWith(decoration: TextDecoration.lineThrough, decorationColor: const Color(0xB3FFFFFF)),
+                              color: const Color(0xE6FFFFFF),
+                            ).copyWith(decoration: TextDecoration.lineThrough, decorationColor: const Color(0xE6FFFFFF)),
                           ),
                       ],
                     ),
@@ -301,12 +302,12 @@ extension on _PaymentScreenState {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(28)),
+                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(24), boxShadow: AppGloss.card),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 8,
                       children: [
-                        Text(l10n.total, style: AppText.ui(13, color: const Color(0xB3FFFFFF))),
+                        Text(l10n.total, style: AppText.ui(13, color: AppColors.white)),
                         Text(formatTenge(amount), style: AppText.num(38, color: AppColors.white)),
                         if (full > amount)
                           Text(
@@ -314,8 +315,8 @@ extension on _PaymentScreenState {
                             style: AppText.num(
                               12,
                               weight: FontWeight.w600,
-                              color: const Color(0xB3FFFFFF),
-                            ).copyWith(decoration: TextDecoration.lineThrough, decorationColor: const Color(0xB3FFFFFF)),
+                              color: const Color(0xE6FFFFFF),
+                            ).copyWith(decoration: TextDecoration.lineThrough, decorationColor: const Color(0xE6FFFFFF)),
                           ),
                       ],
                     ),
@@ -326,7 +327,7 @@ extension on _PaymentScreenState {
                     child: Text(l10n.payMethod, style: AppText.ui(15, weight: FontWeight.w700)),
                   ),
                   const SizedBox(height: 6),
-                  if (server == null) const Center(child: CircularProgressIndicator(color: AppColors.red, strokeWidth: 2.4)),
+                  if (server == null) const Center(child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2.4)),
                   for (final m in options)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 
-/// Rounded filter chip: red when selected, white otherwise.
+/// Rounded filter chip: teal when selected, white otherwise.
 class QChip extends StatelessWidget {
   const QChip({
     super.key,
@@ -11,7 +11,7 @@ class QChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.height = 40,
-    this.selectedColor = AppColors.red,
+    this.selectedColor = AppColors.primary,
     this.selectedForeground = AppColors.white,
     this.color = AppColors.white,
     this.numeric = false,
@@ -78,7 +78,7 @@ enum SegmentedStyle {
   /// White thumb on a light-grey track (home header).
   light,
 
-  /// Dark thumb on a white track (checkout, orders).
+  /// Teal thumb on a white track (checkout, orders).
   dark,
 }
 
@@ -123,7 +123,7 @@ class Segmented<T> extends StatelessWidget {
                     duration: const Duration(milliseconds: 180),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: v == value ? (dark ? AppColors.ink : AppColors.white) : Colors.transparent,
+                      color: v == value ? (dark ? AppColors.primary : AppColors.white) : Colors.transparent,
                       borderRadius: BorderRadius.circular((height - 8) / 2),
                       boxShadow: v == value && !dark
                           ? const [BoxShadow(color: Color(0x141F1A17), blurRadius: 6, offset: Offset(0, 2))]

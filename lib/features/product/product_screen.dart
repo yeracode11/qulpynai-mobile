@@ -252,7 +252,6 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                               label: formatWeight(p.variants[i].weightGrams),
                               selected: i == _variant,
                               numeric: true,
-                              selectedColor: AppColors.ink,
                               onTap: () => setState(() => _variant = i),
                             ),
                         ],
@@ -272,7 +271,6 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                                   QChip(
                                     label: o.priceDelta > 0 ? '${context.tr(o.name)} +${formatTenge(o.priceDelta)}' : context.tr(o.name),
                                     selected: _picked[g.id]!.contains(o.id),
-                                    selectedColor: AppColors.ink,
                                     onTap: () => _toggle(g, o),
                                   ),
                             ],
@@ -445,7 +443,7 @@ class _Tabs extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.only(bottom: 10),
                     decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: i == selected ? AppColors.red : Colors.transparent, width: 2)),
+                      border: Border(bottom: BorderSide(color: i == selected ? AppColors.ink : Colors.transparent, width: 2)),
                     ),
                     child: Text(
                       labels[i],

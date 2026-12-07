@@ -2,7 +2,18 @@ import 'package:flutter/widgets.dart';
 
 /// Brand palette taken from the Qulpynai design (globals.css / DESIGN_SYSTEM.md).
 abstract final class AppColors {
-  // Actions
+  // Primary action colour (Figma "Qulpynai mobile app" 1.0): teal buttons,
+  // selected chips and tabs, the cart button. Red stays for favourites,
+  // ratings, errors and the "All" links.
+  static const primary = Color(0xFF07A9A9);
+
+  /// Soft fill behind primary icons and selected light controls.
+  static const primarySoft = Color(0xFFC0EDE8);
+
+  /// Primary text on white or [primarySoft] (5.2:1).
+  static const primaryInk = Color(0xFF007A7A);
+
+  // Red
   /// Action red. Slightly deeper than the web brand #E42F30 so white
   /// button text passes WCAG AA (5.0:1).
   static const red = Color(0xFFD42A2B);

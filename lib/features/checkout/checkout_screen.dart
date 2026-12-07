@@ -171,14 +171,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: i == selected ? AppColors.red : AppColors.line, width: i == selected ? 2 : 1.5),
+          border: Border.all(color: i == selected ? AppColors.primary : AppColors.line, width: i == selected ? 2 : 1.5),
         ),
         child: Text(
           slots[i],
           textAlign: TextAlign.center,
           style: slots[i] == context.l10n.asap
-              ? AppText.ui(12, weight: FontWeight.w700, color: i == selected ? AppColors.redDark : AppColors.ink, height: 1.15)
-              : AppText.num(13, color: i == selected ? AppColors.redDark : AppColors.ink),
+              ? AppText.ui(12, weight: FontWeight.w700, color: i == selected ? AppColors.primaryInk : AppColors.ink, height: 1.15)
+              : AppText.num(13, color: i == selected ? AppColors.primaryInk : AppColors.ink),
         ),
       ),
     ),
@@ -260,8 +260,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             Container(
                               width: 40,
                               height: 40,
-                              decoration: const BoxDecoration(color: AppColors.redSoft, shape: BoxShape.circle),
-                              child: Icon(pickup ? Icons.storefront_outlined : Icons.place_outlined, size: 20, color: AppColors.red),
+                              decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                              child: Icon(pickup ? Icons.storefront_rounded : Icons.location_on_rounded, size: 20, color: AppColors.white),
                             ),
                             Expanded(
                               child: Column(
@@ -307,8 +307,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 label: dayLabel(d),
                                 selected: d == plan.day,
                                 color: AppColors.bg,
-                                selectedColor: AppColors.redSoft,
-                                selectedForeground: AppColors.redDark,
                                 onTap: () {
                                   setState(() {
                                     _day = d;

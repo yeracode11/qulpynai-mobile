@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/tab_bar.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/widgets/visuals.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/async_view.dart';
@@ -32,6 +33,7 @@ class _CategoryScreenState extends ConsumerState<CategoryScreen> {
     final category = categories.where((c) => c.id == widget.categoryId).firstOrNull;
     final subs = category?.subcategories ?? const <LocalizedText>[];
     return Scaffold(
+      backgroundColor: AppColors.white,
       body: SafeArea(
         bottom: false,
         child: Column(

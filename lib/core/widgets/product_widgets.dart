@@ -86,15 +86,15 @@ class ProductGridCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), boxShadow: AppGloss.card),
+      decoration: BoxDecoration(gradient: AppGloss.panel, borderRadius: BorderRadius.circular(24), boxShadow: AppGloss.card),
       child: Material(
-        color: AppColors.white,
+        type: MaterialType.transparency,
         borderRadius: BorderRadius.circular(24),
         child: InkWell(
           borderRadius: BorderRadius.circular(24),
           onTap: () => context.push(productPath(product.id, from: from)),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
@@ -224,7 +224,22 @@ class ProductShelfCard extends ConsumerWidget {
   CategoryTone.white => (AppColors.white, AppColors.ink),
 };
 
-/// Big category tile with a photo stand-in (design 1b).
+/// Bundled photo for a category tile (Figma 1.0 menu), picked by the
+/// category's Russian name, and the colour its title takes on that photo.
+/// Null when no bundled photo fits: the tile then shows the product photo.
+(String, Color)? categoryArt(Category c) {
+  final name = c.name.ru.toLowerCase();
+  bool has(List<String> words) => words.any(name.contains);
+  if (has(['полуфабрик'])) return ('assets/images/menu/semi.jpg', AppColors.primaryInk);
+  if (has(['торт'])) return ('assets/images/menu/cakes.jpg', AppColors.white);
+  if (has(['пирог', 'бәліш'])) return ('assets/images/menu/pies.jpg', AppColors.white);
+  if (has(['напит', 'кофе', 'чай', 'сок'])) return ('assets/images/menu/drinks.jpg', AppColors.white);
+  if (has(['десерт', 'пирожн', 'сладк'])) return ('assets/images/menu/desserts.jpg', AppColors.white);
+  if (has(['выпеч', 'хлеб', 'булоч', 'круассан'])) return ('assets/images/menu/bakery.jpg', const Color(0xFF554141));
+  return null;
+}
+
+/// Category tile: a full-bleed photo with the name in the top corner.
 class CategoryTile extends StatelessWidget {
   const CategoryTile({super.key, required this.category});
 
@@ -232,57 +247,56 @@ class CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final art = categoryArt(category);
     final (bg, fg) = categoryColors(category.tone);
+    final title = art?.$2 ?? fg;
+    final light = title == AppColors.white;
     return DecoratedBox(
-      decoration: BoxDecoration(gradient: AppGloss.tint(bg), borderRadius: BorderRadius.circular(24), boxShadow: AppGloss.card),
-      child: DecoratedBox(
-        decoration: BoxDecoration(gradient: AppGloss.sheen, borderRadius: BorderRadius.circular(24)),
-        child: Material(
-          type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => context.push('/menu/category/${category.id}'),
-            child: SizedBox(
-              height: 150,
-              child: Stack(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                    child: Text(context.tr(category.name), style: AppText.heading(17, color: fg, height: 1.2)),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), boxShadow: AppGloss.card),
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/menu/category/${category.id}'),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (art != null)
+                Image.asset(art.$1, fit: BoxFit.cover)
+              else if (category.image case final image?)
+                PositionedDirectional(end: -14, bottom: -14, width: 116, height: 116, child: ProductPhoto(asset: image, size: 116))
+              else
+                PositionedDirectional(
+                  end: -14,
+                  bottom: -14,
+                  width: 110,
+                  height: 110,
+                  child: StripedPlaceholder(
+                    label: context.l10n.photo,
+                    shape: BoxShape.circle,
+                    a: const Color(0x8CFFFFFF),
+                    b: const Color(0x4DFFFFFF),
+                    stripe: 8,
+                    labelColor: const Color(0x731F1A17),
                   ),
-                  if (category.image case final image?)
-                    PositionedDirectional(
-                      end: -14,
-                      bottom: -14,
-                      width: 116,
-                      height: 116,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [BoxShadow(color: Color(0x261F1A17), blurRadius: 14, offset: Offset(0, 6))],
-                        ),
-                        child: ProductPhoto(asset: image, size: 116),
-                      ),
-                    )
-                  else
-                    PositionedDirectional(
-                      end: -14,
-                      bottom: -14,
-                      width: 110,
-                      height: 110,
-                      child: StripedPlaceholder(
-                        label: context.l10n.photo,
-                        shape: BoxShape.circle,
-                        a: const Color(0x8CFFFFFF),
-                        b: const Color(0x4DFFFFFF),
-                        stripe: 8,
-                        labelColor: const Color(0x731F1A17),
-                      ),
+                ),
+              // Darkens the top of a photo so a white name stays readable.
+              if (art != null && light)
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.center,
+                      colors: [Color(0x66000000), Color(0x00000000)],
                     ),
-                ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(15, 16, 15, 0),
+                child: Text(context.tr(category.name), style: AppText.heading(art == null ? 17 : 20, color: title, height: 1.0)),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -305,9 +319,9 @@ class CategoryGrid extends StatelessWidget {
       itemCount: categories.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        mainAxisExtent: 150,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        mainAxisExtent: 172,
       ),
       itemBuilder: (_, i) => CategoryTile(category: categories[i]),
     );

@@ -24,11 +24,11 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('Торт на заказ'), findsNothing);
-    expect(find.text('Бонусная карта'), findsOneWidget);
+    expect(find.bySemanticsLabel('Бонусная карта'), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(find.byType(QrImageView), findsOneWidget);
 
-    await tester.tap(find.text('Бонусная карта'));
+    await tester.tap(find.byType(QrImageView));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(QrImageView), findsNWidgets(2));

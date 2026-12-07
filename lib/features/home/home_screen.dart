@@ -11,6 +11,7 @@ import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/chips.dart';
+import '../../core/widgets/glass.dart';
 import '../../core/widgets/lang_switch.dart';
 import '../../core/widgets/product_widgets.dart';
 import '../../core/widgets/pull_to_refresh.dart';
@@ -42,30 +43,40 @@ class _AddressPill extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final address = ref.watch(addressProvider);
     final street = _streetOr(context, address);
-    return Material(
-      color: const Color(0xF0FFFFFF),
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
+    return Semantics(
+      button: true,
+      child: GestureDetector(
         onTap: () => context.push('/address'),
-        child: Container(
-          height: 44,
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
-          child: Row(
-            spacing: 8,
-            children: [
-              const Icon(Icons.place_outlined, size: 18, color: AppColors.red),
-              Expanded(
-                child: Text(street, style: AppText.ui(14), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-              const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
-            ],
+        child: LiquidGlass(
+          radius: 22,
+          tint: const Color(0x66FFFFFF),
+          child: Container(
+            height: 44,
+            padding: const EdgeInsetsDirectional.only(start: 10, end: 12),
+            child: Row(
+              spacing: 8,
+              children: [
+                const Icon(Icons.location_on_outlined, size: 22, color: AppColors.white, shadows: _textShadow),
+                Expanded(
+                  child: Text(
+                    street,
+                    style: AppText.ui(15, color: AppColors.white).copyWith(shadows: _textShadow),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: AppColors.white, shadows: _textShadow),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 }
+
+/// Keeps white text on the glass readable over a light photo.
+const _textShadow = [Shadow(color: Color(0x40000000), blurRadius: 6)];
 
 // ───────────────────────────── 1a · Bento ─────────────────────────────
 
@@ -76,7 +87,7 @@ class _HomeBento extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     // Full-height story banner; the sheet with the tiles peeks in below it.
-    final heroHeight = MediaQuery.sizeOf(context).height * .82;
+    final heroHeight = MediaQuery.sizeOf(context).height * .72;
     return Scaffold(
       body: PullToRefresh(
         onRefresh: () => refreshCatalog(ref),
@@ -94,7 +105,7 @@ class _HomeBento extends ConsumerWidget {
                     spacing: 10,
                     children: const [
                       Expanded(child: _AddressPill()),
-                      LangBadge(background: Color(0xF0FFFFFF)),
+                      LangBadge(glass: true),
                     ],
                   ),
                 ),
@@ -102,39 +113,33 @@ class _HomeBento extends ConsumerWidget {
               // Sheet with bento tiles.
               Container(
                 margin: EdgeInsets.only(top: heroHeight - 16),
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
                 decoration: const BoxDecoration(
-                  color: AppColors.bg,
+                  color: AppColors.white,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const _BentoTiles(),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
+                    const _PromoStrip(),
+                    ...switch (ref.watch(usualProductsProvider).value) {
+                      final usual? when usual.isNotEmpty => [
+                        const SizedBox(height: 20),
+                        SectionHeader(title: l10n.usual, action: l10n.all, onAction: () => context.push('/profile/orders')),
+                        const SizedBox(height: 12),
+                        _ProductShelf(products: usual),
+                      ],
+                      _ => const [SizedBox(height: 4)],
+                    },
+                    const SizedBox(height: 16),
                     SectionHeader(title: l10n.hits, action: l10n.all, onAction: () => context.go('/menu')),
                     const SizedBox(height: 12),
                     AsyncView(
                       value: ref.watch(hitsProvider),
                       loadingHeight: 260,
-                      // Full product cards (big photo, price, add to cart), same as in the catalog.
-                      builder: (hits) => Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 12,
-                        children: [
-                          for (final p in hits.take(2))
-                            Expanded(
-                              child: ProductGridCard(product: p, from: ProductList.hits),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    SectionHeader(title: l10n.categories),
-                    const SizedBox(height: 12),
-                    AsyncView(
-                      value: ref.watch(categoriesProvider),
-                      builder: (c) => CategoryGrid(categories: c),
+                      builder: (hits) => _ProductShelf(products: hits, from: ProductList.hits),
                     ),
                   ],
                 ),
@@ -154,57 +159,69 @@ class _BentoTiles extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final bonus = ref.watch(profileProvider).value?.bonus;
-    return IntrinsicHeight(
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    return SizedBox(
+      // Figma 1.0: 192 px, taller with large system text.
+      height: 192 + (textScale > 1 ? (textScale - 1) * 80 : 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
+        spacing: 6,
         children: [
           Expanded(
-            child: _Tile(color: AppColors.redSoft, onTap: () => openBonusCard(context, ref), child: const BonusQrTile()),
+            flex: 197,
+            child: _Tile(
+              color: AppColors.primary.withValues(alpha: .5),
+              padding: const EdgeInsets.all(13),
+              onTap: () => openBonusCard(context, ref),
+              child: const BonusQrTile(),
+            ),
           ),
           Expanded(
+            flex: 148,
             child: Column(
-              spacing: 12,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
               children: [
-                _Tile(
-                  color: AppColors.tealSoft,
-                  minHeight: 96,
-                  onTap: () {
-                    ref.read(fulfilmentProvider.notifier).set(FulfilmentMode.pickup);
-                    context.go('/stores');
-                  },
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 6,
-                    children: [
-                      Text(
-                        l10n.pickup,
-                        style: AppText.ui(16, weight: FontWeight.w700, color: AppColors.tealDark),
-                      ),
-                      Text(
-                        l10n.pickupSub,
-                        style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.tealInk),
-                      ),
-                    ],
+                Expanded(
+                  child: _Tile(
+                    color: AppColors.primary,
+                    onTap: () {
+                      ref.read(fulfilmentProvider.notifier).set(FulfilmentMode.pickup);
+                      context.go('/stores');
+                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 4,
+                      children: [
+                        Text(
+                          l10n.pickup,
+                          style: AppText.ui(15, weight: FontWeight.w700, color: AppColors.white),
+                        ),
+                        Flexible(
+                          child: Text(
+                            l10n.pickupSub,
+                            overflow: TextOverflow.fade,
+                            style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.white),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(
-                  // Fills down to the bottom of the taller bonus card tile.
                   child: _Tile(
-                    color: AppColors.red,
-                    minHeight: 96,
+                    color: AppColors.primary,
                     onTap: () => context.go('/profile'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(l10n.bonuses, style: AppText.ui(12, color: const Color(0xE6FFFFFF))),
-                        // The balance sits in the middle of the tile.
-                        Expanded(
-                          child: Center(
-                            child: Text(bonus == null ? '—' : formatThousands(bonus), style: AppText.num(26, color: AppColors.white)),
-                          ),
+                        Text(l10n.bonuses, style: AppText.ui(12, color: AppColors.white)),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(bonus == null ? '—' : formatThousands(bonus), style: AppText.num(26, color: AppColors.white)),
                         ),
-                        const SizedBox(height: 16),
                       ],
                     ),
                   ),
@@ -218,38 +235,90 @@ class _BentoTiles extends ConsumerWidget {
   }
 }
 
+/// Bento tile: a flat colour with a light sheen on the top half.
 class _Tile extends StatelessWidget {
-  const _Tile({required this.color, required this.child, required this.onTap, this.minHeight = 204});
+  const _Tile({required this.color, required this.child, required this.onTap, this.padding = const EdgeInsets.all(16)});
 
   final Color color;
   final Widget child;
   final VoidCallback onTap;
-  final double minHeight;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
-    final dark = color.computeLuminance() < .2;
+    final radius = BorderRadius.circular(20);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: dark ? AppGloss.fill(color) : AppGloss.tint(color),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: dark ? AppGloss.glow(color) : AppGloss.card,
-      ),
+      decoration: BoxDecoration(color: color, borderRadius: radius, boxShadow: AppGloss.card),
       child: DecoratedBox(
-        decoration: BoxDecoration(gradient: AppGloss.sheen, borderRadius: BorderRadius.circular(24)),
+        decoration: BoxDecoration(gradient: AppGloss.sheen, borderRadius: radius),
         child: Material(
           type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: radius,
           child: InkWell(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: radius,
             onTap: onTap,
-            child: Container(
-              width: double.infinity,
-              constraints: BoxConstraints(minHeight: minHeight),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: child,
-            ),
+            child: Padding(padding: padding, child: child),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Static promo strip under the tiles ("Тәтті комбо", Figma 1.0).
+class _PromoStrip extends StatelessWidget {
+  const _PromoStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: AspectRatio(
+        aspectRatio: 350 / 120,
+        child: Material(
+          color: AppColors.primary,
+          child: Ink.image(
+            image: const AssetImage('assets/images/menu/promo_combo.jpg'),
+            fit: BoxFit.cover,
+            child: InkWell(onTap: () => context.go('/menu')),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Products from the customer's recent orders ("Вам как всегда?").
+final usualProductsProvider = FutureProvider<List<Product>>((ref) async {
+  final orders = await ref.watch(ordersProvider.future);
+  final ids = <String>{for (final o in orders) ...o.lines.map((l) => l.productId)}.take(6);
+  // Fetched together; a product that left the menu is skipped.
+  final products = await Future.wait([
+    for (final id in ids) ref.watch(productProvider(id).future).then<Product?>((p) => p, onError: (Object _) => null),
+  ]);
+  return products.nonNulls.toList();
+});
+
+/// Horizontal row of product cards.
+class _ProductShelf extends StatelessWidget {
+  const _ProductShelf({required this.products, this.from});
+
+  final List<Product> products;
+  final ProductList? from;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: productGridExtent(context) + 16,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.only(bottom: 16),
+        itemCount: products.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (_, i) => SizedBox(
+          width: 169,
+          child: ProductGridCard(product: products[i], from: from),
         ),
       ),
     );

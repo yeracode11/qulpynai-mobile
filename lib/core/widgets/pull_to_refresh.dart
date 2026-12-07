@@ -14,8 +14,12 @@ class PullToRefresh extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      RefreshIndicator.adaptive(onRefresh: onRefresh, color: AppColors.red, edgeOffset: MediaQuery.paddingOf(context).top, child: child);
+  Widget build(BuildContext context) => RefreshIndicator.adaptive(
+    onRefresh: onRefresh,
+    color: AppColors.primary,
+    edgeOffset: MediaQuery.paddingOf(context).top,
+    child: child,
+  );
 }
 
 /// Reloads the menu, banners and the customer's profile (bonus balance).

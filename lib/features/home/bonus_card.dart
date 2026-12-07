@@ -33,7 +33,8 @@ void openBonusCard(BuildContext context, WidgetRef ref) {
 }
 
 /// Inside of the home tile with the bonus card QR code, shown at the till
-/// to earn and spend bonuses. A guest sees a sign-in prompt instead.
+/// to earn and spend bonuses: the code on a white card (Figma 1.0). A guest
+/// sees a sign-in prompt instead.
 class BonusQrTile extends ConsumerWidget {
   const BonusQrTile({super.key});
 
@@ -41,31 +42,42 @@ class BonusQrTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final phone = _cardPhone(ref);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l10n.bonusCard, style: AppText.heading(20, color: AppColors.redDark, height: 1.2)),
-        const SizedBox(height: 10),
-        // Kept small so the tile is no taller than the two on the right;
-        // the sheet opened on tap shows it large with the hint.
-        Center(
-          child: SizedBox.square(
-            dimension: 112,
-            child: phone == null
-                ? const Icon(Icons.qr_code_2_rounded, size: 72, color: AppColors.inkSoft)
-                : ExcludeSemantics(
-                    child: _Qr(data: bonusQrData(phone), background: const Color(0x00000000)),
-                  ),
-          ),
+    return Semantics(
+      label: l10n.bonusCard,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(17),
+          boxShadow: const [
+            BoxShadow(color: Color(0x141F1A17), blurRadius: 10, offset: Offset(0, 7)),
+            BoxShadow(color: Color(0x0A1F1A17), blurRadius: 1.3, offset: Offset(0, 1)),
+          ],
         ),
-        if (phone == null) ...[
-          const SizedBox(height: 6),
-          Text(
-            l10n.bonusCardSignIn,
-            style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2),
-          ),
-        ],
-      ],
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: phone == null
+              ? Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 6,
+                  children: [
+                    const Icon(Icons.qr_code_2_rounded, size: 64, color: AppColors.inkSoft),
+                    Text(
+                      l10n.bonusCardSignIn,
+                      textAlign: TextAlign.center,
+                      style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2),
+                    ),
+                  ],
+                )
+              : Center(
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: ExcludeSemantics(
+                      child: _Qr(data: bonusQrData(phone), background: const Color(0x00000000)),
+                    ),
+                  ),
+                ),
+        ),
+      ),
     );
   }
 }
@@ -125,7 +137,7 @@ class _BonusQrSheet extends ConsumerWidget {
               ),
             if (phone != null) Text(phone, style: AppText.ui(15, weight: FontWeight.w600)),
             if (profile != null)
-              Text('${l10n.bonuses}: ${formatThousands(profile.bonus)}', style: AppText.num(20, color: AppColors.redDark)),
+              Text('${l10n.bonuses}: ${formatThousands(profile.bonus)}', style: AppText.num(20, color: AppColors.primaryInk)),
           ],
         ),
       ),

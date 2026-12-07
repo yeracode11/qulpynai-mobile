@@ -142,7 +142,7 @@ class _Lines extends ConsumerWidget {
                                         child: Container(
                                           width: 26,
                                           height: 26,
-                                          decoration: const BoxDecoration(color: AppColors.red, shape: BoxShape.circle),
+                                          decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
                                           child: const Icon(Icons.add_rounded, size: 18, color: AppColors.white),
                                         ),
                                       ),

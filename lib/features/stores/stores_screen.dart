@@ -143,7 +143,7 @@ class _StoresScreenState extends ConsumerState<StoresScreen> {
                 color: AppColors.white,
                 elevation: 6,
                 shadowColor: const Color(0x401F1A17),
-                shape: const StadiumBorder(),
+                shape: const StadiumBorder(side: BorderSide(color: AppColors.teal, width: 2)),
                 child: TextField(
                   controller: _search,
                   textInputAction: TextInputAction.search,
@@ -314,7 +314,7 @@ class _StoreCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: QCard(
-          border: selected ? Border.all(color: AppColors.red, width: 2) : null,
+          border: selected ? Border.all(color: AppColors.primary, width: 2) : null,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -78,11 +78,11 @@ class PillButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.trailing,
-    this.color = AppColors.red,
+    this.color = AppColors.primary,
     this.foreground = AppColors.white,
     this.height = 56,
     this.loading = false,
-    this.shadow = false,
+    this.shadow = true,
   });
 
   final String label;
@@ -100,7 +100,7 @@ class PillButton extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(height / 2),
-        boxShadow: shadow ? [BoxShadow(color: color.withValues(alpha: .3), blurRadius: 24, offset: const Offset(0, 10))] : null,
+        boxShadow: shadow && onPressed != null ? const [BoxShadow(color: Color(0x1A000000), blurRadius: 18, offset: Offset(0, 8))] : null,
       ),
       child: Material(
         color: onPressed == null ? color.withValues(alpha: .5) : color,
@@ -133,7 +133,7 @@ class PillButton extends StatelessWidget {
   }
 }
 
-/// Small red "+" button on product cards.
+/// Small teal "+" button on product cards.
 class AddRoundButton extends StatelessWidget {
   const AddRoundButton({super.key, required this.onPressed, required this.tooltip, this.size = 36});
 
@@ -147,9 +147,10 @@ class AddRoundButton extends StatelessWidget {
       icon: Icons.add_rounded,
       tooltip: tooltip,
       onPressed: onPressed,
-      background: AppColors.red,
+      background: AppColors.primary,
       foreground: AppColors.white,
       size: size,
+      shadow: true,
     );
   }
 }
@@ -209,6 +210,50 @@ class QtyStepper extends StatelessWidget {
       child: vertical
           ? Column(mainAxisSize: MainAxisSize.min, spacing: 2, children: children)
           : Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: children),
+    );
+  }
+}
+
+/// Search field look-alike (white, teal outline) that opens the search screen.
+class SearchBarButton extends StatelessWidget {
+  const SearchBarButton({super.key, required this.hint, required this.onTap});
+
+  final String hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: hint,
+      child: ExcludeSemantics(
+        child: Material(
+          color: AppColors.white,
+          shape: const StadiumBorder(side: BorderSide(color: AppColors.teal, width: 2)),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+              child: Row(
+                spacing: 10,
+                children: [
+                  const Icon(Icons.search_rounded, size: 20, color: AppColors.ink),
+                  Flexible(
+                    child: Text(
+                      hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.ui(15, weight: FontWeight.w500, color: AppColors.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

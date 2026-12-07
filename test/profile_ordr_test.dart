@@ -64,7 +64,8 @@ void main() {
       tester,
       session: const AuthSession(token: 't', phone: '+77001234567'),
     );
-    expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+    // Avatar placeholder (the tab bar shows the same icon).
+    expect(find.widgetWithIcon(CircleAvatar, Icons.person_rounded), findsOneWidget);
     expect(find.textContaining('700 123'), findsWidgets);
   });
 }
