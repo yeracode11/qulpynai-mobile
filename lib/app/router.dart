@@ -14,7 +14,6 @@ import '../features/menu/menu_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/orders/orders_screen.dart';
-import '../features/product/custom_cake_screen.dart';
 import '../core/widgets/product_widgets.dart';
 import '../features/product/product_screen.dart';
 import '../features/product/reviews_screen.dart';
@@ -87,7 +86,6 @@ final appRouter = GoRouter(
         ),
       ],
     ),
-    GoRoute(path: '/custom-cake', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const CustomCakeScreen()),
     GoRoute(path: '/cart', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const CartScreen()),
     GoRoute(path: '/checkout', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const CheckoutScreen()),
     GoRoute(path: '/payment', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const PaymentScreen()),

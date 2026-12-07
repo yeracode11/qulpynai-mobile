@@ -379,25 +379,3 @@ class RadioDot extends StatelessWidget {
     );
   }
 }
-
-/// Square checkbox from the custom cake screen.
-class QCheckbox extends StatelessWidget {
-  const QCheckbox({super.key, required this.checked});
-
-  final bool checked;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      width: 22,
-      height: 22,
-      decoration: BoxDecoration(
-        color: checked ? AppColors.red : Colors.transparent,
-        borderRadius: BorderRadius.circular(7),
-        border: checked ? null : Border.all(color: AppColors.outline, width: 1.5),
-      ),
-      child: checked ? const Icon(Icons.check_rounded, size: 16, color: AppColors.white) : null,
-    );
-  }
-}

@@ -554,17 +554,6 @@ abstract final class MockData {
   static const hitIds = ['97', '88', '84', '148'];
   static const upsellIds = ['45', '16', '180'];
 
-  static const cakeSizes = <CakeSize>[
-    CakeSize(diameterCm: 18, servings: '6–8', price: 9900),
-    CakeSize(diameterCm: 22, servings: '8–10', price: 14500),
-    CakeSize(diameterCm: 26, servings: '12–14', price: 19800),
-  ];
-
-  static const cakeAddons = <CakeAddon>[
-    CakeAddon(id: 'candles', name: LocalizedText('Свечи', 'Шамдар'), price: 500),
-    CakeAddon(id: 'box', name: LocalizedText('Подарочная коробка', 'Сыйлық қорабы'), price: 1200),
-  ];
-
   /// Pickup stores in Almaty, from qulpynai.kz (`/api/terminals?city=almaty`,
   /// 2026-11-30). Delivery-only cash desks are left out, as on the site.
   static const stores = <Store>[

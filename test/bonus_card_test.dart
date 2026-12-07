@@ -11,7 +11,7 @@ void main() {
     expect(bonusQrData('+7 (700) 123-45-67'), '77001234567');
   });
 
-  testWidgets('home shows the bonus card QR instead of the custom cake tile, tap enlarges it', (tester) async {
+  testWidgets('home shows the bonus card QR, tap enlarges it', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -23,7 +23,6 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('Торт на заказ'), findsNothing);
     expect(find.bySemanticsLabel('Бонусная карта'), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(find.byType(QrImageView), findsOneWidget);

@@ -37,20 +37,18 @@ class HomeVariantNotifier extends Notifier<HomeVariant> {
 final homeVariantProvider = NotifierProvider<HomeVariantNotifier, HomeVariant>(HomeVariantNotifier.new);
 
 /// Delivery vs pickup, shared by home and checkout. [dineIn] is eating in
-/// at the branch (offered at checkout where the city has it); [custom]
-/// opens the cake builder from home.
+/// at the branch (offered at checkout where the city has it).
 enum FulfilmentMode {
   delivery,
   pickup,
-  dineIn,
-  custom;
+  dineIn;
 
   /// Collected at a branch, so a store is picked.
   bool get atStore => this == pickup || this == dineIn;
 
   /// The ORDR `mode` value.
   String get ordrMode => switch (this) {
-    delivery || custom => 'delivery',
+    delivery => 'delivery',
     pickup => 'pickup',
     dineIn => 'dine_in',
   };

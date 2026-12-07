@@ -32,7 +32,6 @@ void main() {
     '/menu/category/30',
     '/product/97',
     '/product/97/reviews',
-    '/custom-cake',
     '/cart',
     '/checkout',
     '/payment',

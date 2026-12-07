@@ -48,7 +48,7 @@ class SelectedModifier {
 }
 
 /// One line in the cart. [key] separates the same product in different
-/// variants (e.g. 750 g vs 2 kg Medovik, or a custom cake configuration).
+/// variants (e.g. 750 g vs 2 kg Medovik).
 class CartLine {
   const CartLine({
     required this.key,

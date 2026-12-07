@@ -389,15 +389,8 @@ class _HomeCatalog extends ConsumerWidget {
                     style: SegmentedStyle.light,
                     height: 44,
                     value: mode,
-                    onChanged: (m) {
-                      ref.read(fulfilmentProvider.notifier).set(m);
-                      if (m == FulfilmentMode.custom) context.push('/custom-cake');
-                    },
-                    options: [
-                      (FulfilmentMode.delivery, l10n.delivery),
-                      (FulfilmentMode.pickup, l10n.pickup),
-                      (FulfilmentMode.custom, l10n.customShort),
-                    ],
+                    onChanged: (m) => ref.read(fulfilmentProvider.notifier).set(m),
+                    options: [(FulfilmentMode.delivery, l10n.delivery), (FulfilmentMode.pickup, l10n.pickup)],
                   ),
                   const _SearchRow(),
                 ],

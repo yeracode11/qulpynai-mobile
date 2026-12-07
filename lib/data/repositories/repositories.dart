@@ -17,8 +17,6 @@ abstract interface class CatalogRepository {
   Future<Product> product(String id);
   Future<List<Review>> reviews(String productId);
   Future<void> addReview(String productId, Review review);
-  Future<List<CakeSize>> cakeSizes();
-  Future<List<CakeAddon>> cakeAddons();
 
   /// Ids of products matching [query], best first; null when the backend
   /// has no search and the app filters the menu itself.
@@ -60,12 +58,6 @@ class MockCatalogRepository implements CatalogRepository {
 
   @override
   Future<void> addReview(String productId, Review review) => Future.delayed(_latency, () => (_userReviews[productId] ??= []).add(review));
-
-  @override
-  Future<List<CakeSize>> cakeSizes() => Future.delayed(_latency, () => MockData.cakeSizes);
-
-  @override
-  Future<List<CakeAddon>> cakeAddons() => Future.delayed(_latency, () => MockData.cakeAddons);
 
   List<Product> _byIds(List<String> ids) => [for (final id in ids) MockData.products.firstWhere((p) => p.id == id)];
 }

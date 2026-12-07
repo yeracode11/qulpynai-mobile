@@ -208,22 +208,6 @@ class Product {
   final bool hasModifiers;
 }
 
-class CakeSize {
-  const CakeSize({required this.diameterCm, required this.servings, required this.price});
-
-  final int diameterCm;
-  final String servings;
-  final int price;
-}
-
-class CakeAddon {
-  const CakeAddon({required this.id, required this.name, required this.price});
-
-  final String id;
-  final LocalizedText name;
-  final int price;
-}
-
 enum StoreStatus { open, closingSoon, closed }
 
 /// A push notification the user received.

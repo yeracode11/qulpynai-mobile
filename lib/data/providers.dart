@@ -89,8 +89,6 @@ final productsProvider = FutureProvider.family<List<Product>, String?>(
 );
 final productProvider = FutureProvider.family<Product, String>((ref, id) => ref.watch(catalogRepositoryProvider).product(id));
 final reviewsProvider = FutureProvider.family<List<Review>, String>((ref, id) => ref.watch(catalogRepositoryProvider).reviews(id));
-final cakeSizesProvider = FutureProvider<List<CakeSize>>((ref) => ref.watch(catalogRepositoryProvider).cakeSizes());
-final cakeAddonsProvider = FutureProvider<List<CakeAddon>>((ref) => ref.watch(catalogRepositoryProvider).cakeAddons());
 final storesProvider = FutureProvider<List<Store>>((ref) => ref.watch(storesRepositoryProvider).stores());
 
 /// When delivery orders are taken; null (mocks) means fixed slots.

@@ -136,12 +136,6 @@ class OrdrCatalogRepository implements CatalogRepository {
   Future<void> addReview(String productId, Review review) async => (_reviews[productId] ??= []).insert(0, review);
 
   final Map<String, List<Review>> _reviews = {};
-
-  @override
-  Future<List<CakeSize>> cakeSizes() => fallback.cakeSizes();
-
-  @override
-  Future<List<CakeAddon>> cakeAddons() => fallback.cakeAddons();
 }
 
 class _Menu {

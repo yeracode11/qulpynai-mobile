@@ -223,7 +223,7 @@ class OrderRefused implements Exception {
 /// a customer with an empty device cart gets back the cart saved on the
 /// server (e.g. filled on the website).
 ///
-/// Lines whose product isn't an ORDR product (mock ids, the custom cake)
+/// Lines whose product isn't an ORDR product (mock ids)
 /// stay on the device only. Null in mock mode or before the first answer.
 class OrdrCartSync extends Notifier<ServerCart?> {
   static const debounce = Duration(seconds: 1);
@@ -338,7 +338,7 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   /// cart is emptied, as the server's is.
   Future<PlacedOrder> createOrder() async {
     final api = _api!;
-    // Lines ORDR doesn't know (the custom cake) would silently be left out
+    // Lines ORDR doesn't know (mock products) would silently be left out
     // of the order and then wiped with the cart.
     if (ref.read(cartProvider).lines.any((l) => int.tryParse(l.product.id) == null)) {
       throw const OrderRefused([CartProblem('cart.local_only')]);

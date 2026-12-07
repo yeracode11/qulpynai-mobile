@@ -229,7 +229,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
                   Segmented(
-                    value: mode == FulfilmentMode.custom ? FulfilmentMode.delivery : mode,
+                    value: mode,
                     onChanged: (m) {
                       ref.read(fulfilmentProvider.notifier).set(m);
                       unawaited(_saveChoices());
