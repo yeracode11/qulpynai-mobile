@@ -68,16 +68,10 @@ void main() {
     expect(container.read(cartProvider).lines, isNotEmpty);
   });
 
-  testWidgets('leaving a review adds it to the list', (tester) async {
+  testWidgets('reviews are hidden until they have a real backend', (tester) async {
     await _open(tester, '/product/97/reviews');
-    await tester.tap(find.text('Оставить отзыв'));
-    await _settle(tester);
-    await tester.tap(find.byTooltip('5 из 5'));
-    await tester.enterText(find.byType(TextField), 'Самый вкусный торт');
-    await tester.pump();
-    await tester.tap(find.text('Отправить'));
-    await _settle(tester);
-    expect(find.text('Самый вкусный торт'), findsOneWidget);
+    expect(appRouter.state.uri.path, '/product/97');
+    expect(find.textContaining('Отзывы'), findsNothing);
   });
 
   testWidgets('pickup store is picked from a list right on checkout', (tester) async {

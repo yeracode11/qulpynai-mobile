@@ -14,6 +14,7 @@ import '../../core/widgets/chips.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/product_widgets.dart';
 import '../../core/widgets/visuals.dart';
+import 'reviews_screen.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../cart/cart_controller.dart';
@@ -211,7 +212,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     final top = MediaQuery.paddingOf(context).top;
     final photoHeight = 400.0 + top - 54;
     final isFavorite = ref.watch(favoritesProvider.select((f) => f.contains(p.id)));
-    final tabs = [l10n.tabComposition, l10n.tabStorage, '${l10n.tabReviews} · ${p.reviewsCount}'];
+    final tabs = [l10n.tabComposition, l10n.tabStorage, if (reviewsEnabled) '${l10n.tabReviews} · ${p.reviewsCount}'];
     // Expand to the full screen so the add-to-cart bar sticks to the bottom
     // even when the content is shorter than the screen.
     return Stack(
@@ -246,7 +247,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                       children: [
                         Expanded(child: Text(context.tr(p.name), style: AppText.heading(26, height: 1.23))),
                         // No rating badge until the product has reviews.
-                        if (p.reviewsCount > 0)
+                        if (reviewsEnabled && p.reviewsCount > 0)
                           Material(
                             color: AppColors.white,
                             shape: const StadiumBorder(),

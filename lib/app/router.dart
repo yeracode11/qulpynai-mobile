@@ -89,6 +89,7 @@ final appRouter = GoRouter(
       routes: [
         GoRoute(
           path: 'reviews',
+          redirect: (_, s) => reviewsEnabled ? null : '/product/${s.pathParameters['id']}',
           builder: (_, s) => ReviewsScreen(productId: s.pathParameters['id']!),
         ),
       ],

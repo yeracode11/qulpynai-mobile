@@ -13,6 +13,10 @@ import '../../data/models/models.dart';
 import '../../data/providers.dart';
 
 /// 1q — product reviews.
+/// Reviews are hidden until they have a real backend (site admin with
+/// moderation); the screen and mocks stay for when they come back.
+const reviewsEnabled = false;
+
 class ReviewsScreen extends ConsumerStatefulWidget {
   const ReviewsScreen({super.key, required this.productId});
 
