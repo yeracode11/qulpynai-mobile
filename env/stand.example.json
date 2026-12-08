@@ -1,0 +1,5 @@
+{
+  "API_BASE_URL": "https://api.ordr.kz/api/v2/external/",
+  "ORDR_API_KEY": "ordr_ВАШ_КЛЮЧ",
+  "ORDR_CITY_ID": "1"
+}

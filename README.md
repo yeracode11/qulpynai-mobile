@@ -11,6 +11,15 @@ flutter run                     # на подключённом устройст
 flutter test                    # smoke-тесты: каждый экран на 390×844, RU и KZ
 ```
 
+Проще держать настройки в файле: скопируйте `env/stand.example.json` в `env/stand.json` (он в .gitignore), впишите ключ и запускайте
+
+```
+flutter run --dart-define-from-file=env/stand.json
+flutter build ipa --release --build-number=N --dart-define-from-file=env/stand.json
+```
+
+Для прода так же: `env/prod.json` с адресом и ключом прода.
+
 Флаги для сборки:
 
 | Флаг | Что делает |
