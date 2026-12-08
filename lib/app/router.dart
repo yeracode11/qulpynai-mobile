@@ -6,6 +6,7 @@ import '../features/auth/otp_screen.dart';
 import '../features/cart/cart_screen.dart';
 import '../features/checkout/address_map_screen.dart';
 import '../features/checkout/checkout_screen.dart';
+import '../features/checkout/card_payment_screen.dart';
 import '../features/checkout/payment_screen.dart';
 import '../features/favorites/favorites_screen.dart';
 import '../features/home/home_screen.dart';
@@ -95,6 +96,15 @@ final appRouter = GoRouter(
     GoRoute(path: '/cart', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const CartScreen()),
     GoRoute(path: '/checkout', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const CheckoutScreen()),
     GoRoute(path: '/payment', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const PaymentScreen()),
+    GoRoute(
+      path: '/pay',
+      parentNavigatorKey: rootNavigatorKey,
+      redirect: (_, s) => (Uri.tryParse(s.uri.queryParameters['url'] ?? '')?.hasScheme ?? false) ? null : '/profile/orders',
+      builder: (_, s) => CardPaymentScreen(
+        url: Uri.parse(s.uri.queryParameters['url']!),
+        orderNumber: int.tryParse(s.uri.queryParameters['order'] ?? ''),
+      ),
+    ),
     GoRoute(path: '/address', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const AddressMapScreen()),
     GoRoute(
       path: '/search',

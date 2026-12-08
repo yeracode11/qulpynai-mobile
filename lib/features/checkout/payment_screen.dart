@@ -9,7 +9,6 @@ import '../../core/theme/app_gloss.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
-import '../../core/utils/launch.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
@@ -107,11 +106,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         }),
       ),
     );
-    // The orders list polls the status, so it shows "paid" once the bank answers.
-    if (order.flow == 'redirect' && order.paymentUrl != null && mounted) {
-      await openExternal(context, order.paymentUrl!);
-    }
+    // Card payment opens inside the app over the orders list, which polls
+    // the status and shows "paid" once the bank answers.
     router.go('/profile/orders');
+    final url = order.paymentUrl;
+    if (order.flow == 'redirect' && url != null) {
+      unawaited(router.push(Uri(path: '/pay', queryParameters: {'url': '$url', 'order': '${order.number}'}).toString()));
+    }
   }
 
   Future<void> _pay(int amount, int bonusUsed) async {

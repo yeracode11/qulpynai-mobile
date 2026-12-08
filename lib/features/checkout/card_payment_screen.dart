@@ -1,0 +1,186 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text.dart';
+import '../../core/utils/l10n.dart';
+import '../../core/utils/launch.dart';
+import '../../core/widgets/buttons.dart';
+import '../../core/widgets/visuals.dart';
+
+/// What the payment page wants to open next.
+enum PaymentStep {
+  /// Another page of the payment (bank, 3-D Secure): stays in the WebView.
+  navigate,
+
+  /// A link only another app can open (Kaspi, bank app, phone, mail).
+  external,
+
+  /// The bank sent the customer back to the shop: payment is over.
+  finished,
+}
+
+/// Decides where [next] goes while paying on the page that started at [start].
+///
+/// The bank returns the customer to the shop's site (qulpynai.kz) once
+/// the card is charged or refused; the result itself comes with the order
+/// status, so any qulpynai.kz page other than the one the payment started
+/// on counts as "done".
+PaymentStep paymentStep(Uri start, Uri next) {
+  if (next.scheme != 'https' && next.scheme != 'http') return PaymentStep.external;
+  bool isShop(Uri u) => u.host == 'qulpynai.kz' || u.host.endsWith('.qulpynai.kz');
+  if (isShop(next) && next.host != start.host) return PaymentStep.finished;
+  return PaymentStep.navigate;
+}
+
+/// The page an Android `intent://` link falls back to in a browser, if any.
+Uri? intentFallback(Uri uri) {
+  if (uri.scheme != 'intent') return null;
+  final match = RegExp(r'S\.browser_fallback_url=([^;]+)').firstMatch(uri.toString());
+  return match == null ? null : Uri.tryParse(Uri.decodeComponent(match.group(1)!));
+}
+
+/// Card payment of an ORDR order inside the app, instead of the browser.
+///
+/// Opened over the orders list, so closing it (header, back gesture, or
+/// the bank's return to qulpynai.kz) lands there; the list polls the order
+/// and shows "paid" once the bank answers.
+class CardPaymentScreen extends StatefulWidget {
+  const CardPaymentScreen({required this.url, this.orderNumber, super.key});
+
+  final Uri url;
+  final int? orderNumber;
+
+  @override
+  State<CardPaymentScreen> createState() => _CardPaymentScreenState();
+}
+
+class _CardPaymentScreenState extends State<CardPaymentScreen> {
+  late final WebViewController _controller;
+  var _progress = 0;
+  var _failed = false;
+  var _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.white)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onProgress: (p) {
+            if (mounted) setState(() => _progress = p);
+          },
+          onPageStarted: (_) {
+            if (mounted) setState(() => _failed = false);
+          },
+          onWebResourceError: (e) {
+            if ((e.isForMainFrame ?? true) && mounted) setState(() => _failed = true);
+          },
+          onNavigationRequest: _onNavigation,
+        ),
+      );
+    unawaited(_controller.loadRequest(widget.url));
+  }
+
+  NavigationDecision _onNavigation(NavigationRequest request) {
+    final uri = Uri.tryParse(request.url);
+    if (uri == null) return NavigationDecision.prevent;
+    switch (paymentStep(widget.url, uri)) {
+      case PaymentStep.navigate:
+        return NavigationDecision.navigate;
+      case PaymentStep.finished:
+        _close();
+        return NavigationDecision.prevent;
+      case PaymentStep.external:
+        final fallback = intentFallback(uri);
+        if (fallback != null) {
+          // Android: the app named by the intent may be missing; try it,
+          // and keep the web fallback in the WebView.
+          unawaited(_controller.loadRequest(fallback));
+        } else if (request.isMainFrame) {
+          unawaited(openExternal(context, uri));
+        }
+        return NavigationDecision.prevent;
+    }
+  }
+
+  void _close() {
+    if (_closed || !mounted) return;
+    _closed = true;
+    final router = GoRouter.of(context);
+    if (router.canPop()) {
+      router.pop();
+    } else {
+      router.go('/profile/orders');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final lang = Localizations.localeOf(context).languageCode;
+    final number = widget.orderNumber;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            ScreenHeader(
+              title: l10n.payment,
+              subtitle: number == null ? null : (lang == 'kk' ? 'Тапсырыс №$number' : 'Заказ №$number'),
+              showBack: false,
+              actions: [
+                Tooltip(
+                  message: l10n.close,
+                  child: Material(
+                    color: AppColors.white,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _close,
+                      child: const SizedBox.square(
+                        dimension: 44,
+                        child: Icon(Icons.close_rounded, size: 22, color: AppColors.ink),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_progress < 100 && !_failed)
+              LinearProgressIndicator(
+                value: _progress == 0 ? null : _progress / 100,
+                minHeight: 2,
+                color: AppColors.primary,
+                backgroundColor: AppColors.primarySoft,
+              ),
+            Expanded(
+              child: _failed
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 16,
+                          children: [
+                            Text(l10n.loadError, style: AppText.ui(16), textAlign: TextAlign.center),
+                            PillButton(label: l10n.retry, onPressed: () => _controller.reload()),
+                            TextButton(onPressed: () => openExternal(context, widget.url), child: Text(l10n.openInBrowser)),
+                          ],
+                        ),
+                      ),
+                    )
+                  : WebViewWidget(controller: _controller),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
