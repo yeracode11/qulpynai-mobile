@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -10,6 +11,7 @@ import '../../core/utils/l10n.dart';
 import '../../core/utils/launch.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
+import '../../data/providers.dart';
 
 /// What the payment page wants to open next.
 enum PaymentStep {
@@ -25,11 +27,14 @@ enum PaymentStep {
 
 /// Decides where [next] goes while paying on the page that started at [start].
 ///
-/// The bank returns the customer to the shop's site (qulpynai.kz) once
-/// the card is charged or refused; the result itself comes with the order
-/// status, so any qulpynai.kz page other than the one the payment started
-/// on counts as "done".
+/// After the card is charged or refused ORDR sends the customer to the
+/// app link `<scheme>://order/<id>` (API 9.2), or a site may send them
+/// back to qulpynai.kz; either ends the payment. The result itself comes
+/// with the order (`paid`), which the orders list checks.
 PaymentStep paymentStep(Uri start, Uri next) {
+  if (next.host == 'order' || next.path.startsWith('order/')) {
+    if (next.scheme != 'https' && next.scheme != 'http') return PaymentStep.finished;
+  }
   // about:blank, data: and blob: frames are part of 3-D Secure forms.
   const inPage = {'https', 'http', 'about', 'data', 'blob', 'javascript'};
   if (!inPage.contains(next.scheme)) return PaymentStep.external;
@@ -50,17 +55,17 @@ Uri? intentFallback(Uri uri) {
 /// Opened over the orders list, so closing it (header, back gesture, or
 /// the bank's return to qulpynai.kz) lands there; the list polls the order
 /// and shows "paid" once the bank answers.
-class CardPaymentScreen extends StatefulWidget {
+class CardPaymentScreen extends ConsumerStatefulWidget {
   const CardPaymentScreen({required this.url, this.orderNumber, super.key});
 
   final Uri url;
   final int? orderNumber;
 
   @override
-  State<CardPaymentScreen> createState() => _CardPaymentScreenState();
+  ConsumerState<CardPaymentScreen> createState() => _CardPaymentScreenState();
 }
 
-class _CardPaymentScreenState extends State<CardPaymentScreen> {
+class _CardPaymentScreenState extends ConsumerState<CardPaymentScreen> {
   late final WebViewController _controller;
   var _progress = 0;
   var _failed = false;
@@ -114,6 +119,7 @@ class _CardPaymentScreenState extends State<CardPaymentScreen> {
   void _close() {
     if (_closed || !mounted) return;
     _closed = true;
+    ref.read(ordersFastPollProvider.notifier).start();
     final router = GoRouter.of(context);
     if (router.canPop()) {
       router.pop();

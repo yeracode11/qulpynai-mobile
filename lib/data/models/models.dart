@@ -298,15 +298,18 @@ class Store {
   }
 }
 
-/// The tracker shows the first four as steps; [cancelled] covers ORDR's
-/// Cancelled and Expired (not paid in time).
-enum OrderStatus { accepted, baking, onTheWay, delivered, cancelled }
+/// The tracker shows the first four as steps. [awaitingPayment] is an
+/// order placed but not paid by card yet; [expired] wasn't paid in time.
+enum OrderStatus { accepted, baking, onTheWay, delivered, cancelled, awaitingPayment, expired }
 
 class OrderLine {
-  const OrderLine(this.productId, this.qty);
+  const OrderLine(this.productId, this.qty, {this.image});
 
   final String productId;
   final int qty;
+
+  /// Photo URL the server sent with the order line, if any.
+  final String? image;
 }
 
 class Order {
@@ -319,7 +322,12 @@ class Order {
     required this.itemsCount,
     this.etaMinutes,
     this.lines = const [],
+    this.paymentUrl,
   });
+
+  /// Card payment page for an [OrderStatus.awaitingPayment] order whose
+  /// link still works; null otherwise.
+  final Uri? paymentUrl;
 
   /// What was ordered: product id and quantity. Used for thumbnails and "Repeat".
   final List<OrderLine> lines;
@@ -334,7 +342,10 @@ class Order {
   final int itemsCount;
   final int? etaMinutes;
 
-  bool get isActive => status != OrderStatus.delivered && status != OrderStatus.cancelled;
+  bool get isActive => switch (status) {
+    OrderStatus.delivered || OrderStatus.cancelled || OrderStatus.expired => false,
+    _ => true,
+  };
 }
 
 class Review {

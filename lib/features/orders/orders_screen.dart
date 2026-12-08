@@ -96,6 +96,9 @@ class _ActiveOrderCard extends ConsumerWidget {
     final l10n = context.l10n;
     final steps = [l10n.stAccepted, l10n.stBaking, l10n.stWay, l10n.stDone];
     final current = order.status.index;
+    final unpaid = order.status == OrderStatus.awaitingPayment;
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
+    final url = order.paymentUrl;
     return QCard(
       radius: 26,
       padding: const EdgeInsets.all(18),
@@ -112,45 +115,63 @@ class _ActiveOrderCard extends ConsumerWidget {
           ),
           if (order.etaMinutes != null)
             Text(l10n.courierEta('${order.etaMinutes}'), style: AppText.heading(20, color: AppColors.tealDark, height: 1.2)),
-          Column(
-            spacing: 8,
-            children: [
-              Row(
-                spacing: 4,
-                children: [
-                  for (var i = 0; i < steps.length; i++)
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(
-                          value: i < current ? 1 : (i == current ? .55 : 0),
-                          minHeight: 6,
-                          color: AppColors.teal,
-                          backgroundColor: AppColors.tealSoft,
+          // Not paid yet: no progress, the kitchen hasn't got it.
+          if (unpaid) ...[
+            Text(kk ? 'Төлем күтілуде' : 'Ожидает оплаты', style: AppText.heading(20, color: AppColors.red, height: 1.2)),
+            Text(
+              kk
+                  ? 'Тапсырыс төленгеннен кейін жұмысқа кетеді. Уақытында төленбесе, өздігінен жойылады.'
+                  : 'Заказ уйдёт в работу после оплаты. Если не оплатить вовремя, он отменится сам.',
+              style: AppText.ui(13, color: AppColors.muted, height: 1.3),
+            ),
+            if (url != null)
+              PillButton(
+                label: kk ? 'Төлеу' : 'Оплатить',
+                height: 48,
+                shadow: false,
+                onPressed: () =>
+                    context.push(Uri(path: '/pay', queryParameters: {'url': '$url', 'order': '${order.number}'}).toString()),
+              ),
+          ] else
+            Column(
+              spacing: 8,
+              children: [
+                Row(
+                  spacing: 4,
+                  children: [
+                    for (var i = 0; i < steps.length; i++)
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: LinearProgressIndicator(
+                            value: i < current ? 1 : (i == current ? .55 : 0),
+                            minHeight: 6,
+                            color: AppColors.teal,
+                            backgroundColor: AppColors.tealSoft,
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              Row(
-                spacing: 4,
-                children: [
-                  for (var i = 0; i < steps.length; i++)
-                    Expanded(
-                      child: Text(
-                        steps[i],
-                        style: AppText.ui(
-                          11,
-                          weight: i == current ? FontWeight.w700 : FontWeight.w600,
-                          color: i == current ? AppColors.ink : AppColors.muted,
-                          height: 1.2,
+                  ],
+                ),
+                Row(
+                  spacing: 4,
+                  children: [
+                    for (var i = 0; i < steps.length; i++)
+                      Expanded(
+                        child: Text(
+                          steps[i],
+                          style: AppText.ui(
+                            11,
+                            weight: i == current ? FontWeight.w700 : FontWeight.w600,
+                            color: i == current ? AppColors.ink : AppColors.muted,
+                            height: 1.2,
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ],
-          ),
+                  ],
+                ),
+              ],
+            ),
           const Divider(height: 1, color: AppColors.line),
           Row(
             spacing: 8,
@@ -190,6 +211,7 @@ class _PastOrderTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final d = order.date;
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
     final date = '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
     return QCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -202,10 +224,11 @@ class _PastOrderTile extends ConsumerWidget {
               spacing: 6,
               children: [
                 Text('№ ${order.number} · ${formatTenge(order.total)}', style: AppText.num(14)),
-                Text(
-                  date,
-                  style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
-                ),
+                Text(switch (order.status) {
+                  OrderStatus.cancelled => '$date · ${kk ? 'Жойылды' : 'Отменён'}',
+                  OrderStatus.expired => '$date · ${kk ? 'Уақытында төленбеді' : 'Не оплачен вовремя'}',
+                  _ => date,
+                }, style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted)),
               ],
             ),
           ),
@@ -224,8 +247,8 @@ class _PastOrderTile extends ConsumerWidget {
 
 List<String> _images(WidgetRef ref, Order order) {
   final byId = {for (final p in ref.watch(productsProvider(null)).value ?? const <Product>[]) p.id: p};
-  final images = [for (final l in order.lines) ?byId[l.productId]?.image];
-  return images.isEmpty ? const ['assets/images/product1.png', 'assets/images/product1.png'] : images;
+  // The server's own photo first; no stand-in pictures for unknown items.
+  return [for (final l in order.lines) ?(l.image ?? byId[l.productId]?.image)];
 }
 
 /// Puts everything from a past order back in the cart and opens the cart.
@@ -257,7 +280,9 @@ Future<void> repeatOrder(BuildContext context, WidgetRef ref, Order order) async
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(skipped.isEmpty ? message : '$message. ${kk ? 'Сатылымда жоқ' : 'Сейчас не продаются'}: ${skipped.join(', ')}'),
+            content: Text(
+              skipped.isEmpty ? message : '$message. ${kk ? 'Сатылымда жоқ' : 'Сейчас не продаются'}: ${skipped.join(', ')}',
+            ),
           ),
         );
       router.push('/cart');

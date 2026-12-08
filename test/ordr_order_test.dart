@@ -79,7 +79,9 @@ void main() {
         .read(cartProvider.notifier)
         .add(
           _cake,
-          modifiers: const [SelectedModifier(groupId: 4, optionId: 10, name: 'С надписью', priceDelta: 500, comment: 'С днём рождения')],
+          modifiers: const [
+            SelectedModifier(groupId: 4, optionId: 10, name: 'С надписью', priceDelta: 500, comment: 'С днём рождения'),
+          ],
         );
     final line = container.read(cartProvider).lines.single;
     expect((line.unitPrice, line.note), (1250, 'С днём рождения'));
@@ -160,9 +162,40 @@ void main() {
         {'product_id': 45, 'quantity': 1},
       ],
     }, now: now);
-    expect((o.id, o.number, o.status, o.itemsCount, o.etaMinutes, o.isActive), ('01JD8Z', 18362, OrderStatus.onTheWay, 3, 15, true));
-    expect(OrdrMappers.orderStatus('Expired'), OrderStatus.cancelled);
+    expect(
+      (o.id, o.number, o.status, o.itemsCount, o.etaMinutes, o.isActive),
+      ('01JD8Z', 18362, OrderStatus.onTheWay, 3, 15, true),
+    );
+    expect(OrdrMappers.orderStatus('Expired'), OrderStatus.expired);
+    expect(OrdrMappers.orderStatus('AwaitingPayment'), OrderStatus.awaitingPayment);
     expect(OrdrMappers.orderStatus('CookingStarted'), OrderStatus.baking);
+  });
+
+  test('an unpaid card order never looks like it is being cooked', () {
+    final now = DateTime.utc(2026, 12, 3, 9);
+    Order map(String status, {bool paid = false, bool expired = false, String mode = 'delivery'}) => OrdrMappers.order({
+      'id': '1',
+      'order_number': 7,
+      'status': status,
+      'mode': mode,
+      'paid': paid,
+      'estimated_at': '2026-12-03T14:15:00+05:00',
+      'payment': {'flow': 'redirect', 'url': 'https://pay.example/1', 'expired': expired},
+      'items': [
+        {'product_id': 12, 'quantity': 1, 'image': 'https://img.example/12.jpg'},
+      ],
+    }, now: now);
+    final unpaid = map('CookingStarted');
+    expect(
+      (unpaid.status, unpaid.etaMinutes, unpaid.paymentUrl?.host, unpaid.isActive),
+      (OrderStatus.awaitingPayment, null, 'pay.example', true),
+    );
+    expect(unpaid.lines.single.image, 'https://img.example/12.jpg');
+    final late = map('AwaitingPayment', expired: true);
+    expect((late.status, late.paymentUrl, late.isActive), (OrderStatus.expired, null, false));
+    expect(map('CookingStarted', paid: true).status, OrderStatus.baking);
+    // Pickup has no courier, so no "courier in N minutes".
+    expect(map('CookingStarted', paid: true, mode: 'pickup').etaMinutes, isNull);
   });
 
   test('modifier groups are read from the product card', () {
@@ -175,7 +208,14 @@ void main() {
         'min_select': 1,
         'max_select': 1,
         'options': [
-          {'id': 10, 'name': 'С надписью', 'price_delta': 500, 'comment_enabled': true, 'comment_required': true, 'in_stock': true},
+          {
+            'id': 10,
+            'name': 'С надписью',
+            'price_delta': 500,
+            'comment_enabled': true,
+            'comment_required': true,
+            'in_stock': true,
+          },
         ],
       },
     ], null);

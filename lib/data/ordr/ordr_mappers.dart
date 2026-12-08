@@ -126,13 +126,23 @@ abstract final class OrdrMappers {
   }
 
   /// ORDR order (7.1) as the app's [Order]. Minutes left come from
-  /// `estimated_at`; cancelled and unpaid-in-time orders become
-  /// [OrderStatus.cancelled].
+  /// `estimated_at`, and only for delivery (the courier's arrival).
+  ///
+  /// An order to be paid by card (`payment.flow` redirect) that isn't
+  /// `paid` shows as waiting for payment whatever its kitchen status says,
+  /// so a failed payment never looks like an order in the works.
   static Order order(Map<String, Object?> o, {required DateTime now}) {
     final items = _list(o['items']);
     final estimated = DateTime.tryParse('${o['estimated_at'] ?? ''}');
-    final status = orderStatus('${o['status'] ?? ''}');
+    final payment = o['payment'] is Map ? o['payment']! as Map : const {};
+    var status = orderStatus('${o['status'] ?? ''}');
+    final unpaidCard = payment['flow'] == 'redirect' && o['paid'] != true;
+    if (unpaidCard && status != OrderStatus.cancelled) {
+      status = payment['expired'] == true ? OrderStatus.expired : OrderStatus.awaitingPayment;
+    }
+    final url = payment['url'] is String ? Uri.tryParse(payment['url']! as String) : null;
     final left = estimated?.difference(now).inMinutes;
+    final delivery = o['mode'] == null || o['mode'] == 'delivery';
     return Order(
       id: '${o['id']}',
       number: _int(o['order_number']) ?? 0,
@@ -140,18 +150,23 @@ abstract final class OrdrMappers {
       date: DateTime.tryParse('${o['created_at'] ?? ''}')?.toLocal() ?? now,
       status: status,
       itemsCount: items.fold(0, (sum, i) => sum + (_int(i['quantity']) ?? 0)),
-      etaMinutes: status == OrderStatus.onTheWay || status == OrderStatus.baking ? (left != null && left > 0 ? left : null) : null,
-      lines: [for (final i in items) OrderLine('${i['product_id']}', _int(i['quantity']) ?? 1)],
+      etaMinutes: delivery && (status == OrderStatus.onTheWay || status == OrderStatus.baking) && left != null && left > 0
+          ? left
+          : null,
+      lines: [for (final i in items) OrderLine('${i['product_id']}', _int(i['quantity']) ?? 1, image: _string(i['image']))],
+      paymentUrl: status == OrderStatus.awaitingPayment && url != null && url.hasScheme ? url : null,
     );
   }
 
   /// ORDR status (7.3) → the four tracker steps.
   static OrderStatus orderStatus(String s) => switch (s) {
+    'AwaitingPayment' => OrderStatus.awaitingPayment,
+    'Expired' => OrderStatus.expired,
     'CookingStarted' || 'CookingCompleted' || 'Waiting' => OrderStatus.baking,
     'OnWay' => OrderStatus.onTheWay,
     'Delivered' || 'Served' || 'Closed' => OrderStatus.delivered,
-    'Cancelled' || 'Expired' => OrderStatus.cancelled,
-    // AwaitingPayment, New, Unconfirmed, WaitCooking, ReadyForCooking, Error
+    'Cancelled' => OrderStatus.cancelled,
+    // New, Unconfirmed, WaitCooking, ReadyForCooking, Error
     _ => OrderStatus.accepted,
   };
 

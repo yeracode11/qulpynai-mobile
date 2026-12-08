@@ -19,6 +19,10 @@ void main() {
     expect(paymentStep(own, Uri.parse('https://qulpynai.kz/ru')), PaymentStep.finished);
   });
 
+  test('return to the app link ends the payment', () {
+    expect(paymentStep(start, Uri.parse('qulpynai://order/01JD8Z')), PaymentStep.finished);
+  });
+
   test('app links go outside', () {
     expect(paymentStep(start, Uri.parse('kaspi://pay?x=1')), PaymentStep.external);
     expect(paymentStep(start, Uri.parse('tel:+77001112233')), PaymentStep.external);

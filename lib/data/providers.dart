@@ -156,16 +156,34 @@ final addressProvider = NotifierProvider<AddressNotifier, Address>(AddressNotifi
 /// How often the status of an active ORDR order is checked.
 const ordersPollInterval = Duration(seconds: 15);
 
+/// After returning from card payment ORDR asks to check every 3 s for a
+/// minute, so "paid" shows up right away.
+const ordersFastPollInterval = Duration(seconds: 3);
+const ordersFastPollFor = Duration(minutes: 1);
+
+/// Until when orders are polled fast; null when they aren't.
+class OrdersFastPoll extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+
+  /// Starts a minute of fast polling (call on return from payment).
+  void start() => state = DateTime.now().add(ordersFastPollFor);
+}
+
+final ordersFastPollProvider = NotifierProvider<OrdersFastPoll, DateTime?>(OrdersFastPoll.new);
+
 final ordersProvider = FutureProvider<List<Order>>((ref) async {
   // With ORDR, orders belong to a signed-in customer; a guest has none.
   if (ref.watch(apiClientProvider) != null && ref.watch(authProvider) == null) return const [];
+  final fastUntil = ref.watch(ordersFastPollProvider);
   final orders = await ref.watch(ordersRepositoryProvider).orders();
   // ORDR status is polled: while an order is on its way, refresh every
   // 15 s, but only while the app is on screen. A check that falls due in
   // the background runs as soon as the app is opened again.
   if (ref.read(apiClientProvider) != null && orders.any((o) => o.isActive)) {
     var due = false;
-    final timer = Timer(ordersPollInterval, () {
+    final fast = fastUntil != null && DateTime.now().isBefore(fastUntil);
+    final timer = Timer(fast ? ordersFastPollInterval : ordersPollInterval, () {
       if (ref.read(appForegroundProvider)) {
         ref.invalidateSelf();
       } else {
