@@ -39,6 +39,16 @@ class AppImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cacheWidth = width == null ? null : (width! * MediaQuery.devicePixelRatioOf(context)).round();
+    // No photo: a plain tile, never someone else's picture.
+    if (src.isEmpty) {
+      return Container(
+        width: width,
+        height: height,
+        color: AppColors.bg,
+        alignment: Alignment.center,
+        child: const Icon(Icons.bakery_dining_outlined, color: AppColors.muted, size: 28),
+      );
+    }
     if (src.startsWith('http')) {
       return Image.network(
         src,

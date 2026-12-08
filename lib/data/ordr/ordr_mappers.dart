@@ -6,7 +6,8 @@ import '../models/models.dart';
 /// repositories fetch `ru` and `kk` and pass both maps here; [kk] may be
 /// null, then the Russian text is used for both.
 abstract final class OrdrMappers {
-  static const placeholderImage = 'assets/images/product1.png';
+  /// No photo from ORDR: [AppImage] draws a neutral tile, not a stand-in picture.
+  static const placeholderImage = '';
 
   static const _tones = CategoryTone.values;
 
