@@ -38,8 +38,9 @@ PaymentStep paymentStep(Uri start, Uri next) {
   // about:blank, data: and blob: frames are part of 3-D Secure forms.
   const inPage = {'https', 'http', 'about', 'data', 'blob', 'javascript'};
   if (!inPage.contains(next.scheme)) return PaymentStep.external;
-  // demo.ordr.kz: the ORDR test stand sends customers back to its demo shop.
-  bool isShop(Uri u) => u.host == 'qulpynai.kz' || u.host.endsWith('.qulpynai.kz') || u.host == 'demo.ordr.kz';
+  // The ORDR test stand sends customers back to its demo shop (demo.ordr…).
+  bool isShop(Uri u) =>
+      u.host == 'qulpynai.kz' || u.host.endsWith('.qulpynai.kz') || (u.host.contains('ordr') && u.host.contains('demo'));
   if (isShop(next) && next.host != start.host) return PaymentStep.finished;
   return PaymentStep.navigate;
 }
@@ -72,6 +73,9 @@ class _CardPaymentScreenState extends ConsumerState<CardPaymentScreen> {
   var _failed = false;
   var _closed = false;
 
+  /// Site of the page on screen, shown under the title like a browser does.
+  String? _host;
+
   @override
   void initState() {
     super.initState();
@@ -83,8 +87,13 @@ class _CardPaymentScreenState extends ConsumerState<CardPaymentScreen> {
           onProgress: (p) {
             if (mounted) setState(() => _progress = p);
           },
-          onPageStarted: (_) {
-            if (mounted) setState(() => _failed = false);
+          onPageStarted: (url) {
+            if (mounted) {
+              setState(() {
+                _failed = false;
+                _host = Uri.tryParse(url)?.host;
+              });
+            }
           },
           onWebResourceError: (e) {
             if ((e.isForMainFrame ?? true) && mounted) setState(() => _failed = true);
@@ -142,7 +151,10 @@ class _CardPaymentScreenState extends ConsumerState<CardPaymentScreen> {
           children: [
             ScreenHeader(
               title: l10n.payment,
-              subtitle: number == null ? null : (lang == 'kk' ? 'Тапсырыс №$number' : 'Заказ №$number'),
+              subtitle: [
+                if (number != null) lang == 'kk' ? 'Тапсырыс №$number' : 'Заказ №$number',
+                if (_host != null && _host!.isNotEmpty) _host!,
+              ].join(' · '),
               showBack: false,
               actions: [
                 Tooltip(

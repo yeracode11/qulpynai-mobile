@@ -22,6 +22,7 @@ void main() {
   test('return to the app link ends the payment', () {
     expect(paymentStep(start, Uri.parse('qulpynai://order/01JD8Z')), PaymentStep.finished);
     expect(paymentStep(start, Uri.parse('https://demo.ordr.kz/orders/1')), PaymentStep.finished);
+    expect(paymentStep(start, Uri.parse('https://demo-shop.ordr.app/thanks')), PaymentStep.finished);
   });
 
   test('app links go outside', () {
