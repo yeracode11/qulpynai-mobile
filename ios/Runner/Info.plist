@@ -4,6 +4,8 @@
 <dict>
 	<key>YandexMapKitApiKey</key>
 	<string>$(YANDEX_MAPKIT_API_KEY)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Чтобы подставить адрес доставки и показать ближайшие магазины.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
