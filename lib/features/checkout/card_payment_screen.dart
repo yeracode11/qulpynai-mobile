@@ -30,7 +30,9 @@ enum PaymentStep {
 /// status, so any qulpynai.kz page other than the one the payment started
 /// on counts as "done".
 PaymentStep paymentStep(Uri start, Uri next) {
-  if (next.scheme != 'https' && next.scheme != 'http') return PaymentStep.external;
+  // about:blank, data: and blob: frames are part of 3-D Secure forms.
+  const inPage = {'https', 'http', 'about', 'data', 'blob', 'javascript'};
+  if (!inPage.contains(next.scheme)) return PaymentStep.external;
   bool isShop(Uri u) => u.host == 'qulpynai.kz' || u.host.endsWith('.qulpynai.kz');
   if (isShop(next) && next.host != start.host) return PaymentStep.finished;
   return PaymentStep.navigate;

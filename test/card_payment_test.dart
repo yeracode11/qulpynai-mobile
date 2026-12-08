@@ -7,6 +7,7 @@ void main() {
   test('bank and 3-D Secure pages stay in the app', () {
     expect(paymentStep(start, Uri.parse('https://acs.bank.kz/3ds?x=1')), PaymentStep.navigate);
     expect(paymentStep(start, start), PaymentStep.navigate);
+    expect(paymentStep(start, Uri.parse('about:blank')), PaymentStep.navigate);
   });
 
   test('return to qulpynai.kz ends the payment', () {
