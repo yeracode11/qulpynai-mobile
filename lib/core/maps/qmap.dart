@@ -111,7 +111,8 @@ ym.Point _pt(GeoPoint p) => ym.Point(latitude: p.lat, longitude: p.lng);
 
 /// Yandex map with delivery zones and pins.
 ///
-/// Shows [fallback] instead when MapKit isn't available (see [mapKitReadyProvider]).
+/// Shows [fallback] instead when MapKit isn't available (see [mapKitReadyProvider]),
+/// and a plain map-coloured surface while the native view is being created.
 class QMap extends ConsumerStatefulWidget {
   const QMap({
     super.key,
@@ -246,9 +247,13 @@ class _QMapState extends ConsumerState<QMap> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(mapKitReadyProvider).value != true) return widget.fallback;
-    // Off screen or still sliding in: the drawn placeholder stands in.
-    if (!_live) return widget.fallback;
+    final ready = ref.watch(mapKitReadyProvider);
+    // No MapKit (no key, tests): the screen's drawn placeholder map.
+    if (ready.value == false || ready.hasError) return widget.fallback;
+    // Key check still running, or the page still sliding in: a plain map-coloured
+    // surface. Not [fallback], whose drawn stub zone looked like an old delivery
+    // zone flashing for half a second before the real ones.
+    if (ready.value != true || !_live) return const ColoredBox(color: AppColors.map);
     final QMap(:zones, :pins, :controller, :onCameraMove, :onCameraIdle) = widget;
     return ym.YandexMap(
       key: ValueKey(_generation),
