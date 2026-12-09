@@ -48,7 +48,17 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
     if (updated == null || !mounted) return;
     ref
         .read(addressProvider.notifier)
-        .set(Address(street: updated.street, apartment: updated.apartment, floor: updated.floor, location: _point ?? current.location));
+        .set(
+          Address(
+            street: updated.street,
+            apartment: updated.apartment,
+            floor: updated.floor,
+            entrance: updated.entrance,
+            intercom: updated.intercom,
+            comment: updated.comment,
+            location: _point ?? current.location,
+          ),
+        );
     setState(() => _moved = false);
   }
 
@@ -65,9 +75,7 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
       return;
     }
     if (found == null || !mounted || _point != p) return;
-    ref
-        .read(addressProvider.notifier)
-        .set(Address(street: LocalizedText.same(found.address), apartment: current.apartment, floor: current.floor, location: p));
+    ref.read(addressProvider.notifier).set(current.copyWith(street: LocalizedText.same(found.address), location: p));
     setState(() => _moved = !found!.hasHouse);
   }
 
@@ -87,9 +95,7 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
 
   Future<void> _confirm(Address address, GeoPoint point) async {
     final router = GoRouter.of(context);
-    ref
-        .read(addressProvider.notifier)
-        .set(Address(street: address.street, apartment: address.apartment, floor: address.floor, location: point));
+    ref.read(addressProvider.notifier).set(address.copyWith(location: point));
     router.pop();
   }
 
@@ -172,7 +178,12 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
               child: Row(
                 spacing: 12,
                 children: [
-                  CircleIconButton(icon: Icons.arrow_back_rounded, tooltip: l10n.back, shadow: true, onPressed: () => context.pop()),
+                  CircleIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: l10n.back,
+                    shadow: true,
+                    onPressed: () => context.pop(),
+                  ),
                   Container(
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -230,7 +241,11 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                             decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(2)),
                           ),
                         ),
-                        _AddressField(address: address, moved: _moved, onTap: address == null ? null : () => _editAddress(address)),
+                        _AddressField(
+                          address: address,
+                          moved: _moved,
+                          onTap: address == null ? null : () => _editAddress(address),
+                        ),
                         if (outside)
                           _ZoneNote(ok: false, title: l10n.outOfZone, body: l10n.outOfZoneHint)
                         else if (ordr && zone != null)
@@ -253,7 +268,9 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                           ),
                         PillButton(
                           label: l10n.confirmAddress,
-                          onPressed: address == null || outside || address.street.ru.trim().isEmpty ? null : () => _confirm(address, point),
+                          onPressed: address == null || outside || address.street.ru.trim().isEmpty
+                              ? null
+                              : () => _confirm(address, point),
                         ),
                       ],
                     ),
@@ -410,6 +427,9 @@ class _AddressFormState extends State<_AddressForm> {
   late final _street = TextEditingController(text: widget.initial.street.ru);
   late final _apartment = TextEditingController(text: widget.initial.apartment);
   late final _floor = TextEditingController(text: widget.initial.floor);
+  late final _entrance = TextEditingController(text: widget.initial.entrance);
+  late final _intercom = TextEditingController(text: widget.initial.intercom);
+  late final _comment = TextEditingController(text: widget.initial.comment);
 
   @override
   void initState() {
@@ -422,6 +442,9 @@ class _AddressFormState extends State<_AddressForm> {
     _street.dispose();
     _apartment.dispose();
     _floor.dispose();
+    _entrance.dispose();
+    _intercom.dispose();
+    _comment.dispose();
     super.dispose();
   }
 
@@ -441,7 +464,12 @@ class _AddressFormState extends State<_AddressForm> {
     final l10n = context.l10n;
     final valid = _street.text.trim().isNotEmpty;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -460,24 +488,60 @@ class _AddressFormState extends State<_AddressForm> {
             spacing: 12,
             children: [
               Expanded(
-                child: TextField(controller: _apartment, textInputAction: TextInputAction.next, decoration: _decoration(l10n.aptLabel)),
+                child: TextField(
+                  controller: _apartment,
+                  textInputAction: TextInputAction.next,
+                  decoration: _decoration(l10n.aptLabel),
+                ),
               ),
+              Expanded(
+                child: TextField(
+                  controller: _entrance,
+                  textInputAction: TextInputAction.next,
+                  decoration: _decoration(l10n.entrance),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            spacing: 12,
+            children: [
               Expanded(
                 child: TextField(
                   controller: _floor,
                   keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
+                  textInputAction: TextInputAction.next,
                   decoration: _decoration(l10n.floor),
                 ),
               ),
+              Expanded(
+                child: TextField(
+                  controller: _intercom,
+                  textInputAction: TextInputAction.next,
+                  decoration: _decoration(l10n.intercom),
+                ),
+              ),
             ],
+          ),
+          TextField(
+            controller: _comment,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            decoration: _decoration(l10n.addressComment),
           ),
           const SizedBox(height: 4),
           PillButton(
             label: l10n.save,
             onPressed: valid
                 ? () => Navigator.of(context).pop(
-                    Address(street: LocalizedText.same(_street.text.trim()), apartment: _apartment.text.trim(), floor: _floor.text.trim()),
+                    Address(
+                      street: LocalizedText.same(_street.text.trim()),
+                      apartment: _apartment.text.trim(),
+                      floor: _floor.text.trim(),
+                      entrance: _entrance.text.trim(),
+                      intercom: _intercom.text.trim(),
+                      comment: _comment.text.trim(),
+                    ),
                   )
                 : null,
           ),

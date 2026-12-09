@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,6 +39,20 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final _comment = TextEditingController();
   final _coupon = TextEditingController();
 
+  /// The order goes to (or is picked up by) someone else.
+  bool _forOther = false;
+  final _otherName = TextEditingController();
+  final _otherPhone = TextEditingController();
+
+  /// Ten digits after +7, or null while incomplete.
+  String? get _otherPhoneFull {
+    final d = _otherPhone.text.replaceAll(RegExp(r'\D'), '');
+    final local = d.length == 11 && (d.startsWith('7') || d.startsWith('8')) ? d.substring(1) : d;
+    return local.length == 10 ? '+7$local' : null;
+  }
+
+  bool get _otherValid => !_forOther || (_otherName.text.trim().isNotEmpty && _otherPhoneFull != null);
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +63,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   void dispose() {
     _comment.dispose();
     _coupon.dispose();
+    _otherName.dispose();
+    _otherPhone.dispose();
     super.dispose();
   }
 
@@ -121,6 +138,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           'address': address.street.ru,
           'apartment': address.apartment,
           'floor': address.floor,
+          'entrance': address.entrance,
+          'intercom': address.intercom,
+          'address_comment': address.comment,
         });
       }
     }
@@ -144,16 +164,31 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Future<void> _toPayment() async {
     final router = GoRouter.of(context);
     final signedIn = ref.read(isSignedInProvider);
-    if (_sync.enabled && _comment.text.trim().isNotEmpty) {
+    if (_sync.enabled) {
       try {
-        await _sync.update({'comment': _comment.text.trim()});
+        await _sync.update({
+          if (_comment.text.trim().isNotEmpty) 'comment': _comment.text.trim(),
+          // null clears a recipient set earlier.
+          'recipient_name': _forOther ? _otherName.text.trim() : null,
+          'recipient_phone': _forOther ? _otherPhoneFull : null,
+        });
       } on ApiException {
-        // The comment is optional; don't block payment on it.
+        // Optional details; don't block payment on them.
       }
     }
     // Paying needs an account: unsigned users sign in first and come back here.
     unawaited(router.push(signedIn ? '/payment' : '/login?next=%2Fpayment'));
   }
+
+  InputDecoration _fieldDecoration(String hint) => InputDecoration(
+    hintText: hint,
+    hintStyle: AppText.ui(13, weight: FontWeight.w500, color: AppColors.muted),
+    filled: true,
+    fillColor: AppColors.bg,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+  );
 
   Widget _slotChip(List<String> slots, int i, int selected) => Semantics(
     selected: i == selected,
@@ -412,6 +447,39 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             ),
                           ],
                         ),
+                        if (_sync.enabled)
+                          SwitchListTile.adaptive(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            value: _forOther,
+                            activeThumbColor: AppColors.primary,
+                            onChanged: (v) => setState(() => _forOther = v),
+                            title: Text(l10n.forOther, style: AppText.ui(14, weight: FontWeight.w600)),
+                          ),
+                        if (_forOther) ...[
+                          TextField(
+                            controller: _otherName,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.name],
+                            onChanged: (_) => setState(() {}),
+                            style: AppText.ui(14, weight: FontWeight.w500),
+                            decoration: _fieldDecoration(l10n.otherName),
+                          ),
+                          TextField(
+                            controller: _otherPhone,
+                            keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.telephoneNumber],
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ()-]')),
+                              LengthLimitingTextInputFormatter(18),
+                            ],
+                            onChanged: (_) => setState(() {}),
+                            style: AppText.num(14, weight: FontWeight.w600),
+                            decoration: _fieldDecoration(l10n.otherPhone).copyWith(prefixText: '+7 '),
+                          ),
+                        ],
                         TextField(
                           controller: _comment,
                           style: AppText.ui(13, weight: FontWeight.w500),
@@ -506,7 +574,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                     ],
                   ),
-                PillButton(label: l10n.toPay, onPressed: cart.isEmpty || shown != null ? null : _toPayment),
+                PillButton(label: l10n.toPay, onPressed: cart.isEmpty || shown != null || !_otherValid ? null : _toPayment),
               ],
             ),
           ],

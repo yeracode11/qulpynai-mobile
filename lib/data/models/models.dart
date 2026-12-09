@@ -465,11 +465,34 @@ class BonusRules {
 }
 
 class Address {
-  const Address({required this.street, required this.apartment, required this.floor, this.location});
+  const Address({
+    required this.street,
+    required this.apartment,
+    required this.floor,
+    this.location,
+    this.entrance = '',
+    this.intercom = '',
+    this.comment = '',
+  });
 
   final LocalizedText street;
   final String apartment;
   final String floor;
+  final String entrance;
+  final String intercom;
+
+  /// For the courier about this address (gate, landmark), not the order.
+  final String comment;
+
+  Address copyWith({LocalizedText? street, GeoPoint? location}) => Address(
+    street: street ?? this.street,
+    apartment: apartment,
+    floor: floor,
+    entrance: entrance,
+    intercom: intercom,
+    comment: comment,
+    location: location ?? this.location,
+  );
 
   /// Point picked on the map; null until the customer picks one.
   final GeoPoint? location;
@@ -481,6 +504,9 @@ class Address {
     'street': {'ru': street.ru, 'kk': street.kk},
     'apartment': apartment,
     'floor': floor,
+    'entrance': entrance,
+    'intercom': intercom,
+    'comment': comment,
     if (location case final p?) 'location': [p.lat, p.lng],
   };
 
@@ -494,6 +520,9 @@ class Address {
       street: LocalizedText(street['ru'] as String, street['kk'] is String ? street['kk'] as String : street['ru'] as String),
       apartment: json['apartment'] is String ? json['apartment'] as String : '',
       floor: json['floor'] is String ? json['floor'] as String : '',
+      entrance: json['entrance'] is String ? json['entrance'] as String : '',
+      intercom: json['intercom'] is String ? json['intercom'] as String : '',
+      comment: json['comment'] is String ? json['comment'] as String : '',
       location: loc is List && loc.length == 2 && loc[0] is num && loc[1] is num
           ? GeoPoint((loc[0] as num).toDouble(), (loc[1] as num).toDouble())
           : null,
