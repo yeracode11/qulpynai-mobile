@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
@@ -142,6 +143,13 @@ class ApiClient {
     }
 
     final text = utf8.decode(response.bodyBytes);
+    // Debug builds only: what went to ORDR and what came back (never the
+    // headers, which carry the key and the session).
+    if (kDebugMode) {
+      String cut(String v) => v.length > 1500 ? '${v.substring(0, 1500)}…' : v;
+      debugPrint('[API] $method $path → ${response.statusCode}${request.body.isEmpty ? '' : '\n  sent: ${cut(request.body)}'}');
+      debugPrint('  got: ${cut(text)}');
+    }
     Object? json;
     if (text.isNotEmpty) {
       try {
