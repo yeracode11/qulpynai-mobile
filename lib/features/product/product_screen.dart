@@ -212,7 +212,10 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     final top = MediaQuery.paddingOf(context).top;
     final photoHeight = 400.0 + top - 54;
     final isFavorite = ref.watch(favoritesProvider.select((f) => f.contains(p.id)));
-    final tabs = [l10n.tabComposition, l10n.tabStorage, if (reviewsEnabled) '${l10n.tabReviews} · ${p.reviewsCount}'];
+    final sections = [
+      for (final (label, text) in [(l10n.tabComposition, context.tr(p.composition)), (l10n.tabStorage, context.tr(p.storage))])
+        if (text.trim().isNotEmpty) (label, text.trim()),
+    ];
     // Expand to the full screen so the add-to-cart bar sticks to the bottom
     // even when the content is shorter than the screen.
     return Stack(
@@ -329,15 +332,20 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                         ],
                       ),
                     const SizedBox(height: 2),
-                    _Tabs(
-                      labels: tabs,
-                      selected: _tab,
-                      onSelected: (i) => i == 2 ? context.push('/product/${p.id}/reviews') : setState(() => _tab = i),
-                    ),
-                    Text(
-                      context.tr(_tab == 0 ? p.composition : p.storage).isEmpty ? '—' : context.tr(_tab == 0 ? p.composition : p.storage),
-                      style: AppText.ui(13, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.46),
-                    ),
+                    // Only sections with text: ORDR often has no storage notes.
+                    if (sections.length > 1)
+                      _Tabs(
+                        labels: [for (final (label, _) in sections) label],
+                        selected: _tab.clamp(0, sections.length - 1),
+                        onSelected: (i) => setState(() => _tab = i),
+                      )
+                    else if (sections.length == 1)
+                      Text(sections.single.$1, style: AppText.ui(16, weight: FontWeight.w700)),
+                    if (sections.isNotEmpty)
+                      Text(
+                        sections[_tab.clamp(0, sections.length - 1)].$2,
+                        style: AppText.ui(13, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.46),
+                      ),
                     if (p.nutrition case final n?) _NutritionCard(n: n),
                     for (final g in p.modifierGroups.where(_isExtras)) ...[
                       Text(context.tr(g.name), style: AppText.ui(16, weight: FontWeight.w700)),
