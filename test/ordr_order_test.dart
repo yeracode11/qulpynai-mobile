@@ -171,6 +171,48 @@ void main() {
     expect(OrdrMappers.orderStatus('CookingStarted'), OrderStatus.baking);
   });
 
+  test('ORDR order keeps what the details screen shows', () {
+    final o = OrdrMappers.order({
+      'id': '01JD8Z',
+      'order_number': 18362,
+      'status': 'Closed',
+      'mode': 'delivery',
+      'terminal_id': 7,
+      'created_at': '2026-12-03T13:12:00+05:00',
+      'paid': true,
+      'handover_code': '4821',
+      'subtotal': 10400,
+      'delivery_fee': 800,
+      'discount': 0,
+      'total': 11200,
+      'address': 'проспект Абая, 10',
+      'apartment': '12',
+      'items': [
+        {
+          'product_id': 12,
+          'name': 'Маргарита',
+          'unit_price': 5200,
+          'quantity': 2,
+          'line_total': 10400,
+          'selected_modifiers': [
+            {'name': 'Свечи', 'quantity': 3},
+            {'id': 5},
+          ],
+        },
+      ],
+      'payment': {'method': 'kaspi', 'flow': 'pull'},
+      'loyalty': {'status': 'credited', 'bonuses': 340, 'spent': 500},
+    }, now: DateTime.utc(2026, 12, 3, 9));
+    final line = o.lines.single;
+    expect((line.name, line.unitPrice, line.lineTotal), ('Маргарита', 5200, 10400));
+    expect(line.options, ['Свечи × 3']);
+    expect(
+      (o.subtotal, o.deliveryFee, o.address, o.apartment, o.terminalId, o.paymentMethod, o.paid, o.handoverCode),
+      (10400, 800, 'проспект Абая, 10', '12', 7, 'kaspi', true, '4821'),
+    );
+    expect((o.bonusesEarned, o.bonusesCredited, o.bonusesSpent), (340, true, 500));
+  });
+
   test('an unpaid card order never looks like it is being cooked', () {
     final now = DateTime.utc(2026, 12, 3, 9);
     Order map(String status, {bool paid = false, bool expired = false, String mode = 'delivery'}) => OrdrMappers.order({

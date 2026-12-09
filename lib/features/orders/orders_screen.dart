@@ -64,7 +64,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           child: Text(l10n.noActiveOrders, style: AppText.ui(14, color: AppColors.muted)),
                         ),
                       ),
-                    for (final o in active) _ActiveOrderCard(order: o),
+                    for (final o in active) _OpenDetails(order: o, child: _ActiveOrderCard(order: o)),
                     const SizedBox(height: 20),
                     Padding(
                       padding: const EdgeInsetsDirectional.only(start: 4, bottom: 10),
@@ -74,13 +74,35 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                   for (final o in past)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: _PastOrderTile(order: o),
+                      child: _OpenDetails(order: o, child: _PastOrderTile(order: o)),
                     ),
                 ],
               ),
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Tapping an order card opens its details; buttons inside keep their own taps.
+class _OpenDetails extends StatelessWidget {
+  const _OpenDetails({required this.order, required this.child});
+
+  final Order order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
+    return Semantics(
+      button: true,
+      label: kk ? 'Тапсырыс № ${order.number}, толығырақ' : 'Заказ № ${order.number}, подробнее',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => context.push('/profile/orders/${order.number}'),
+        child: child,
       ),
     );
   }

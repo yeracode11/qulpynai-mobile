@@ -14,6 +14,7 @@ import '../features/menu/category_screen.dart';
 import '../features/menu/menu_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
+import '../features/orders/order_details_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../core/widgets/product_widgets.dart';
 import '../features/product/product_screen.dart';
@@ -73,7 +74,17 @@ final appRouter = GoRouter(
               path: '/profile',
               builder: (_, _) => const ProfileScreen(),
               routes: [
-                GoRoute(path: 'orders', builder: (_, _) => const OrdersScreen()),
+                GoRoute(
+                  path: 'orders',
+                  builder: (_, _) => const OrdersScreen(),
+                  routes: [
+                    GoRoute(
+                      path: ':number',
+                      parentNavigatorKey: rootNavigatorKey,
+                      builder: (_, s) => OrderDetailsScreen(number: int.tryParse(s.pathParameters['number']!) ?? 0),
+                    ),
+                  ],
+                ),
                 GoRoute(path: 'edit', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const EditProfileScreen()),
               ],
             ),

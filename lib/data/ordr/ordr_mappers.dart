@@ -150,6 +150,7 @@ abstract final class OrdrMappers {
     final items = _list(o['items']);
     final estimated = DateTime.tryParse('${o['estimated_at'] ?? ''}');
     final payment = o['payment'] is Map ? o['payment']! as Map : const {};
+    final loyalty = o['loyalty'] is Map ? o['loyalty']! as Map : null;
     var status = orderStatus('${o['status'] ?? ''}');
     final unpaidCard = payment['flow'] == 'redirect' && o['paid'] != true;
     if (unpaidCard && status != OrderStatus.cancelled) {
@@ -173,9 +174,40 @@ abstract final class OrdrMappers {
       etaMinutes: delivery && (status == OrderStatus.onTheWay || status == OrderStatus.baking) && left != null && left > 0
           ? left
           : null,
-      lines: [for (final i in items) OrderLine('${i['product_id']}', _int(i['quantity']) ?? 1, image: _string(i['image']))],
+      lines: [
+        for (final i in items)
+          OrderLine(
+            '${i['product_id']}',
+            _int(i['quantity']) ?? 1,
+            image: _string(i['image']),
+            name: _string(i['name']),
+            unitPrice: _int(i['unit_price']),
+            lineTotal: _int(i['line_total']),
+            options: [
+              for (final m in _list(i['selected_modifiers']))
+                if (_string(m['name']) case final name?)
+                  (_int(m['quantity']) ?? 1) > 1 ? '$name × ${_int(m['quantity'])}' : name,
+            ],
+          ),
+      ],
       pickup: !delivery,
       paymentUrl: status == OrderStatus.awaitingPayment && url != null && url.hasScheme ? url : null,
+      subtotal: _int(o['subtotal']),
+      deliveryFee: _int(o['delivery_fee']) ?? 0,
+      serviceFee: _int(o['service_fee']) ?? 0,
+      paymentFee: _int(o['payment_fee']) ?? 0,
+      discount: _int(o['discount']) ?? 0,
+      address: delivery ? _string(o['address']) : null,
+      apartment: delivery ? _string(o['apartment']) : null,
+      terminalId: _int(o['terminal_id']),
+      comment: _string(o['comment']),
+      scheduledAt: DateTime.tryParse('${o['scheduled_at'] ?? ''}')?.toLocal(),
+      paymentMethod: _string(payment['method']),
+      paid: o['paid'] == true,
+      handoverCode: _string(o['handover_code']),
+      bonusesEarned: loyalty == null ? null : _int(loyalty['bonuses']),
+      bonusesCredited: loyalty?['status'] == 'credited',
+      bonusesSpent: loyalty == null ? 0 : _int(loyalty['spent']) ?? 0,
     );
   }
 

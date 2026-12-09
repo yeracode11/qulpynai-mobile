@@ -39,6 +39,8 @@ void main() {
     '/stores',
     '/profile',
     '/profile/orders',
+    '/profile/orders/10482',
+    '/profile/orders/10214',
     '/search',
     '/search?category=30',
     '/favorites',

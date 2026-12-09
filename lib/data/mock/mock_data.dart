@@ -841,6 +841,11 @@ abstract final class MockData {
       itemsCount: 4,
       etaMinutes: 25,
       lines: [OrderLine('85', 1), OrderLine('148', 1), OrderLine('12', 2)],
+      address: 'проспект Абая, 10',
+      apartment: '12',
+      paymentMethod: 'kaspi',
+      paid: true,
+      handoverCode: '4821',
     ),
     Order(
       number: 10377,
@@ -849,6 +854,10 @@ abstract final class MockData {
       status: OrderStatus.delivered,
       itemsCount: 3,
       lines: [OrderLine('97', 1), OrderLine('16', 1)],
+      address: 'проспект Абая, 10',
+      apartment: '12',
+      paymentMethod: 'card',
+      paid: true,
     ),
     Order(
       number: 10214,
@@ -857,6 +866,10 @@ abstract final class MockData {
       status: OrderStatus.delivered,
       itemsCount: 2,
       lines: [OrderLine('153', 1), OrderLine('154', 1)],
+      pickup: true,
+      terminalId: 5,
+      paymentMethod: 'kaspi',
+      paid: true,
     ),
   ];
 

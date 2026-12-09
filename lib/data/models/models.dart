@@ -325,13 +325,24 @@ class Store {
 enum OrderStatus { accepted, baking, onTheWay, delivered, cancelled, awaitingPayment, expired }
 
 class OrderLine {
-  const OrderLine(this.productId, this.qty, {this.image});
+  const OrderLine(this.productId, this.qty, {this.image, this.name, this.unitPrice, this.lineTotal, this.options = const []});
 
   final String productId;
   final int qty;
 
   /// Photo URL the server sent with the order line, if any.
   final String? image;
+
+  /// Name as it was ordered (ORDR sends it); null for the mocks, which
+  /// look it up in the menu.
+  final String? name;
+
+  /// Price of one, and of the whole line, in tenge, as charged.
+  final int? unitPrice;
+  final int? lineTotal;
+
+  /// Chosen modifiers, e.g. size or extras, as names.
+  final List<String> options;
 }
 
 class Order {
@@ -346,7 +357,54 @@ class Order {
     this.lines = const [],
     this.paymentUrl,
     this.pickup = false,
+    this.subtotal,
+    this.deliveryFee = 0,
+    this.serviceFee = 0,
+    this.paymentFee = 0,
+    this.discount = 0,
+    this.address,
+    this.apartment,
+    this.terminalId,
+    this.comment,
+    this.scheduledAt,
+    this.paymentMethod,
+    this.paid = false,
+    this.handoverCode,
+    this.bonusesEarned,
+    this.bonusesCredited = false,
+    this.bonusesSpent = 0,
   });
+
+  /// Sum of the lines before fees and discounts; null when unknown.
+  final int? subtotal;
+  final int deliveryFee;
+  final int serviceFee;
+  final int paymentFee;
+  final int discount;
+
+  /// Delivery address and flat; null for pickup.
+  final String? address;
+  final String? apartment;
+
+  /// ORDR terminal (store) the order goes to or is collected from.
+  final int? terminalId;
+  final String? comment;
+
+  /// Time the customer asked for; null means "as soon as possible".
+  final DateTime? scheduledAt;
+
+  /// `kaspi`, `card`, `tiptoppay`, `cash`, … as ORDR names it.
+  final String? paymentMethod;
+  final bool paid;
+
+  /// Code the customer says when collecting the order.
+  final String? handoverCode;
+
+  /// Bonuses for this order: expected or, when [bonusesCredited], already
+  /// on the account. Null when the order isn't in the programme.
+  final int? bonusesEarned;
+  final bool bonusesCredited;
+  final int bonusesSpent;
 
   /// Collected at a store (pickup or eat-in), so no courier steps.
   final bool pickup;
