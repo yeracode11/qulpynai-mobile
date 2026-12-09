@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
 import 'app/router.dart';
+import 'core/storage/backend_switch.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/token_storage.dart';
+import 'data/api/api_client.dart';
 import 'features/auth/auth_controller.dart';
 
 Future<void> main() async {
@@ -14,6 +16,8 @@ Future<void> main() async {
   // so the app opens straight into the right state.
   final store = await SharedPrefsStore.open();
   const tokens = SecureTokenStorage();
+  // Cart, favorites and session from another server (e.g. the test stand) are useless here.
+  await resetIfBackendChanged(store, tokens, apiBaseUrl);
   AuthSession? session;
   try {
     session = AuthSession.tryParse(await tokens.read());

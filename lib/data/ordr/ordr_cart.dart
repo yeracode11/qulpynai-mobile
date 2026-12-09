@@ -304,7 +304,10 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   Future<ServerCart?> update(Map<String, Object?> fields) async {
     final api = _api;
     if (api == null) return null;
-    if (_timer?.isActive ?? false) await push();
+    // A save still waiting, or one that failed earlier (the server cart is
+    // empty while the device has items): send the cart first.
+    final behind = (state?.items.isEmpty ?? true) && _items().isNotEmpty;
+    if ((_timer?.isActive ?? false) || behind) await push();
     _accept(await api.post('cart/checkout/update', body: fields), signedIn: ref.read(authProvider) != null);
     return state;
   }
