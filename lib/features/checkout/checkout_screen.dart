@@ -265,7 +265,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               width: 40,
                               height: 40,
                               decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-                              child: Icon(pickup ? Icons.storefront_rounded : Icons.location_on_rounded, size: 20, color: AppColors.white),
+                              child: Icon(
+                                pickup ? Icons.storefront_rounded : Icons.location_on_rounded,
+                                size: 20,
+                                color: AppColors.white,
+                              ),
                             ),
                             Expanded(
                               child: Column(
@@ -301,7 +305,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 12,
                       children: [
-                        Text(l10n.whenDeliver, style: AppText.ui(15, weight: FontWeight.w700)),
+                        Text(switch (mode) {
+                          FulfilmentMode.delivery => l10n.whenDeliver,
+                          FulfilmentMode.pickup => l10n.whenPickup,
+                          FulfilmentMode.dineIn => l10n.whenDineIn,
+                        }, style: AppText.ui(15, weight: FontWeight.w700)),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -351,7 +359,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 10,
                       children: [
-                        Text(l10n.recipient, style: AppText.ui(15, weight: FontWeight.w700)),
+                        Text(pickup ? l10n.pickupBy : l10n.recipient, style: AppText.ui(15, weight: FontWeight.w700)),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -363,14 +371,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            Text(profile == null ? '' : formatPhone(profile.phone), style: AppText.num(14, weight: FontWeight.w600)),
+                            Text(
+                              profile == null ? '' : formatPhone(profile.phone),
+                              style: AppText.num(14, weight: FontWeight.w600),
+                            ),
                           ],
                         ),
                         TextField(
                           controller: _comment,
                           style: AppText.ui(13, weight: FontWeight.w500),
                           decoration: InputDecoration(
-                            hintText: l10n.commentHint,
+                            hintText: pickup ? l10n.commentHintStore : l10n.commentHint,
                             hintStyle: AppText.ui(13, weight: FontWeight.w500, color: AppColors.muted),
                             filled: true,
                             fillColor: AppColors.bg,
@@ -405,7 +416,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                     fillColor: AppColors.bg,
                                     isDense: true,
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                      borderSide: BorderSide.none,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -419,7 +433,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           if (server?.coupon case final c?)
                             Text(
                               c.message ?? (c.applied ? '−${formatTenge(c.discount)}' : ''),
-                              style: AppText.ui(12, weight: FontWeight.w600, color: c.applied ? AppColors.greenText : AppColors.redDark),
+                              style: AppText.ui(
+                                12,
+                                weight: FontWeight.w600,
+                                color: c.applied ? AppColors.greenText : AppColors.redDark,
+                              ),
                             ),
                         ],
                       ),
