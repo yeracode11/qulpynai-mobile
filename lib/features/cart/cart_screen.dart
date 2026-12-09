@@ -91,7 +91,7 @@ class _Lines extends ConsumerWidget {
                       children: [
                         Text(context.tr(line.product.name), style: AppText.ui(14, height: 1.2)),
                         Text(
-                          [formatWeight(line.weightGrams), if (line.note?.isNotEmpty ?? false) '«${line.note}»'].join(' · '),
+                          [if (line.weightGrams > 0) formatWeight(line.weightGrams), if (line.note?.isNotEmpty ?? false) '«${line.note}»'].join(' · '),
                           style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
                         ),
                         if (unavailable.containsKey(line.key))

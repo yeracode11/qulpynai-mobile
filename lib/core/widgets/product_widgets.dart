@@ -151,10 +151,11 @@ class ProductGridCard extends ConsumerWidget {
                           spacing: 3,
                           children: [
                             Text(formatTenge(product.price), style: AppText.num(16)),
-                            Text(
-                              formatWeight(product.weightGrams),
-                              style: AppText.ui(11, weight: FontWeight.w500, color: AppColors.muted),
-                            ),
+                            if (product.weightGrams > 0)
+                              Text(
+                                formatWeight(product.weightGrams),
+                                style: AppText.ui(11, weight: FontWeight.w500, color: AppColors.muted),
+                              ),
                           ],
                         ),
                       ),

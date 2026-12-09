@@ -87,20 +87,31 @@ abstract final class OrdrMappers {
 
   /// Weight in grams from `measure` ({value, unit}); `weight` alone is
   /// ambiguous on the test stand (350 for 350 ml, 0.039 for 39 g).
+  /// Piece items (samsa, macarons) come as `{value: 1, unit: <pieces>}` and
+  /// sizes as `cm`: those aren't grams, so they fall back to `weight` and
+  /// end up 0 (weight hidden) when nothing sensible is left.
   static int weightGrams(Object? measure, Object? weight) {
     if (measure is Map) {
       final value = _double(measure['value']);
+      final unit = '${measure['unit'] ?? ''}'.trim().toLowerCase();
       if (value != null) {
-        return switch (measure['unit']) {
-          'kg' || 'l' => (value * 1000).round(),
-          _ => value.round(),
+        final grams = switch (unit) {
+          'kg' || 'кг' || 'l' || 'л' => value * 1000,
+          'g' || 'г' || 'гр' || 'ml' || 'мл' => value,
+          _ => null,
         };
+        if (grams != null && grams >= 5) return grams.round();
       }
     }
     final w = _double(weight);
     if (w == null) return 0;
-    return w < 10 ? (w * 1000).round() : w.round();
+    // With a non-weight measure a whole `weight` (1 for one piece) is a count, not kg.
+    if (measure is Map && w == w.roundToDouble() && w < 10) return 0;
+    return _plausible(w < 10 ? w * 1000 : w);
   }
+
+  /// Under 5 g is a placeholder (a "1" from iiko), not a real weight.
+  static int _plausible(double grams) => grams < 5 ? 0 : grams.round();
 
   /// KBJU; ORDR sends the numbers as strings ("364.00").
   static Nutrition? nutrition(Object? json) {

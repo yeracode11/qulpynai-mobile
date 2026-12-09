@@ -141,6 +141,17 @@ void main() {
     expect(requests, hasLength(2), reason: 'menu is fetched once (ru + kk)');
   });
 
+  test('piece and size measures are not grams', () {
+    expect(OrdrMappers.weightGrams({'value': 1, 'unit': 'pcs'}, 1), 0);
+    expect(OrdrMappers.weightGrams({'value': 1, 'unit': 'шт'}, null), 0);
+    expect(OrdrMappers.weightGrams({'value': 1, 'unit': 'g'}, null), 0);
+    expect(OrdrMappers.weightGrams({'value': 1, 'unit': 'g'}, 0.08), 80);
+    expect(OrdrMappers.weightGrams({'value': 30, 'unit': 'cm'}, 0.55), 550);
+    expect(OrdrMappers.weightGrams({'value': 1, 'unit': 'pcs'}, 0.09), 90);
+    expect(OrdrMappers.weightGrams(null, 1), 1000);
+    expect(OrdrMappers.weightGrams({'value': 1.2, 'unit': 'kg'}, null), 1200);
+  });
+
   test('terminals map to pickup stores with today\'s hours', () async {
     final wednesday = DateTime(2026, 12, 2, 12);
     final stores = await OrdrStoresRepository(client(), clock: () => wednesday).stores();
