@@ -94,7 +94,9 @@ class _ActiveOrderCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final steps = [l10n.stAccepted, l10n.stBaking, l10n.stWay, l10n.stDone];
+    final steps = order.pickup
+        ? [l10n.stAccepted, l10n.stBaking, l10n.stReady, l10n.stPickedUp]
+        : [l10n.stAccepted, l10n.stBaking, l10n.stWay, l10n.stDone];
     final current = order.status.index;
     final unpaid = order.status == OrderStatus.awaitingPayment;
     final kk = Localizations.localeOf(context).languageCode == 'kk';

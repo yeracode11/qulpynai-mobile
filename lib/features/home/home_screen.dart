@@ -219,7 +219,10 @@ class _BentoTiles extends ConsumerWidget {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: AlignmentDirectional.centerStart,
-                          child: Text(bonus == null ? '—' : formatThousands(bonus), style: AppText.num(26, color: AppColors.white)),
+                          child: Text(
+                            bonus == null ? '—' : formatThousands(bonus),
+                            style: AppText.num(26, color: AppColors.white),
+                          ),
                         ),
                       ],
                     ),
@@ -525,7 +528,10 @@ class _HomeEditorialState extends ConsumerState<_HomeEditorial> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Text(l10n.greeting(profile == null ? '' : context.tr(profile.name)), style: AppText.heading(34, height: 1.18)),
+                  Text(
+                    _greeting(context, profile == null ? '' : context.tr(profile.name)),
+                    style: AppText.heading(34, height: 1.18),
+                  ),
                 ],
               ),
             ),
@@ -570,7 +576,7 @@ class _HomeEditorialState extends ConsumerState<_HomeEditorial> {
                                       ),
                                       Flexible(
                                         child: Text(
-                                          l10n.freshTime('06:30'),
+                                          l10n.bakedDaily,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: AppText.ui(11, weight: FontWeight.w700, color: AppColors.tealDark),
@@ -631,3 +637,17 @@ class _HomeEditorialState extends ConsumerState<_HomeEditorial> {
 /// The delivery street, or a prompt to add one.
 String _streetOr(BuildContext context, Address address) =>
     address.street.ru.trim().isEmpty ? context.l10n.addAddress : context.tr(address.street);
+
+/// "Good morning/afternoon/evening/night, name" by the phone's clock.
+String _greeting(BuildContext context, String name) {
+  final l10n = context.l10n;
+  final h = DateTime.now().hour;
+  final hello = h >= 5 && h < 12
+      ? l10n.greetMorning
+      : h >= 12 && h < 17
+      ? l10n.greetDay
+      : h >= 17 && h < 23
+      ? l10n.greetEvening
+      : l10n.greetNight;
+  return name.trim().isEmpty ? hello : '$hello, ${name.trim()}';
+}

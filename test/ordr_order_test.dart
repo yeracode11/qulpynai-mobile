@@ -194,6 +194,9 @@ void main() {
     final late = map('AwaitingPayment', expired: true);
     expect((late.status, late.paymentUrl, late.isActive), (OrderStatus.expired, null, false));
     expect(map('CookingStarted', paid: true).status, OrderStatus.baking);
+    // At a store, cooked means ready to collect.
+    final ready = map('CookingCompleted', paid: true, mode: 'pickup');
+    expect((ready.status, ready.pickup), (OrderStatus.onTheWay, true));
     // Pickup has no courier, so no "courier in N minutes".
     expect(map('CookingStarted', paid: true, mode: 'pickup').etaMinutes, isNull);
   });

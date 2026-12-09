@@ -39,24 +39,38 @@ class NotificationsScreen extends ConsumerWidget {
               child: ListView(
                 padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
                 children: [
-                  Text(l10n.notifSettings, style: AppText.headline),
-                  const SizedBox(height: 10),
-                  QCard(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      children: [
-                        _Toggle(title: l10n.notifOrders, subtitle: l10n.notifOrdersHint, value: prefs.orders, onChanged: ctrl.setOrders),
-                        const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.divider),
-                        _Toggle(title: l10n.notifPromo, subtitle: l10n.notifPromoHint, value: prefs.promo, onChanged: ctrl.setPromo),
-                      ],
+                  // Push isn't there with ORDR yet: switches that change nothing are hidden.
+                  if (ref.watch(apiClientProvider) == null) ...[
+                    Text(l10n.notifSettings, style: AppText.headline),
+                    const SizedBox(height: 10),
+                    QCard(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        children: [
+                          _Toggle(
+                            title: l10n.notifOrders,
+                            subtitle: l10n.notifOrdersHint,
+                            value: prefs.orders,
+                            onChanged: ctrl.setOrders,
+                          ),
+                          const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.divider),
+                          _Toggle(
+                            title: l10n.notifPromo,
+                            subtitle: l10n.notifPromoHint,
+                            value: prefs.promo,
+                            onChanged: ctrl.setPromo,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 22),
+                    const SizedBox(height: 22),
+                  ],
                   Text(l10n.notifRecent, style: AppText.headline),
                   const SizedBox(height: 10),
                   // ORDR has no notifications yet; the samples are for the mock build only.
                   if (ref.watch(apiClientProvider) == null)
-                    for (final n in MockData.notifications) Padding(padding: const EdgeInsets.only(bottom: 10), child: _NotificationTile(n))
+                    for (final n in MockData.notifications)
+                      Padding(padding: const EdgeInsets.only(bottom: 10), child: _NotificationTile(n))
                   else
                     Text(l10n.notifEmpty, style: AppText.ui(14, color: AppColors.muted)),
                 ],

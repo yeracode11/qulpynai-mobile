@@ -70,7 +70,10 @@ abstract final class OrdrMappers {
             for (final o in _list(g['options']))
               ModifierOption(
                 id: _int(o['id']) ?? 0,
-                name: _text(o['name'], _list(kkGroups[g['id']]?['options']).where((k) => k['id'] == o['id']).firstOrNull?['name']),
+                name: _text(
+                  o['name'],
+                  _list(kkGroups[g['id']]?['options']).where((k) => k['id'] == o['id']).firstOrNull?['name'],
+                ),
                 priceDelta: _int(o['price_delta']) ?? 0,
                 isDefault: o['is_default'] == true,
                 inStock: o['in_stock'] != false,
@@ -144,6 +147,11 @@ abstract final class OrdrMappers {
     final url = payment['url'] is String ? Uri.tryParse(payment['url']! as String) : null;
     final left = estimated?.difference(now).inMinutes;
     final delivery = o['mode'] == null || o['mode'] == 'delivery';
+    // At a store, "cooked / waiting" means ready to collect: the third step.
+    final raw = '${o['status'] ?? ''}';
+    if (!delivery && status == OrderStatus.baking && (raw == 'CookingCompleted' || raw == 'Waiting')) {
+      status = OrderStatus.onTheWay;
+    }
     return Order(
       id: '${o['id']}',
       number: _int(o['order_number']) ?? 0,
@@ -155,6 +163,7 @@ abstract final class OrdrMappers {
           ? left
           : null,
       lines: [for (final i in items) OrderLine('${i['product_id']}', _int(i['quantity']) ?? 1, image: _string(i['image']))],
+      pickup: !delivery,
       paymentUrl: status == OrderStatus.awaitingPayment && url != null && url.hasScheme ? url : null,
     );
   }
@@ -191,7 +200,10 @@ abstract final class OrdrMappers {
       location: GeoPoint(_double(t['lat'])!, _double(t['lng'])!),
       opensAt: opens,
       closesAt: closes,
-      timing: {'pickup': orderTiming(t, 'pickup'), if (_modeOn(t['slot_minutes'], 'dine_in')) 'dine_in': orderTiming(t, 'dine_in')},
+      timing: {
+        'pickup': orderTiming(t, 'pickup'),
+        if (_modeOn(t['slot_minutes'], 'dine_in')) 'dine_in': orderTiming(t, 'dine_in'),
+      },
     );
   }
 
@@ -239,7 +251,9 @@ abstract final class OrdrMappers {
   }
 
   static String? _firstImage(List<Map<String, Object?>> products, Object? categoryId) => products
-      .where((p) => p['category_id'] == categoryId || (p['category_ids'] is List && (p['category_ids']! as List).contains(categoryId)))
+      .where(
+        (p) => p['category_id'] == categoryId || (p['category_ids'] is List && (p['category_ids']! as List).contains(categoryId)),
+      )
       .map((p) => _string(p['image']))
       .nonNulls
       .firstOrNull;
@@ -251,7 +265,8 @@ abstract final class OrdrMappers {
     return LocalizedText(r, _string(kk) ?? r);
   }
 
-  static List<Map<String, Object?>> _list(Object? json) => json is List ? json.whereType<Map<String, Object?>>().toList() : const [];
+  static List<Map<String, Object?>> _list(Object? json) =>
+      json is List ? json.whereType<Map<String, Object?>>().toList() : const [];
 
   static String? _string(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
 

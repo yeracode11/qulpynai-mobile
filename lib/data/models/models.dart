@@ -323,7 +323,11 @@ class Order {
     this.etaMinutes,
     this.lines = const [],
     this.paymentUrl,
+    this.pickup = false,
   });
+
+  /// Collected at a store (pickup or eat-in), so no courier steps.
+  final bool pickup;
 
   /// Card payment page for an [OrderStatus.awaitingPayment] order whose
   /// link still works; null otherwise.

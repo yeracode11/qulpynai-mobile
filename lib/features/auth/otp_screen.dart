@@ -11,10 +11,13 @@ import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
+import '../../data/api/api_client.dart';
 import '../../data/providers.dart';
+import '../../data/repositories/repositories.dart';
 import 'auth_controller.dart';
 
-/// 1h — 4-digit SMS code. Mock accepts `1234`.
+/// 1h — SMS code; length and resend pause come from the server
+/// (`auth/config`). Mock accepts `1234`.
 class OtpScreen extends ConsumerStatefulWidget {
   const OtpScreen({super.key, required this.phone, this.next});
 
@@ -28,13 +31,14 @@ class OtpScreen extends ConsumerStatefulWidget {
 }
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
-  static const _length = 4;
-  static const _resendSeconds = 42;
+  AuthConfig? get _config => ref.read(authConfigProvider).value;
+  int get _length => _config?.otpLength ?? 4;
+  int get _resendSeconds => _config?.resendSeconds ?? 42;
 
   final _controller = TextEditingController();
   final _focus = FocusNode();
   Timer? _timer;
-  int _secondsLeft = _resendSeconds;
+  int _secondsLeft = 42;
   bool _error = false;
   bool _checking = false;
 
@@ -53,6 +57,18 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       if (_secondsLeft <= 1) t.cancel();
       setState(() => _secondsLeft--);
     });
+  }
+
+  /// Sends a new code, then starts the pause again.
+  Future<void> _resend() async {
+    setState(_startTimer);
+    try {
+      await ref.read(authRepositoryProvider).requestCode(widget.phone);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _secondsLeft = 0);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.networkError)));
+    }
   }
 
   @override
@@ -161,7 +177,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   if (_error)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(l10n.otpWrong, style: AppText.ui(13, color: AppColors.redDark)),
+                      child: Text(
+                        ref.watch(apiClientProvider) == null ? l10n.otpWrong : l10n.otpWrongReal,
+                        style: AppText.ui(13, color: AppColors.redDark),
+                      ),
                     ),
                   Row(
                     children: [
@@ -170,17 +189,19 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             ? Text(l10n.resendIn(time), style: AppText.ui(14, color: AppColors.muted))
                             : Align(
                                 alignment: AlignmentDirectional.centerStart,
-                                child: TextLink(label: l10n.resend, color: AppColors.tealDark, onPressed: () => setState(_startTimer)),
+                                child: TextLink(label: l10n.resend, color: AppColors.tealDark, onPressed: _resend),
                               ),
                       ),
                       TextLink(label: l10n.changeNumber, onPressed: () => context.pop()),
                     ],
                   ),
                   const SizedBox(height: 24),
-                  Text(
-                    l10n.otpHint,
-                    style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
-                  ),
+                  // The test code exists only on the mocks.
+                  if (ref.watch(apiClientProvider) == null)
+                    Text(
+                      l10n.otpHint,
+                      style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
+                    ),
                 ],
               ),
             ),
