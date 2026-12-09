@@ -353,6 +353,24 @@
   "pickupStore": "Магазин самовывоза",
   "dineIn": "В зале",
   "noSlots": "На этот день заказы не принимаются",
+  "closedNow": "Сейчас закрыто",
+  "opensAt": "Откроемся в {time}",
+  "opensTomorrowAt": "Откроемся завтра в {time}",
+  "preorderHint": "Можно оформить предзаказ ко времени",
+  "@opensAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@opensTomorrowAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "addAddress": "Укажите адрес доставки",
   "notifEmpty": "Здесь появятся уведомления о заказах",
   "legalDocs": "Документы",

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
+import 'package:qulpynai_mobile/data/models/models.dart';
 import 'package:qulpynai_mobile/data/ordr/ordr_mappers.dart';
 import 'package:qulpynai_mobile/data/ordr/ordr_repositories.dart';
 
@@ -127,5 +128,20 @@ void main() {
       final city = (await OrdrCities(api).cities()).single;
       expect(city.modes, {'delivery', 'pickup', 'dine_in'});
     });
+  });
+
+  test('when a closed store opens next', () {
+    // 07:30–23:59 every day.
+    const t = OrderTiming(
+      hours: {1: (450, 1439), 2: (450, 1439), 3: (450, 1439), 4: (450, 1439), 5: (450, 1439), 6: (450, 1439), 7: (450, 1439)},
+    );
+    expect(t.nextOpening(DateTime(2026, 12, 10, 0, 6)), DateTime(2026, 12, 10, 7, 30));
+    expect(t.nextOpening(DateTime(2026, 12, 10, 12)), isNull);
+    expect(t.nextOpening(DateTime(2026, 12, 10, 23, 59, 30)), DateTime(2026, 12, 11, 7, 30));
+    // Sunday off: Saturday night opens Monday.
+    const weekdays = OrderTiming(
+      hours: {1: (480, 1200), 2: (480, 1200), 3: (480, 1200), 4: (480, 1200), 5: (480, 1200), 6: (480, 1200), 7: (1440, 0)},
+    );
+    expect(weekdays.nextOpening(DateTime(2026, 12, 12, 21)), DateTime(2026, 12, 14, 8));
   });
 }

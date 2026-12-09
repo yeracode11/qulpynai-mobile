@@ -204,7 +204,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final shown = problem != null && problem.key == 'order.empty_cart' && stopped != null ? stopped : (problem ?? stopped);
     final total = server != null && server.totals.total > 0 ? server.totals.total : (ordr ? cart.subtotal : cart.total);
     final now = DateTime.now();
-    final plan = _plan(ordr: ordr, timing: _timingFor(mode, store, delivery), day: _day, now: now);
+    final timing = _timingFor(mode, store, delivery);
+    final plan = _plan(ordr: ordr, timing: timing, day: _day, now: now);
+    // Closed right now (as the site says): when it opens and that a time can be picked.
+    final opens = ordr ? timing?.nextOpening(now) : null;
+    final closedNote = opens == null
+        ? null
+        : [
+            l10n.closedNow,
+            opens.day == now.day
+                ? l10n.opensAt(_hhmm(opens))
+                : (opens.difference(DateTime(now.year, now.month, now.day)).inDays == 1
+                      ? l10n.opensTomorrowAt(_hhmm(opens))
+                      : l10n.opensAt(
+                          '${opens.day.toString().padLeft(2, '0')}.${opens.month.toString().padLeft(2, '0')} ${_hhmm(opens)}',
+                        )),
+            if ((timing?.scheduled ?? false) && plan.days.isNotEmpty) l10n.preorderHint,
+          ].join(' · ');
     String dayLabel(int d) {
       if (d == 0) return l10n.today;
       if (d == 1) return l10n.tomorrow;
@@ -300,6 +316,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  if (closedNote != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(16)),
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          const Icon(Icons.schedule_rounded, size: 20, color: AppColors.primaryInk),
+                          Expanded(
+                            child: Text(
+                              closedNote,
+                              style: AppText.ui(13, weight: FontWeight.w600, color: AppColors.primaryInk, height: 1.3),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   QCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

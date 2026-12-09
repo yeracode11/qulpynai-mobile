@@ -81,6 +81,28 @@ class OrderTiming {
     return out;
   }
 
+  /// When it opens next if it's closed at [now]; null while open (or when
+  /// it never opens in the next week).
+  DateTime? nextOpening(DateTime now) {
+    final nowMinutes = now.hour * 60 + now.minute;
+    for (var d = 0; d < 8; d++) {
+      final date = DateTime(now.year, now.month, now.day + d);
+      var (open, close) = hoursOn(date.weekday);
+      if (open >= 24 * 60 && close == 0) continue; // day off
+      if (close <= open) close += 24 * 60; // past midnight
+      if (d == 0) {
+        if (nowMinutes >= open && nowMinutes < close) return null;
+        // Still inside yesterday's past-midnight hours.
+        final (yOpen, yClose) = hoursOn(DateTime(now.year, now.month, now.day - 1).weekday);
+        if (yClose <= yOpen && yClose > 0 && nowMinutes < yClose && !(yOpen >= 24 * 60 && yClose == 0)) return null;
+        if (nowMinutes < open) return date.add(Duration(minutes: open));
+        continue;
+      }
+      return date.add(Duration(minutes: open));
+    }
+    return null;
+  }
+
   /// Days from today that have something to pick, at most [max].
   List<int> days(DateTime now, {int max = 7}) => [
     for (var d = 0; d < max; d++)
@@ -400,7 +422,8 @@ class UserProfile {
   final Address address;
 
   /// First name and surname, for the profile header and the order recipient.
-  LocalizedText get fullName => surname.isEmpty ? name : LocalizedText('${name.ru} $surname'.trim(), '${name.kk} $surname'.trim());
+  LocalizedText get fullName =>
+      surname.isEmpty ? name : LocalizedText('${name.ru} $surname'.trim(), '${name.kk} $surname'.trim());
 }
 
 /// Fields the customer changed on the edit screen; null means unchanged.
