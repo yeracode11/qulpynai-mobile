@@ -6,6 +6,7 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_text.dart';
 import '../core/utils/l10n.dart';
 import '../core/widgets/glass.dart';
+import '../core/widgets/q_icons.dart';
 import '../features/cart/cart_controller.dart';
 
 /// Floating pill tab bar with icon-only tabs and a separate teal cart button.
@@ -19,8 +20,9 @@ class QTabBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final count = ref.watch(cartProvider.select((c) => c.count));
-    final tabs = [
-      (Icons.home_rounded, l10n.tabHome),
+    // null = the Figma house glyph (QIcons.home) instead of a Material icon.
+    final tabs = <(IconData?, String)>[
+      (null, l10n.tabHome),
       (Icons.cake_rounded, l10n.tabMenu),
       (Icons.location_on_rounded, l10n.tabStores),
       (Icons.person_rounded, l10n.tabProfile),
@@ -70,10 +72,15 @@ class QTabBar extends ConsumerWidget {
 class _TabItem extends StatelessWidget {
   const _TabItem({required this.icon, required this.label, required this.active, required this.onTap});
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final bool active;
   final VoidCallback onTap;
+
+  Widget _glyph(Color color) {
+    final icon = this.icon;
+    return icon == null ? QIcon(QIcons.home, width: 24, height: 24, color: color) : Icon(icon, size: 28, color: color);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +108,7 @@ class _TabItem extends StatelessWidget {
                   shape: BoxShape.circle,
                   boxShadow: active ? const [BoxShadow(color: Color(0x0D000000), blurRadius: 7, offset: Offset(0, 2))] : null,
                 ),
-                child: Icon(icon, size: 28, color: active ? AppColors.primary : AppColors.primaryInk),
+                child: Center(child: _glyph(active ? AppColors.primary : AppColors.primaryInk)),
               ),
             ),
           ),
@@ -130,12 +137,12 @@ class _CartButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.white),
-              // Teal with a light sheen from the top-right corner.
+              // Teal with a soft lighter sheen from the top-right (Figma 1.0).
               gradient: const LinearGradient(
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
-                colors: [Color(0xFF85D4D4), AppColors.primary],
-                stops: [0, .4],
+                colors: [Color(0xFF1EC0BF), AppColors.primary],
+                stops: [0, .5],
               ),
               boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: .35), blurRadius: 20, offset: const Offset(0, 8))],
             ),
@@ -143,18 +150,24 @@ class _CartButton extends StatelessWidget {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                const Icon(Icons.shopping_basket_rounded, size: 32, color: AppColors.white),
+                // Basket glyph 41 x 36.6 (Figma: two handles, three slots).
+                const QIcon(QIcons.basket, width: 41, height: 36.6, color: AppColors.white),
                 if (count > 0)
                   PositionedDirectional(
                     top: -2,
-                    end: 4,
+                    end: 2,
+                    // White disc with the count in teal; widens into a pill
+                    // for two-digit counts.
                     child: Container(
-                      constraints: const BoxConstraints(minWidth: 20),
-                      height: 20,
+                      constraints: const BoxConstraints(minWidth: 21),
+                      height: 21,
                       padding: const EdgeInsets.symmetric(horizontal: 5),
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(10)),
-                      child: Text('$count', style: AppText.num(12, color: AppColors.primaryInk)),
+                      decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(10.5)),
+                      child: Text(
+                        '$count',
+                        style: AppText.num(13, weight: FontWeight.w800, color: AppColors.primary),
+                      ),
                     ),
                   ),
               ],
