@@ -66,6 +66,9 @@ class _Lines extends ConsumerWidget {
     final l10n = context.l10n;
     final ctrl = ref.read(cartProvider.notifier);
     final upsell = ref.watch(upsellProvider).value ?? const [];
+    // Lines ORDR won't sell now (stop list, out of hours): line id → reason.
+    final unavailable = ref.watch(ordrCartSyncProvider)?.unavailable ?? const <String, String>{};
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
       children: [
@@ -91,7 +94,13 @@ class _Lines extends ConsumerWidget {
                           [formatWeight(line.weightGrams), if (line.note?.isNotEmpty ?? false) '«${line.note}»'].join(' · '),
                           style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
                         ),
-                        Text(formatTenge(line.total), style: AppText.num(15)),
+                        if (unavailable.containsKey(line.key))
+                          Text(
+                            kk ? 'Қазір сатылымда жоқ — себеттен алып тастаңыз' : 'Сейчас нет в продаже — уберите из корзины',
+                            style: AppText.ui(12, weight: FontWeight.w600, color: AppColors.red, height: 1.25),
+                          )
+                        else
+                          Text(formatTenge(line.total), style: AppText.num(15)),
                       ],
                     ),
                   ),

@@ -13,12 +13,18 @@ abstract final class OrdrProblems {
     'delivery.out_of_zone': LocalizedText('По этому адресу пока не доставляем', 'Бұл мекенжайға әзірге жеткізбейміз'),
     'cart.terminal_required': LocalizedText('Выберите магазин для самовывоза', 'Алып кететін дүкенді таңдаңыз'),
     'order.terminal_unavailable': LocalizedText('Магазин сейчас не принимает заказы', 'Дүкен қазір тапсырыс қабылдамайды'),
-    'order.no_serving_terminal': LocalizedText('По этому адресу сейчас никто не доставляет', 'Бұл мекенжайға қазір ешкім жеткізбейді'),
+    'order.no_serving_terminal': LocalizedText(
+      'По этому адресу сейчас никто не доставляет',
+      'Бұл мекенжайға қазір ешкім жеткізбейді',
+    ),
     'order.mode_unavailable': LocalizedText('Этот способ получения сейчас недоступен', 'Бұл алу тәсілі қазір қолжетімсіз'),
     'order.asap_outside_hours': LocalizedText('Сейчас не работаем — выберите время', 'Қазір жұмыс істемейміз — уақытты таңдаңыз'),
     'order.schedule_outside_hours': LocalizedText('Выбранное время недоступно', 'Таңдалған уақыт қолжетімсіз'),
     'order.schedule_expired': LocalizedText('Выбранное время уже прошло', 'Таңдалған уақыт өтіп кетті'),
-    'availability.stop_list': LocalizedText('Один из товаров закончился', 'Тауарлардың бірі таусылды'),
+    'availability.stop_list': LocalizedText(
+      'Части товаров сейчас нет в продаже — уберите их в корзине',
+      'Кейбір тауарлар қазір сатылымда жоқ — оларды себеттен алып тастаңыз',
+    ),
     'availability.reserve': LocalizedText('Столько штук уже нет в наличии', 'Мұнша дана қалмады'),
     'order.modifier_required': LocalizedText('Выберите обязательные опции товара', 'Тауардың міндетті опцияларын таңдаңыз'),
     'cart.payment_required': LocalizedText('Выберите способ оплаты', 'Төлем тәсілін таңдаңыз'),
@@ -50,7 +56,9 @@ abstract final class OrdrProblems {
       final amount = shortfall == null ? '' : ' ${formatTenge(shortfall)}';
       return lang == 'kk' ? 'Ең аз сомаға дейін тағы$amount қосыңыз' : 'Добавьте ещё$amount до минимальной суммы';
     }
-    return (_texts[p.key] ?? const LocalizedText('Заказ сейчас не оформить', 'Тапсырысты қазір рәсімдеу мүмкін емес')).resolve(lang);
+    return (_texts[p.key] ?? const LocalizedText('Заказ сейчас не оформить', 'Тапсырысты қазір рәсімдеу мүмкін емес')).resolve(
+      lang,
+    );
   }
 
   /// Problems solved on the payment screen, not at checkout.

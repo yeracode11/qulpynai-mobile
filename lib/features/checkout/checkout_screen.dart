@@ -197,7 +197,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final store = pickup ? ref.watch(pickupStoreProvider).value : null;
     final delivery = ordr && !pickup ? ref.watch(deliveryTimingProvider).value : null;
     // Payment problems are solved on the next screen.
+    // Items on the stop list count as nothing, so ORDR may call the cart
+    // empty; say which items instead.
+    final stopped = server == null || server.unavailable.isEmpty ? null : CartProblem(server.unavailable.values.first);
     final problem = server?.problems.where((p) => !OrdrProblems.isPayment(p)).firstOrNull;
+    final shown = problem != null && problem.key == 'order.empty_cart' && stopped != null ? stopped : (problem ?? stopped);
     final total = server != null && server.totals.total > 0 ? server.totals.total : (ordr ? cart.subtotal : cart.total);
     final now = DateTime.now();
     final plan = _plan(ordr: ordr, timing: _timingFor(mode, store, delivery), day: _day, now: now);
@@ -436,20 +440,20 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     Text(formatTenge(total), style: AppText.num(22)),
                   ],
                 ),
-                if (problem != null)
+                if (shown != null)
                   Row(
                     spacing: 8,
                     children: [
                       const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.redDark),
                       Expanded(
                         child: Text(
-                          OrdrProblems.text(problem, Localizations.localeOf(context).languageCode),
+                          OrdrProblems.text(shown, Localizations.localeOf(context).languageCode),
                           style: AppText.ui(13, weight: FontWeight.w600, color: AppColors.redDark),
                         ),
                       ),
                     ],
                   ),
-                PillButton(label: l10n.toPay, onPressed: cart.isEmpty || problem != null ? null : _toPayment),
+                PillButton(label: l10n.toPay, onPressed: cart.isEmpty || shown != null ? null : _toPayment),
               ],
             ),
           ],
