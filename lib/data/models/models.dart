@@ -481,7 +481,14 @@ class Address {
 /// Delivery zone drawn on the map, mirrors the backend's `DeliveryZone`
 /// (`GET /api/delivery-zones/`).
 class DeliveryZone {
-  const DeliveryZone({required this.id, required this.name, required this.color, required this.points, required this.price});
+  const DeliveryZone({
+    required this.id,
+    required this.name,
+    required this.color,
+    required this.points,
+    required this.price,
+    this.freeFrom,
+  });
 
   final int id;
   final String name;
@@ -494,6 +501,9 @@ class DeliveryZone {
 
   /// Delivery price in this zone, tenge.
   final int price;
+
+  /// Order sum from which delivery here is free, tenge; null if never.
+  final int? freeFrom;
 
   bool contains(GeoPoint p) => pointInPolygon(p, points);
 }

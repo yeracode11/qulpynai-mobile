@@ -40,6 +40,7 @@ flutter:
     - assets/images/products/
     - assets/images/map/
     - assets/images/menu/
+    - assets/zones/
 
   fonts:
     - family: Onest

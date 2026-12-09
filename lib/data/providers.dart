@@ -11,6 +11,7 @@ import 'mock/mock_data.dart';
 import 'models/models.dart';
 import 'ordr/ordr_auth.dart';
 import 'ordr/ordr_repositories.dart';
+import 'ordr/zones_snapshot.dart';
 import 'repositories/repositories.dart';
 import 'site/site_content.dart';
 
@@ -131,7 +132,10 @@ final cityModesProvider = Provider<Set<String>>((ref) {
 /// Delivery zones drawn on the address map. ORDR doesn't send zone
 /// borders (it checks the address itself), so with ORDR there are none.
 final deliveryZonesProvider = FutureProvider<List<DeliveryZone>>((ref) async {
-  if (ref.watch(apiClientProvider) != null) return const [];
+  // ORDR serves no zones: the bundled snapshot of the site's, Almaty only.
+  if (ref.watch(apiClientProvider) != null) {
+    return ref.watch(cityIdProvider) == ZonesSnapshot.cityId ? ZonesSnapshot.load() : const [];
+  }
   return ref.watch(deliveryRepositoryProvider).zones();
 });
 

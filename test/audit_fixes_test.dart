@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:qulpynai_mobile/data/mock/mock_data.dart';
 import 'package:qulpynai_mobile/core/state/app_state.dart';
 import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
@@ -155,9 +156,12 @@ void main() {
       expect((again.street.ru, again.apartment, again.floor, again.location?.lat), ('Абая, 10', '12', '3', 43.24));
     });
 
-    test('with ORDR no mock delivery zones are drawn or checked', () async {
+    test('with ORDR the zones are the site snapshot, never the mocks', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
       final c = open();
-      expect(await c.read(deliveryZonesProvider.future), isEmpty);
+      final zones = await c.read(deliveryZonesProvider.future);
+      expect(zones, hasLength(15));
+      expect(zones.any((z) => MockData.deliveryZones.any((m) => m.id == z.id && m.name == z.name)), isFalse);
     });
   });
 

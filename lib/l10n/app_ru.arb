@@ -308,6 +308,14 @@
   "outOfZone": "Адрес вне зоны доставки",
   "outOfZoneHint": "Выберите другой адрес или заберите заказ в магазине",
   "zonePrice": "Доставка {price}",
+  "freeFrom": "бесплатно от {amount}",
+  "@freeFrom": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "@zonePrice": {
     "placeholders": {
       "price": {

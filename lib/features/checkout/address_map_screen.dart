@@ -97,7 +97,7 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final Address? address = ref.watch(addressProvider);
-    // ORDR checks the zone itself at checkout; only the mocks draw zones.
+    // With ORDR the zones are the site's snapshot; ORDR still checks at checkout.
     final ordr = ref.watch(apiClientProvider) != null;
     final zones = ref.watch(deliveryZonesProvider).value ?? const <DeliveryZone>[];
     final start = address?.location ?? GeoPoint.almaty;
@@ -233,6 +233,15 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                         _AddressField(address: address, moved: _moved, onTap: address == null ? null : () => _editAddress(address)),
                         if (outside)
                           _ZoneNote(ok: false, title: l10n.outOfZone, body: l10n.outOfZoneHint)
+                        else if (ordr && zone != null)
+                          _ZoneNote(
+                            ok: true,
+                            title: l10n.inZone,
+                            body: [
+                              l10n.zonePrice(formatTenge(zone.price)),
+                              if (zone.freeFrom case final from?) l10n.freeFrom(formatTenge(from)),
+                            ].join(' · '),
+                          )
                         else if (!ordr)
                           _ZoneNote(
                             ok: true,
