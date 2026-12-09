@@ -122,7 +122,6 @@ class _HomeBento extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const _BentoTiles(),
-                    const SizedBox(height: 20),
                     const _PromoStrip(),
                     ...switch (ref.watch(usualProductsProvider).value) {
                       final usual? when usual.isNotEmpty => [
@@ -265,22 +264,35 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// Static promo strip under the tiles ("Тәтті комбо", Figma 1.0).
-class _PromoStrip extends StatelessWidget {
+/// Banner under the tiles ("Тәтті комбо", Figma 1.0), managed in the site
+/// admin as a "strip" banner. Takes no room while there is none.
+class _PromoStrip extends ConsumerWidget {
   const _PromoStrip();
 
   @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: AspectRatio(
-        aspectRatio: 350 / 120,
-        child: Material(
-          color: AppColors.primary,
-          child: Ink.image(
-            image: const AssetImage('assets/images/menu/promo_combo.jpg'),
-            fit: BoxFit.cover,
-            child: InkWell(onTap: () => context.go('/menu')),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final promo = ref.watch(promoStripProvider).value;
+    if (promo == null) return const SizedBox.shrink();
+    final link = promo.link;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Semantics(
+        button: link != null,
+        label: context.tr(promo.title),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: AspectRatio(
+            aspectRatio: 350 / 120,
+            child: Material(
+              color: AppColors.primary,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppImage(src: promo.image, alignment: Alignment(0, promo.imageAlignment)),
+                  if (link != null) InkWell(onTap: () => openPromoLink(context, link, switchTab: true)),
+                ],
+              ),
+            ),
           ),
         ),
       ),

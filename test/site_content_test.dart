@@ -43,7 +43,7 @@ void main() {
 
     final promos = await SiteContentRepository('https://qulpynai.darasoft.kz', httpClient: client).banners();
 
-    expect(asked.toString(), 'https://qulpynai.darasoft.kz/api/mobile/banners/');
+    expect(asked.toString(), 'https://qulpynai.darasoft.kz/api/mobile/banners/?placement=carousel');
     expect(promos, hasLength(2));
     expect(promos[0].id, 'site-7');
     expect(promos[0].title.kk, 'Көктемгі торттар');
@@ -53,6 +53,16 @@ void main() {
     expect(promos[1].title.kk, 'Сайт');
     expect(promos[1].subtitle, isNull);
     expect(promos[1].link, isNull);
+  });
+
+  test('the strip banner is asked for by placement', () async {
+    late Uri asked;
+    final client = MockClient((req) async {
+      asked = req.url;
+      return http.Response('[]', 200);
+    });
+    expect(await SiteContentRepository('https://x.kz/', httpClient: client).banners(placement: 'strip'), isEmpty);
+    expect(asked.queryParameters['placement'], 'strip');
   });
 
   test('a failed request is an ApiException', () async {

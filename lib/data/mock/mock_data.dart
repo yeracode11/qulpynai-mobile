@@ -568,6 +568,14 @@ abstract final class MockData {
     ),
   ];
 
+  /// Banner under the home tiles ("Тәтті комбо", Figma 1.0).
+  static const promoStrip = Promo(
+    id: 'combo',
+    title: LocalizedText.same('Тәтті комбо'),
+    image: 'assets/images/menu/promo_combo.jpg',
+    link: '/menu',
+  );
+
   static final notifications = <AppNotification>[
     AppNotification(
       title: LocalizedText('Заказ № 10482 в пути', '№ 10482 тапсырыс жолда'),

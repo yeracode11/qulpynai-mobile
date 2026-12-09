@@ -93,6 +93,14 @@ final promosProvider = FutureProvider<List<Promo>>((ref) {
   final site = ref.watch(siteContentProvider);
   return site == null ? ref.watch(catalogRepositoryProvider).promos() : site.banners();
 });
+
+/// Banner under the home tiles: the first "strip" banner from the site
+/// admin, or none. Without the site, the combo picture from the design.
+final promoStripProvider = FutureProvider<Promo?>((ref) async {
+  final site = ref.watch(siteContentProvider);
+  if (site == null) return MockData.promoStrip;
+  return (await site.banners(placement: 'strip')).firstOrNull;
+});
 final hitsProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).hits());
 final upsellProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).upsell());
 final productsProvider = FutureProvider.family<List<Product>, String?>(

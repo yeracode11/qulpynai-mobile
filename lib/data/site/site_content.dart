@@ -22,12 +22,18 @@ class SiteContentRepository {
 
   Uri _uri(String path) => Uri.parse(baseUrl.endsWith('/') ? baseUrl : '$baseUrl/').resolve(path);
 
-  /// Home carousel banners (`GET api/mobile/banners/`): only those switched
-  /// on and within their dates, already in order.
-  Future<List<Promo>> banners() async {
+  /// Home banners (`GET api/mobile/banners/`): only those switched on and
+  /// within their dates, already in order. [placement] is `carousel` (the
+  /// stories at the top) or `strip` (the banner under the tiles).
+  Future<List<Promo>> banners({String placement = 'carousel'}) async {
     final http.Response res;
     try {
-      res = await _http.get(_uri('api/mobile/banners/'), headers: const {'Accept': 'application/json'}).timeout(timeout);
+      res = await _http
+          .get(
+            _uri('api/mobile/banners/').replace(queryParameters: {'placement': placement}),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(timeout);
     } on Exception catch (e) {
       throw ApiException('site: $e');
     }

@@ -63,16 +63,6 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
     if (_autoplay && _count > 1 && !_timer.isAnimating) _timer.forward();
   }
 
-  /// An in-app route is pushed; a web address from the admin opens in
-  /// the browser sheet inside the app.
-  void _open(BuildContext context, String link) {
-    if (link.startsWith('https://')) {
-      unawaited(openExternal(context, Uri.parse(link), mode: LaunchMode.inAppBrowserView));
-    } else {
-      unawaited(context.push(link));
-    }
-  }
-
   @override
   void dispose() {
     _timer.dispose();
@@ -113,7 +103,7 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
                 _restartTimer();
               },
               itemBuilder: (context, i) =>
-                  _Slide(promo: promos[i], onTap: promos[i].link == null ? null : () => _open(context, promos[i].link!)),
+                  _Slide(promo: promos[i], onTap: promos[i].link == null ? null : () => openPromoLink(context, promos[i].link!)),
             ),
           ),
           PositionedDirectional(
@@ -240,5 +230,18 @@ class _Bars extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+/// Opens a banner's link: a web address from the admin in the browser
+/// sheet inside the app, an in-app route on top of the current screen.
+/// With [switchTab], a menu route switches to the menu tab instead.
+void openPromoLink(BuildContext context, String link, {bool switchTab = false}) {
+  if (link.startsWith('https://')) {
+    unawaited(openExternal(context, Uri.parse(link), mode: LaunchMode.inAppBrowserView));
+  } else if (switchTab && link.startsWith('/menu')) {
+    context.go(link);
+  } else {
+    unawaited(context.push(link));
   }
 }

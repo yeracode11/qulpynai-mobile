@@ -30,6 +30,7 @@ Future<void> refreshCatalog(WidgetRef ref) async {
     ..invalidate(catalogRepositoryProvider)
     ..invalidate(categoriesProvider)
     ..invalidate(promosProvider)
+    ..invalidate(promoStripProvider)
     ..invalidate(hitsProvider)
     ..invalidate(upsellProvider)
     ..invalidate(productsProvider)
