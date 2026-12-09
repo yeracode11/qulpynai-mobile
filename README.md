@@ -18,7 +18,7 @@ flutter run --dart-define-from-file=env/stand.json
 flutter build ipa --release --build-number=N --dart-define-from-file=env/stand.json
 ```
 
-Для прода так же: `env/prod.json` с адресом и ключом прода.
+Для прода: скопируйте `env/prod.example.json` в `env/prod.json` (адрес `https://api-v2.qulpynai.kz/api/v2/external/` уже в нём) и впишите боевой ключ. Прод — это настоящие заказы и оплаты.
 
 Флаги для сборки:
 
