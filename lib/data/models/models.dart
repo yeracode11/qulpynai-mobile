@@ -245,14 +245,25 @@ class AppNotification {
 
 /// Home-screen promo banner (story-style carousel).
 class Promo {
-  const Promo({required this.id, required this.title, required this.image, this.subtitle, this.link, this.imageAlignment = 0});
+  const Promo({
+    required this.id,
+    required this.title,
+    required this.image,
+    this.subtitle,
+    this.link,
+    this.imageAlignment = 0,
+    this.video,
+  });
 
   final String id;
   final LocalizedText title;
   final LocalizedText? subtitle;
 
-  /// Asset path or http(s) URL.
+  /// Asset path or http(s) URL; empty for a banner that is only a video.
   final String image;
+
+  /// MP4 played silently in a loop as the banner's background, or null.
+  final String? video;
 
   /// Vertical focus of the cover crop, -1 (top) … 1 (bottom).
   final double imageAlignment;

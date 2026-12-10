@@ -48,11 +48,13 @@ class SiteContentRepository {
     return [for (final item in json.whereType<Map<String, Object?>>()) ?promoFromJson(item)];
   }
 
-  /// A banner from the site, or null when it lacks a title or picture.
+  /// A banner from the site, or null when it lacks a title or has neither
+  /// a picture nor a video.
   static Promo? promoFromJson(Map<String, Object?> json) {
     final title = _text(json['title']);
-    final image = json['image'];
-    if (title == null || image is! String || image.isEmpty) return null;
+    final image = json['image'] is String ? json['image']! as String : '';
+    final video = json['video'] is String && (json['video']! as String).startsWith('http') ? json['video']! as String : null;
+    if (title == null || (image.isEmpty && video == null)) return null;
     final link = json['link'];
     final alignment = json['imageAlignment'];
     return Promo(
@@ -60,6 +62,7 @@ class SiteContentRepository {
       title: title,
       subtitle: _text(json['subtitle']),
       image: image,
+      video: video,
       imageAlignment: alignment is num ? alignment.toDouble().clamp(-1, 1) : 0,
       link: link is String && link.isNotEmpty ? link : null,
     );

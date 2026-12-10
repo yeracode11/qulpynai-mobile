@@ -9,6 +9,7 @@ import '../../core/theme/app_gloss.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/widgets/banner_media.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/glass.dart';
@@ -291,7 +292,7 @@ class _PromoStrip extends ConsumerWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  AppImage(src: promo.image, alignment: Alignment(0, promo.imageAlignment)),
+                  BannerMedia(image: promo.image, video: promo.video, alignment: Alignment(0, promo.imageAlignment)),
                   if (link != null) InkWell(onTap: () => openPromoLink(context, link, switchTab: true)),
                 ],
               ),

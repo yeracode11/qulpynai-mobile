@@ -23,6 +23,7 @@ dependencies:
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
+  video_player: ^2.14.1
   webview_flutter: ^4.14.1
   yandex_mapkit: ^4.3.0
 

@@ -9,7 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/utils/launch.dart';
-import '../../core/widgets/visuals.dart';
+import '../../core/widgets/banner_media.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 
@@ -150,7 +150,7 @@ class _Slide extends StatelessWidget {
           children: [
             ColoredBox(
               color: AppColors.teal,
-              child: AppImage(src: promo.image, alignment: Alignment(0, promo.imageAlignment)),
+              child: BannerMedia(image: promo.image, video: promo.video, alignment: Alignment(0, promo.imageAlignment)),
             ),
             const DecoratedBox(
               decoration: BoxDecoration(
