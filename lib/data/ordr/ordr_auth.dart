@@ -126,7 +126,9 @@ class OrdrProfileRepository implements ProfileRepository {
   Future<(int, {bool canJoin, int? joinBonuses})> _loyalty() async {
     try {
       final d = _data(await _api.get('cart/loyalty'));
-      if (d['enabled'] != true) return (0, canJoin: false, joinBonuses: null);
+      // On prod `enabled` stays false until the customer signs up for the
+      // programme on the site, so that also means "offer to join".
+      if (d['enabled'] != true) return (0, canJoin: true, joinBonuses: (d['join_bonuses'] as num?)?.toInt());
       return (
         (d['balance'] as num?)?.toInt() ?? 0,
         canJoin: d['member'] == false,

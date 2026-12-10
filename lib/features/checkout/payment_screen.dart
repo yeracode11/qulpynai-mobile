@@ -365,7 +365,8 @@ extension on _PaymentScreenState {
                         ),
                       ),
                     ),
-                  if (loyalty != null && loyalty.enabled && !loyalty.member)
+                  // Prod keeps `enabled` false until the customer joins on the site.
+                  if (loyalty != null && (!loyalty.enabled || !loyalty.member))
                     QCard(
                       padding: EdgeInsets.zero,
                       child: InkWell(

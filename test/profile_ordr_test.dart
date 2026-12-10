@@ -79,6 +79,11 @@ void main() {
     expect(find.textContaining('за вступление 500 бонусов'), findsOneWidget);
   });
 
+  testWidgets('loyalty off (not signed up yet on prod) also offers to join', (tester) async {
+    await open(tester, session: const AuthSession(token: 't', phone: '+77001234567'));
+    expect(find.text('Вступить в программу'), findsOneWidget);
+  });
+
   testWidgets('a member sees no join button', (tester) async {
     await open(
       tester,
