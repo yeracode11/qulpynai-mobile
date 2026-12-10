@@ -13,7 +13,7 @@ import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 /// Profile tab on ORDR: a guest is asked to sign in, and a customer who
 /// came through Telegram without a name sees their phone instead.
 void main() {
-  Future<ProviderContainer> open(WidgetTester tester, {AuthSession? session}) async {
+  Future<ProviderContainer> open(WidgetTester tester, {AuthSession? session, Map<String, Object?> loyalty = const {'enabled': false}}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -28,7 +28,7 @@ void main() {
             httpClient: MockClient((r) async {
               final data = switch (r.url.path.split('/external/').last) {
                 'profile' => {'id': 1, 'name': null, 'surname': null, 'phone': '+77001234567'},
-                'cart/loyalty' => {'enabled': false},
+                'cart/loyalty' => loyalty,
                 'auth/config' => {
                   'channels': ['telegram'],
                 },
@@ -67,5 +67,24 @@ void main() {
     // Avatar placeholder (the tab bar shows the same icon).
     expect(find.widgetWithIcon(CircleAvatar, Icons.person_rounded), findsOneWidget);
     expect(find.textContaining('700 123'), findsWidgets);
+  });
+
+  testWidgets('a customer outside the bonus programme is offered to join', (tester) async {
+    await open(
+      tester,
+      session: const AuthSession(token: 't', phone: '+77001234567'),
+      loyalty: {'enabled': true, 'member': false, 'balance': 0, 'join_bonuses': 500},
+    );
+    expect(find.text('Вступить в программу'), findsOneWidget);
+    expect(find.textContaining('за вступление 500 бонусов'), findsOneWidget);
+  });
+
+  testWidgets('a member sees no join button', (tester) async {
+    await open(
+      tester,
+      session: const AuthSession(token: 't', phone: '+77001234567'),
+      loyalty: {'enabled': true, 'member': true, 'balance': 1200},
+    );
+    expect(find.text('Вступить в программу'), findsNothing);
   });
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../profile/bonus_join.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_gloss.dart';
 import '../../core/theme/app_text.dart';
@@ -285,6 +286,7 @@ extension on _PaymentScreenState {
   /// Same layout as the mock screen, filled from the ORDR server cart.
   Widget _buildOrdr(BuildContext context) {
     final l10n = context.l10n;
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
     final server = ref.watch(ordrCartSyncProvider);
     final options = server?.paymentMethods ?? const <PaymentOption>[];
     final loyalty = _loyalty;
@@ -363,7 +365,50 @@ extension on _PaymentScreenState {
                         ),
                       ),
                     ),
-                  if (loyalty != null && loyalty.enabled)
+                  if (loyalty != null && loyalty.enabled && !loyalty.member)
+                    QCard(
+                      padding: EdgeInsets.zero,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: () async {
+                          await joinBonusProgramme(context, ref);
+                          if (mounted) unawaited(_loadOrdr());
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          child: Row(
+                            spacing: 12,
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                alignment: Alignment.center,
+                                decoration: const BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle),
+                                child: Text('B', style: AppText.num(14, color: AppColors.greenDark)),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 4,
+                                  children: [
+                                    Text(
+                                      kk ? 'Бонустық бағдарламаға қосылу' : 'Вступить в бонусную программу',
+                                      style: AppText.ui(15, weight: FontWeight.w700),
+                                    ),
+                                    Text(
+                                      joinBonusHint(kk, loyalty.joinBonuses),
+                                      style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted, height: 1.3),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.outline),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (loyalty != null && loyalty.enabled)
                     QCard(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       child: Row(

@@ -21,6 +21,7 @@ import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
+import 'bonus_join.dart';
 
 /// 1p — profile, bonus card, settings and language.
 class ProfileScreen extends ConsumerWidget {
@@ -153,10 +154,33 @@ class ProfileScreen extends ConsumerWidget {
                               SizedBox(
                                 width: 240,
                                 child: Text(
-                                  l10n.bonusHint,
+                                  user.canJoinBonus
+                                      ? joinBonusHint(kk, user.joinBonuses)
+                                      : l10n.bonusHint,
                                   style: AppText.ui(12, weight: FontWeight.w500, color: const Color(0xE6FFFFFF), height: 1.33),
                                 ),
                               ),
+                              if (user.canJoinBonus)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Material(
+                                    color: AppColors.white,
+                                    shape: const StadiumBorder(),
+                                    child: InkWell(
+                                      customBorder: const StadiumBorder(),
+                                      onTap: () => joinBonusProgramme(context, ref),
+                                      child: Container(
+                                        constraints: const BoxConstraints(minHeight: 44),
+                                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          kk ? 'Бағдарламаға қосылу' : 'Вступить в программу',
+                                          style: AppText.ui(14, weight: FontWeight.w700, color: AppColors.primaryInk),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),

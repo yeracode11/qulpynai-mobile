@@ -454,6 +454,8 @@ class UserProfile {
     this.email = '',
     this.birthday,
     this.gender,
+    this.canJoinBonus = false,
+    this.joinBonuses,
   });
 
   UserProfile copyWith({int? bonus, Address? address, ProfileChanges? changes}) => UserProfile(
@@ -465,6 +467,8 @@ class UserProfile {
     phone: phone,
     bonus: bonus ?? this.bonus,
     address: address ?? this.address,
+    canJoinBonus: canJoinBonus,
+    joinBonuses: joinBonuses,
   );
 
   /// First name.
@@ -478,6 +482,13 @@ class UserProfile {
   final Gender? gender;
   final int bonus;
   final Address address;
+
+  /// The bonus programme is on but the customer hasn't joined it yet
+  /// (ORDR `cart/loyalty` member: false): no bonuses until they sign up.
+  final bool canJoinBonus;
+
+  /// Bonuses given for joining, when the programme offers them.
+  final int? joinBonuses;
 
   /// First name and surname, for the profile header and the order recipient.
   LocalizedText get fullName =>

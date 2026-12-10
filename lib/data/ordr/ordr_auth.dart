@@ -106,7 +106,7 @@ class OrdrProfileRepository implements ProfileRepository {
   Future<UserProfile> me() async {
     final bonus = _loyalty(); // never throws, runs alongside the profile request
     final p = _data(await _api.get('profile'));
-    final loyalty = await bonus;
+    final (balance, :canJoin, :joinBonuses) = await bonus;
     return UserProfile(
       name: LocalizedText.same((p['name'] as String? ?? '').trim()),
       surname: (p['surname'] as String? ?? '').trim(),
@@ -114,18 +114,26 @@ class OrdrProfileRepository implements ProfileRepository {
       birthday: DateTime.tryParse(p['birthday'] as String? ?? ''),
       gender: Gender.values.where((g) => g.name == p['gender']).firstOrNull,
       phone: p['phone'] as String? ?? '',
-      bonus: loyalty,
+      bonus: balance,
       address: _address,
+      canJoinBonus: canJoin,
+      joinBonuses: joinBonuses,
     );
   }
 
-  /// Bonus balance; 0 when the program is off or the request fails.
-  Future<int> _loyalty() async {
+  /// Bonus balance (0 when the program is off or the request fails) and
+  /// whether the customer still has to join the programme.
+  Future<(int, {bool canJoin, int? joinBonuses})> _loyalty() async {
     try {
       final d = _data(await _api.get('cart/loyalty'));
-      return d['enabled'] == true ? (d['balance'] as num?)?.toInt() ?? 0 : 0;
+      if (d['enabled'] != true) return (0, canJoin: false, joinBonuses: null);
+      return (
+        (d['balance'] as num?)?.toInt() ?? 0,
+        canJoin: d['member'] == false,
+        joinBonuses: (d['join_bonuses'] as num?)?.toInt(),
+      );
     } on ApiException {
-      return 0;
+      return (0, canJoin: false, joinBonuses: null);
     }
   }
 

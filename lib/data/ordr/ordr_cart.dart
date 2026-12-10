@@ -179,9 +179,25 @@ class ServerCart {
 
 /// Bonus block of the cart (`cart/loyalty`).
 class CartLoyalty {
-  const CartLoyalty({required this.enabled, required this.balance, required this.willEarn, this.maxSpend, this.applied = 0, this.reason});
+  const CartLoyalty({
+    required this.enabled,
+    required this.balance,
+    required this.willEarn,
+    this.maxSpend,
+    this.applied = 0,
+    this.reason,
+    this.member = true,
+    this.joinBonuses,
+  });
 
   final bool enabled;
+
+  /// Whether the customer has joined the programme; until then nothing is
+  /// earned or spent.
+  final bool member;
+
+  /// Bonuses given for joining, if any.
+  final int? joinBonuses;
   final int balance;
 
   /// Credited for this order.
@@ -333,6 +349,8 @@ class OrdrCartSync extends Notifier<ServerCart?> {
       maxSpend: (spend?['max'] as num?)?.toInt(),
       applied: (spend?['applied'] as num?)?.toInt() ?? 0,
       reason: d['reason'] as String?,
+      member: d['member'] != false,
+      joinBonuses: (d['join_bonuses'] as num?)?.toInt(),
     );
   }
 
