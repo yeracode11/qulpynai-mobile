@@ -10,6 +10,7 @@ import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/utils/format.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
 import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
+import 'package:qulpynai_mobile/data/providers.dart';
 import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 
 /// Profile tab on ORDR: a guest is asked to sign in, and a customer who
@@ -154,5 +155,20 @@ void main() {
     expect(deleteCalls, 1);
     expect(container.read(authProvider)?.token, 't');
     expect(find.text('Удалить аккаунт можно после того, как завершится текущий заказ'), findsOneWidget);
+  });
+
+  test('app links from payment open the order', () {
+    expect(appLinkLocation(Uri.parse('qulpynai://order/1042')), '/profile/orders/1042');
+    expect(appLinkLocation(Uri.parse('qulpynai:///order/7')), '/profile/orders/7');
+    expect(appLinkLocation(Uri.parse('qulpynai://something')), '/home');
+    expect(appLinkLocation(Uri.parse('/profile/orders/5')), isNull);
+  });
+
+  testWidgets('qulpynai://order/<id> from the OS opens that order and polls it', (tester) async {
+    final container = await open(tester, session: const AuthSession(token: 't', phone: '+77001234567'));
+    await tester.binding.handlePushRoute('qulpynai://order/1042');
+    await settle(tester);
+    expect(appRouter.state.matchedLocation, '/profile/orders/1042');
+    expect(container.read(ordersFastPollProvider), isNotNull);
   });
 }

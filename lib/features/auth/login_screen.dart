@@ -37,8 +37,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _tgWaiting = false;
   bool _tgPolling = false;
 
+  /// Back from Telegram: check at once instead of waiting for the next tick
+  /// (timers may have been held while the app was in the background).
+  late final _lifecycle = AppLifecycleListener(onResume: () => unawaited(_pollTelegram()));
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle; // starts listening
+  }
+
   @override
   void dispose() {
+    _lifecycle.dispose();
     _tgPoll?.cancel();
     _controller.dispose();
     super.dispose();

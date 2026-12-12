@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,15 +27,39 @@ import '../features/profile/edit_profile_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/stores/stores_screen.dart';
 import '../features/support/support_screen.dart';
+import '../data/providers.dart';
 import 'tab_bar.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// All routes. Tabs live in a [StatefulShellRoute] so each tab keeps its
 /// own stack; full-screen flows (product, cart, checkout) sit on the root.
+/// Where an app link opens: `qulpynai://order/<id>` (ORDR sends the
+/// customer there after card payment, API 9.2) is that order's screen.
+/// Null for ordinary in-app locations.
+String? appLinkLocation(Uri uri) {
+  if (uri.scheme != appLinkScheme) return null;
+  final segments = [if (uri.host.isNotEmpty) uri.host, ...uri.pathSegments.where((s) => s.isNotEmpty)];
+  if (segments.length >= 2 && segments[0] == 'order' && int.tryParse(segments[1]) != null) {
+    return '/profile/orders/${segments[1]}';
+  }
+  return '/home';
+}
+
+/// Custom URL scheme registered in Info.plist and AndroidManifest.xml.
+const appLinkScheme = 'qulpynai';
+
 final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: '/onboarding',
+  redirect: (context, state) {
+    final target = appLinkLocation(state.uri);
+    if (target != null && target != '/home') {
+      // Payment is confirmed a few seconds after the return: poll the order.
+      ProviderScope.containerOf(context, listen: false).read(ordersFastPollProvider.notifier).start();
+    }
+    return target;
+  },
   routes: [
     GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
     GoRoute(
