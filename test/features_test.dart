@@ -117,22 +117,21 @@ void main() {
     expect(find.text('Перейти к оплате'), findsOneWidget);
   });
 
-  testWidgets('paying with bonuses spends them and credits new ones', (tester) async {
+  testWidgets('payment never spends bonuses (app only shows and earns them until January)', (tester) async {
     final container = await _open(tester, '/cart');
     await container.read(authProvider.notifier).signIn(const AuthSession(token: 't', phone: '+77071234567'));
     container.read(cartProvider.notifier).add(MockData.products.first, qty: 3);
     final cart = container.read(cartProvider);
     final before = (await container.read(profileProvider.future)).bonus;
-    final spent = MockData.bonusRules.maxWriteOff(balance: before, subtotal: cart.subtotal);
-    expect(spent, greaterThan(0));
 
     appRouter.push('/payment');
     await _settle(tester);
+    expect(find.byType(Switch), findsNothing);
     await tester.tap(find.text('Оплатить'));
     await _settle(tester);
 
     expect(container.read(cartProvider).isEmpty, isTrue);
     final after = (await container.read(profileProvider.future)).bonus;
-    expect(after, before - spent + MockData.bonusRules.earned(cart.total - spent));
+    expect(after, before + MockData.bonusRules.earned(cart.total));
   });
 }

@@ -160,27 +160,6 @@ class ProfileScreen extends ConsumerWidget {
                                   style: AppText.ui(12, weight: FontWeight.w500, color: const Color(0xE6FFFFFF), height: 1.33),
                                 ),
                               ),
-                              if (user.canJoinBonus)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Material(
-                                    color: AppColors.white,
-                                    shape: const StadiumBorder(),
-                                    child: InkWell(
-                                      customBorder: const StadiumBorder(),
-                                      onTap: () => joinBonusProgramme(context, ref),
-                                      child: Container(
-                                        constraints: const BoxConstraints(minHeight: 44),
-                                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          kk ? 'Бағдарламаға қосылу' : 'Вступить в программу',
-                                          style: AppText.ui(14, weight: FontWeight.w700, color: AppColors.primaryInk),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
                             ],
                           ),
                         ),

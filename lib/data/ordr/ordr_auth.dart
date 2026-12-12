@@ -127,8 +127,11 @@ class OrdrProfileRepository implements ProfileRepository {
     try {
       final d = _data(await _api.get('cart/loyalty'));
       // On prod `enabled` stays false until the customer signs up for the
-      // programme on the site, so that also means "offer to join".
-      if (d['enabled'] != true) return (0, canJoin: true, joinBonuses: (d['join_bonuses'] as num?)?.toInt());
+      // programme on the site, so that also means "not joined yet". The
+      // balance is shown whenever ORDR sends one.
+      if (d['enabled'] != true) {
+        return ((d['balance'] as num?)?.toInt() ?? 0, canJoin: true, joinBonuses: (d['join_bonuses'] as num?)?.toInt());
+      }
       return (
         (d['balance'] as num?)?.toInt() ?? 0,
         canJoin: d['member'] == false,

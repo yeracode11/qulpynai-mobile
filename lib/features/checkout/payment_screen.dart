@@ -21,7 +21,7 @@ import '../cart/cart_controller.dart';
 
 enum _Method { kaspi, card }
 
-/// 1l — payment: Kaspi / card, bonus write-off. On mocks no real payment
+/// 1l — payment: Kaspi / card; bonuses are shown, not spent (until January). On mocks no real payment
 /// is made; with ORDR the methods, bonuses and sum come from the server
 /// cart and "Pay" places the order (`order/create`).
 class PaymentScreen extends ConsumerStatefulWidget {
@@ -33,7 +33,6 @@ class PaymentScreen extends ConsumerStatefulWidget {
 
 class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   _Method _method = _Method.kaspi;
-  bool _useBonus = true;
   bool _paying = false;
 
   /// ORDR bonus block; null in mock mode or while loading.
@@ -56,6 +55,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (cart != null && cart.paymentTypeId == null && options.isNotEmpty) {
         cart = await _choose(options.first);
       }
+      // Bonuses can't be spent in the app until January: drop any write-off
+      // the cart carries (e.g. set on the site).
+      if ((cart?.totals.bonus ?? 0) > 0) await _sync.update({'loyalty_spend_amount': 0});
       final loyalty = await _sync.loyalty();
       if (mounted) setState(() => _loyalty = loyalty);
     } on ApiException {
@@ -64,15 +66,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   }
 
   Future<ServerCart?> _choose(PaymentOption m) => _sync.update({'payment_method': m.method, 'payment_type_id': m.typeId});
-
-  Future<void> _setBonus(bool on) async {
-    setState(() => _useBonus = on);
-    try {
-      await _sync.update({'loyalty_spend_amount': on ? _loyalty?.maxSpend ?? 0 : 0});
-    } on ApiException {
-      return;
-    }
-  }
 
   Future<void> _payOrdr() async {
     if (_paying) return;
@@ -142,11 +135,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final l10n = context.l10n;
     final cart = ref.watch(cartProvider);
     final bonus = ref.watch(profileProvider).value?.bonus ?? 0;
-    final rules = ref.watch(bonusRulesProvider).value;
-    // Bonuses cover part of the goods only, never delivery.
-    final available = rules?.maxWriteOff(balance: bonus, subtotal: cart.subtotal) ?? 0;
-    final writeOff = _useBonus ? available : 0;
-    final amount = cart.total - writeOff;
+    // No bonus write-off in the app until January.
+    const writeOff = 0;
+    final amount = cart.total;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -213,40 +204,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     subtitle: l10n.cardSub,
                   ),
                   const SizedBox(height: 10),
-                  QCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Row(
-                      spacing: 12,
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle),
-                          child: Text('B', style: AppText.num(14, color: AppColors.greenDark)),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 4,
-                            children: [
-                              Text(l10n.useBonus, style: AppText.ui(15, weight: FontWeight.w700)),
-                              Text(
-                                '− ${formatTenge(available)} · ${formatThousands(bonus)}',
-                                style: AppText.num(12, weight: FontWeight.w600, color: AppColors.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Switch(
-                          value: _useBonus && available > 0,
-                          activeTrackColor: AppColors.green,
-                          activeThumbColor: AppColors.white,
-                          onChanged: available > 0 ? (v) => setState(() => _useBonus = v) : null,
-                        ),
-                      ],
-                    ),
-                  ),
+                  _BonusInfo(title: l10n.bonuses, subtitle: formatThousands(bonus)),
                 ],
               ),
             ),
@@ -290,7 +248,6 @@ extension on _PaymentScreenState {
     final server = ref.watch(ordrCartSyncProvider);
     final options = server?.paymentMethods ?? const <PaymentOption>[];
     final loyalty = _loyalty;
-    final canSpend = loyalty != null && loyalty.enabled && (loyalty.maxSpend ?? 0) > 0;
     final amount = server?.totals.payable ?? 0;
     final full = server?.totals.total ?? 0;
     final problem = server?.problems.firstOrNull;
@@ -365,85 +322,22 @@ extension on _PaymentScreenState {
                         ),
                       ),
                     ),
-                  // Prod keeps `enabled` false until the customer joins on the site.
-                  if (loyalty != null && (!loyalty.enabled || !loyalty.member))
-                    QCard(
-                      padding: EdgeInsets.zero,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(22),
-                        onTap: () async {
-                          await joinBonusProgramme(context, ref);
-                          if (mounted) unawaited(_loadOrdr());
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          child: Row(
-                            spacing: 12,
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                alignment: Alignment.center,
-                                decoration: const BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle),
-                                child: Text('B', style: AppText.num(14, color: AppColors.greenDark)),
-                              ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  spacing: 4,
-                                  children: [
-                                    Text(
-                                      kk ? 'Бонустық бағдарламаға қосылу' : 'Вступить в бонусную программу',
-                                      style: AppText.ui(15, weight: FontWeight.w700),
-                                    ),
-                                    Text(
-                                      joinBonusHint(kk, loyalty.joinBonuses),
-                                      style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted, height: 1.3),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.outline),
-                            ],
-                          ),
-                        ),
+                  // Until January bonuses are only shown and earned in the app,
+                  // never spent; joining the programme happens on the site.
+                  if (loyalty != null)
+                    if (!loyalty.enabled || !loyalty.member)
+                      _BonusInfo(
+                        title: kk ? 'Бонустық бағдарлама' : 'Бонусная программа',
+                        subtitle: joinBonusHint(kk, loyalty.joinBonuses),
+                      )
+                    else
+                      _BonusInfo(
+                        title: l10n.bonuses,
+                        subtitle: [
+                          if (loyalty.willEarn > 0) kk ? 'Тапсырыс үшін +${formatThousands(loyalty.willEarn)}' : '+${formatThousands(loyalty.willEarn)} за заказ',
+                          kk ? 'Шотта ${formatThousands(loyalty.balance)}' : 'На счёте ${formatThousands(loyalty.balance)}',
+                        ].join(' · '),
                       ),
-                    )
-                  else if (loyalty != null && loyalty.enabled)
-                    QCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Row(
-                        spacing: 12,
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle),
-                            child: Text('B', style: AppText.num(14, color: AppColors.greenDark)),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 4,
-                              children: [
-                                Text(l10n.useBonus, style: AppText.ui(15, weight: FontWeight.w700)),
-                                Text(
-                                  '− ${formatTenge(loyalty.maxSpend ?? 0)} · ${formatThousands(loyalty.balance)}',
-                                  style: AppText.num(12, weight: FontWeight.w600, color: AppColors.muted),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Switch(
-                            value: canSpend && (server?.totals.bonus ?? 0) > 0,
-                            activeTrackColor: AppColors.green,
-                            activeThumbColor: AppColors.white,
-                            onChanged: canSpend ? (v) => unawaited(_setBonus(v)) : null,
-                          ),
-                        ],
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -534,4 +428,39 @@ class _MethodTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Bonus line at payment: information only, nothing to tap.
+class _BonusInfo extends StatelessWidget {
+  const _BonusInfo({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => QCard(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    child: Row(
+      spacing: 12,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle),
+          child: Text('B', style: AppText.num(14, color: AppColors.greenDark)),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(title, style: AppText.ui(15, weight: FontWeight.w700)),
+              Text(subtitle, style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted, height: 1.3)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

@@ -44,17 +44,11 @@ enum LegalDoc {
   offer('offer'),
   personalData('personal-data-consent'),
   marketing('marketing-consent'),
-  all(''),
-
-  /// Sign-up to the bonus programme on the site, with its consents. ORDR's
-  /// API has no "join" call yet, so the app opens this page.
-  bonusJoin('');
+  all('');
 
   const LegalDoc(this.slug);
 
   final String slug;
 
-  Uri url(String languageCode) => this == bonusJoin
-      ? Uri.https('qulpynai.kz', '/bonus/join')
-      : Uri.https('qulpynai.kz', '/${languageCode == 'kk' ? 'kk' : 'ru'}/legal${slug.isEmpty ? '' : '/$slug'}');
+  Uri url(String languageCode) => Uri.https('qulpynai.kz', '/${languageCode == 'kk' ? 'kk' : 'ru'}/legal${slug.isEmpty ? '' : '/$slug'}');
 }

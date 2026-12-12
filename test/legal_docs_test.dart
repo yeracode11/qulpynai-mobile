@@ -7,6 +7,5 @@ void main() {
     expect(LegalDoc.personalData.url('ru').toString(), 'https://qulpynai.kz/ru/legal/personal-data-consent');
     expect(LegalDoc.marketing.url('kk').toString(), 'https://qulpynai.kz/kk/legal/marketing-consent');
     expect(LegalDoc.all.url('ru').toString(), 'https://qulpynai.kz/ru/legal');
-    expect(LegalDoc.bonusJoin.url('kk').toString(), 'https://qulpynai.kz/bonus/join');
   });
 }

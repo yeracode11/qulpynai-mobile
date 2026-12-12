@@ -16,7 +16,6 @@ String legalTitle(BuildContext context, LegalDoc doc) {
     LegalDoc.personalData => l10n.legalPersonalData,
     LegalDoc.marketing => l10n.legalMarketing,
     LegalDoc.all => l10n.legalAll,
-    LegalDoc.bonusJoin => Localizations.localeOf(context).languageCode == 'kk' ? 'Бонустық бағдарлама' : 'Бонусная программа',
   };
 }
 

@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
+import 'package:qulpynai_mobile/core/utils/format.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
 import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 
@@ -69,19 +70,24 @@ void main() {
     expect(find.textContaining('700 123'), findsWidgets);
   });
 
-  testWidgets('a customer outside the bonus programme is offered to join', (tester) async {
+  testWidgets('a customer outside the bonus programme is told to join on the site', (tester) async {
     await open(
       tester,
       session: const AuthSession(token: 't', phone: '+77001234567'),
       loyalty: {'enabled': true, 'member': false, 'balance': 0, 'join_bonuses': 500},
     );
-    expect(find.text('Вступить в программу'), findsOneWidget);
-    expect(find.textContaining('за вступление 500 бонусов'), findsOneWidget);
+    expect(find.text('Вступить в программу'), findsNothing, reason: 'joining is on the site only');
+    expect(find.textContaining('на сайте qulpynai.kz — за вступление 500 бонусов'), findsOneWidget);
   });
 
-  testWidgets('loyalty off (not signed up yet on prod) also offers to join', (tester) async {
-    await open(tester, session: const AuthSession(token: 't', phone: '+77001234567'));
-    expect(find.text('Вступить в программу'), findsOneWidget);
+  testWidgets('loyalty off (not signed up yet on prod) still shows the balance', (tester) async {
+    await open(
+      tester,
+      session: const AuthSession(token: 't', phone: '+77001234567'),
+      loyalty: {'enabled': false, 'balance': 1500},
+    );
+    expect(find.text(formatThousands(1500)), findsWidgets);
+    expect(find.textContaining('на сайте qulpynai.kz'), findsOneWidget);
   });
 
   testWidgets('a member sees no join button', (tester) async {
