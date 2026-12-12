@@ -193,10 +193,52 @@ extension on _PaymentScreenState {
                       ),
                     ),
                   // Until January bonuses are only shown and earned in the app,
-                  // never spent; joining the programme happens on the site.
+                  // never spent. Prod keeps `enabled` false until the customer
+                  // joins (the site's sign-up page, opened in the app).
                   if (loyalty != null)
                     if (!loyalty.enabled || !loyalty.member)
-                      _BonusInfo(title: kk ? 'Бонустық бағдарлама' : 'Бонусная программа', subtitle: joinBonusHint(kk, loyalty.joinBonuses))
+                      QCard(
+                        padding: EdgeInsets.zero,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(22),
+                          onTap: () async {
+                            await joinBonusProgramme(context, ref);
+                            if (mounted) unawaited(_loadOrdr());
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            child: Row(
+                              spacing: 12,
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  alignment: Alignment.center,
+                                  decoration: const BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle),
+                                  child: Text('B', style: AppText.num(14, color: AppColors.greenDark)),
+                                ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    spacing: 4,
+                                    children: [
+                                      Text(
+                                        kk ? 'Бонустық бағдарламаға қосылу' : 'Вступить в бонусную программу',
+                                        style: AppText.ui(15, weight: FontWeight.w700),
+                                      ),
+                                      Text(
+                                        joinBonusHint(kk, loyalty.joinBonuses),
+                                        style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted, height: 1.3),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.outline),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
                     else
                       _BonusInfo(
                         title: l10n.bonuses,
