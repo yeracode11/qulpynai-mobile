@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -20,8 +21,36 @@ String legalTitle(BuildContext context, LegalDoc doc) {
   };
 }
 
+/// Watches the site's bonus sign-up page (a single-page Nuxt app: consents,
+/// sign-in, questionnaire, card) and reports once it shows the customer's
+/// card, after joining or because they were already a member: the last
+/// of the step markers is current, or the "open my card" button (a link to /profile) is
+/// on screen. Runs in the page; posts `member` to [bonusJoinChannel].
+const bonusJoinWatcher = r'''
+(function () {
+  if (window.__qulpynaiBonusWatch) return;
+  window.__qulpynaiBonusWatch = setInterval(function () {
+    if (!/\/bonus\/join\/?$/.test(location.pathname)) return;
+    var main = document.querySelector('main');
+    if (!main) return;
+    var current = main.querySelector('li[aria-current="step"]');
+    var onCard = !!(current && current.parentElement && current.parentElement.lastElementChild === current);
+    var cardLink = main.querySelector('a.btn-primary[href$="/profile"]');
+    if (onCard || cardLink) {
+      clearInterval(window.__qulpynaiBonusWatch);
+      QulpynaiBonus.postMessage('member');
+    }
+  }, 700);
+})();
+''';
+
+/// JavaScript channel the bonus sign-up page reports through.
+const bonusJoinChannel = 'QulpynaiBonus';
+
 /// Shows a legal page of qulpynai.kz inside the app, under our own header.
 /// Links that leave qulpynai.kz (mail, phone, other sites) open outside.
+/// The bonus sign-up page ([LegalDoc.bonusJoin]) closes itself with `true`
+/// once the site shows the customer's bonus card.
 class LegalDocScreen extends StatefulWidget {
   const LegalDocScreen({required this.doc, super.key});
 
@@ -37,6 +66,16 @@ class _LegalDocScreenState extends State<LegalDocScreen> {
   var _failed = false;
   var _canGoBack = false;
   Uri? _url;
+  var _joined = false;
+
+  void _onBonusMessage(JavaScriptMessage message) {
+    if (message.message != 'member' || _joined || !mounted) return;
+    _joined = true;
+    // A moment to see the card, then back to the app with the news.
+    Future<void>.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted) context.pop(true);
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -55,7 +94,10 @@ class _LegalDocScreenState extends State<LegalDocScreen> {
             if (mounted) setState(() => _failed = false);
           },
           onUrlChange: (_) => _syncHistory(),
-          onPageFinished: (_) => _syncHistory(),
+          onPageFinished: (_) {
+            _syncHistory();
+            if (widget.doc == LegalDoc.bonusJoin) _controller?.runJavaScript(bonusJoinWatcher).ignore();
+          },
           onWebResourceError: (e) {
             if ((e.isForMainFrame ?? true) && mounted) setState(() => _failed = true);
           },
@@ -69,6 +111,7 @@ class _LegalDocScreenState extends State<LegalDocScreen> {
           },
         ),
       )
+      ..addJavaScriptChannel(bonusJoinChannel, onMessageReceived: _onBonusMessage)
       ..loadRequest(_url!);
   }
 

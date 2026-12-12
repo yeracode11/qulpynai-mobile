@@ -26,6 +26,7 @@ void main() {
     AuthSession? session,
     Map<String, Object?> loyalty = const {'enabled': false},
     http.Response Function()? onDelete,
+    Map<String, String> stored = const {},
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -33,6 +34,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         initialSessionProvider.overrideWithValue(session),
+        keyValueStoreProvider.overrideWithValue(MemoryStore(stored)),
         apiClientProvider.overrideWith(
           (ref) => ApiClient(
             baseUrl: 'https://api.ordr.kz/api/v2/external/',
@@ -104,6 +106,16 @@ void main() {
     );
     expect(find.text(formatThousands(1500)), findsWidgets);
     expect(find.text('Вступить в программу'), findsOneWidget);
+  });
+
+  testWidgets('after joining on the site page in the app, the join offer goes away', (tester) async {
+    await open(
+      tester,
+      session: const AuthSession(token: 't', phone: '+77001234567'),
+      loyalty: {'enabled': false, 'balance': 0},
+      stored: {StoreKeys.bonusJoined: '["+77001234567"]'},
+    );
+    expect(find.text('Вступить в программу'), findsNothing);
   });
 
   testWidgets('a member sees no join button', (tester) async {

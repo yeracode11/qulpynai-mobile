@@ -196,7 +196,7 @@ extension on _PaymentScreenState {
                   // never spent. Prod keeps `enabled` false until the customer
                   // joins (the site's sign-up page, opened in the app).
                   if (loyalty != null)
-                    if (!loyalty.enabled || !loyalty.member)
+                    if ((!loyalty.enabled || !loyalty.member) && !ref.watch(joinedBonusHereProvider))
                       QCard(
                         padding: EdgeInsets.zero,
                         child: InkWell(

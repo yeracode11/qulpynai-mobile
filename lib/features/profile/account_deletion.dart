@@ -12,6 +12,7 @@ import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
 import '../cart/cart_controller.dart';
 import '../favorites/favorites_controller.dart';
+import 'bonus_join.dart';
 
 /// ORDR's answer (400) while the customer still has an order in progress.
 const accountActiveOrders = 'account.active_orders';
@@ -34,12 +35,13 @@ Future<void> deleteAccount(ProviderContainer container) async {
 Future<void> wipeCustomerData(ProviderContainer container) async {
   final store = container.read(keyValueStoreProvider);
   await Future.wait([
-    for (final key in const [StoreKeys.cart, StoreKeys.favorites, StoreKeys.cartToken, StoreKeys.address]) store.remove(key),
+    for (final key in const [StoreKeys.cart, StoreKeys.favorites, StoreKeys.cartToken, StoreKeys.address, StoreKeys.bonusJoined]) store.remove(key),
   ]);
   container
     ..invalidate(cartProvider)
     ..invalidate(favoritesProvider)
     ..invalidate(addressProvider)
+    ..invalidate(bonusJoinedProvider)
     ..invalidate(profileProvider)
     ..invalidate(ordersProvider);
 }
