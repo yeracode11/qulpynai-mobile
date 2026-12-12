@@ -921,5 +921,5 @@ abstract final class MockData {
   static const deliveryFee = 900;
 
   /// Bonuses cover up to 50 % of the goods (not delivery); 5 % back.
-  static const bonusRules = BonusRules(maxSharePercent: 50, earnPercent: 5);
+  static const bonusRules = BonusRules(maxSharePercent: 50, earnPercent: 3);
 }

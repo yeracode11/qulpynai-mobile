@@ -509,9 +509,9 @@ class BonusRules {
   const BonusRules({required this.maxSharePercent, required this.earnPercent, this.minOrder = 0});
 
   /// Qulpynai's loyalty terms (confirmed by the owner): bonuses cover up to
-  /// half of the goods, and 5% of what is paid comes back. ORDR doesn't
+  /// half of the goods, and 3% of what is paid comes back. ORDR doesn't
   /// serve them yet.
-  static const qulpynai = BonusRules(maxSharePercent: 50, earnPercent: 5);
+  static const qulpynai = BonusRules(maxSharePercent: 50, earnPercent: 3);
 
   /// Largest part of the goods subtotal that bonuses may cover, 0–100.
   final int maxSharePercent;
