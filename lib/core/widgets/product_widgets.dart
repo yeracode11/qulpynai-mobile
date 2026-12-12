@@ -248,9 +248,12 @@ class CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final art = categoryArt(category);
+    // ORDR's own category picture comes first, then the bundled art.
+    final photo = category.photo;
+    final art = photo == null ? categoryArt(category) : null;
+    final full = photo != null || art != null;
     final (bg, fg) = categoryColors(category.tone);
-    final title = art?.$2 ?? fg;
+    final title = photo != null ? AppColors.white : (art?.$2 ?? fg);
     final light = title == AppColors.white;
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), boxShadow: AppGloss.card),
@@ -263,7 +266,14 @@ class CategoryTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (art != null)
+              if (photo != null)
+                Image.network(
+                  photo,
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => ColoredBox(color: bg),
+                )
+              else if (art != null)
                 Image.asset(art.$1, fit: BoxFit.cover)
               else if (category.image case final image?)
                 PositionedDirectional(end: -14, bottom: -14, width: 116, height: 116, child: ProductPhoto(asset: image, size: 116))
@@ -283,7 +293,7 @@ class CategoryTile extends StatelessWidget {
                   ),
                 ),
               // Darkens the top of a photo so a white name stays readable.
-              if (art != null && light)
+              if (full && light)
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -295,7 +305,7 @@ class CategoryTile extends StatelessWidget {
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(15, 16, 15, 0),
-                child: Text(context.tr(category.name), style: AppText.heading(art == null ? 17 : 20, color: title, height: 1.0)),
+                child: Text(context.tr(category.name), style: AppText.heading(full ? 20 : 17, color: title, height: 1.0)),
               ),
             ],
           ),

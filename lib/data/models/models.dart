@@ -114,13 +114,17 @@ class OrderTiming {
 enum CategoryTone { red, teal, cream, green, white }
 
 class Category {
-  const Category({required this.id, required this.name, required this.tone, this.subcategories = const [], this.image});
+  const Category({required this.id, required this.name, required this.tone, this.subcategories = const [], this.image, this.photo});
 
   final String id;
 
   /// Photo shown on the category tile: an asset path or an http(s) URL.
   /// Null shows the striped placeholder.
   final String? image;
+
+  /// The category's own picture from ORDR (URL), shown full-bleed on the
+  /// tile ahead of the bundled art; null when ORDR has none.
+  final String? photo;
   final LocalizedText name;
   final CategoryTone tone;
   final List<LocalizedText> subcategories;

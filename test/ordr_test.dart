@@ -124,6 +124,9 @@ void main() {
     expect(cats.first.subcategories.single.ru, 'Эклеры');
     // No category image: the first product's photo stands in.
     expect(cats.first.image, 'https://api.ordr.kz/storage/products/534.jpg');
+    expect(cats.first.photo, isNull);
+    // ORDR's own category picture goes on the tile ahead of the bundled art.
+    expect(cats.last.photo, 'https://x/cat2.jpg');
 
     final pavlova = await repo.product('71');
     expect(pavlova.name.kk, 'Павлова десерті');

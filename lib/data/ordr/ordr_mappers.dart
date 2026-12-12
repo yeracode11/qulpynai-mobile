@@ -25,6 +25,7 @@ abstract final class OrdrMappers {
           name: _text(c['name'], kkNames[c['id']]),
           tone: _tones[i % _tones.length],
           image: _string(c['image']) ?? _firstImage(products, c['id']),
+          photo: _string(c['image']),
           subcategories: [for (final sub in cats.where((s) => s['parent_id'] == c['id'])) _text(sub['name'], kkNames[sub['id']])],
         ),
     ];
