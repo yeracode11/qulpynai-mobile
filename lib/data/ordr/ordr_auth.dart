@@ -141,6 +141,9 @@ class OrdrProfileRepository implements ProfileRepository {
   Future<void> updateAddress(Address address) async => _address = address;
 
   @override
+  Future<void> deleteAccount() => _api.post('profile/delete');
+
+  @override
   Future<void> updateProfile(ProfileChanges c) => _api.post(
     'profile/update',
     body: {

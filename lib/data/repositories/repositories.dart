@@ -103,4 +103,9 @@ abstract interface class ProfileRepository {
   /// Saves the changed profile fields (ORDR `profile/update`).
   Future<void> updateProfile(ProfileChanges changes);
   Future<BonusRules> bonusRules();
+
+  /// Deletes the customer's account for good (ORDR `profile/delete`, App
+  /// Store 5.1.1(v)); bonuses are lost. Throws `ApiException` with message
+  /// `account.active_orders` (400) while an order is still in progress.
+  Future<void> deleteAccount();
 }

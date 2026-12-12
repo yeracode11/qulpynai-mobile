@@ -239,5 +239,13 @@
   "emailInvalid": "Пошта мекенжайын тексеріңіз",
   "profileSaved": "Профиль сақталды",
   "profileNotSaved": "Сақталмады, қайталап көріңіз",
-  "phoneSignIn": "Кіретін нөміріңіз"
+  "phoneSignIn": "Кіретін нөміріңіз",
+  "deleteAccount": "Аккаунтты жою",
+  "deleteAccountTitle": "Аккаунтты жою керек пе?",
+  "deleteAccountBody": "Аккаунт тапсырыстар тарихымен бірге бірден және біржола жойылады. Барлық бонустар күйіп кетеді, оларды қайтару мүмкін емес.",
+  "deleteAccountConfirm": "Жою",
+  "deleteAccountKeep": "Жоймау",
+  "deleteAccountDone": "Аккаунт жойылды",
+  "deleteAccountActiveOrders": "Аккаунтты ағымдағы тапсырыс аяқталғаннан кейін жоюға болады",
+  "deleteAccountFailed": "Аккаунтты жою мүмкін болмады. Интернетті тексеріп, қайталап көріңіз"
 }

@@ -165,6 +165,9 @@ class MockProfileRepository implements ProfileRepository {
   @override
   Future<BonusRules> bonusRules() => Future.delayed(_latency, () => MockData.bonusRules);
 
+  @override
+  Future<void> deleteAccount() => Future.delayed(_latency);
+
   static void _applyBonus({required int spent, required int earned}) {
     final balance = _me.bonus - spent;
     _me = _me.copyWith(bonus: (balance < 0 ? 0 : balance) + earned);

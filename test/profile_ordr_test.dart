@@ -9,15 +9,20 @@ import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/utils/format.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
+import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
 import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 
 /// Profile tab on ORDR: a guest is asked to sign in, and a customer who
 /// came through Telegram without a name sees their phone instead.
 void main() {
+  var deleteCalls = 0;
+  setUp(() => deleteCalls = 0);
+
   Future<ProviderContainer> open(
     WidgetTester tester, {
     AuthSession? session,
     Map<String, Object?> loyalty = const {'enabled': false},
+    http.Response Function()? onDelete,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -31,6 +36,10 @@ void main() {
             token: () => ref.read(authProvider)?.token,
             language: () => 'ru',
             httpClient: MockClient((r) async {
+              if (r.url.path.endsWith('/profile/delete')) {
+                deleteCalls++;
+                return onDelete?.call() ?? http.Response(jsonEncode({'data': {'deleted': true}}), 200);
+              }
               final data = switch (r.url.path.split('/external/').last) {
                 'profile' => {'id': 1, 'name': null, 'surname': null, 'phone': '+77001234567'},
                 'cart/loyalty' => loyalty,
@@ -101,5 +110,49 @@ void main() {
       loyalty: {'enabled': true, 'member': true, 'balance': 1200},
     );
     expect(find.text('Вступить в программу'), findsNothing);
+  });
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> askToDelete(WidgetTester tester) async {
+    await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+    await settle(tester);
+    await tester.tap(find.text('Удалить аккаунт'));
+    await settle(tester);
+    expect(find.text('Удалить аккаунт?'), findsOneWidget);
+    expect(find.textContaining('бонусы сгорят'), findsOneWidget);
+    await tester.tap(find.text('Удалить'));
+    await settle(tester);
+  }
+
+  testWidgets('a customer deletes the account and sees the guest profile', (tester) async {
+    final container = await open(tester, session: const AuthSession(token: 't', phone: '+77001234567'));
+    container.read(keyValueStoreProvider).setString(StoreKeys.cartToken, 'guest').ignore();
+
+    await askToDelete(tester);
+
+    expect(deleteCalls, 1);
+    expect(container.read(authProvider), isNull);
+    expect(container.read(keyValueStoreProvider).getString(StoreKeys.cartToken), isNull);
+    expect(find.text('Аккаунт удалён'), findsOneWidget);
+    expect(find.text('Войдите, чтобы видеть бонусы и заказы'), findsOneWidget);
+  });
+
+  testWidgets('with an order in progress the account stays and the customer is told why', (tester) async {
+    final container = await open(
+      tester,
+      session: const AuthSession(token: 't', phone: '+77001234567'),
+      onDelete: () => http.Response(jsonEncode({'error': {'message': 'account.active_orders'}}), 400),
+    );
+
+    await askToDelete(tester);
+
+    expect(deleteCalls, 1);
+    expect(container.read(authProvider)?.token, 't');
+    expect(find.text('Удалить аккаунт можно после того, как завершится текущий заказ'), findsOneWidget);
   });
 }
