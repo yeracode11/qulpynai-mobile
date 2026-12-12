@@ -398,5 +398,27 @@
   "emailInvalid": "Проверьте адрес почты",
   "profileSaved": "Профиль сохранён",
   "profileNotSaved": "Не удалось сохранить, попробуйте ещё раз",
-  "phoneSignIn": "Номер, по которому вы входите"
+  "phoneSignIn": "Номер, по которому вы входите",
+  "deleteAccount": "Удалить аккаунт",
+  "deleteAccountTitle": "Удалить аккаунт?",
+  "deleteAccountBody": "Мы удалим ваш аккаунт, бонусы и историю заказов в течение {days, plural, one{{days} дня} other{{days} дней}}. Вы сразу выйдете из аккаунта, а данные на этом телефоне сотрутся. Восстановить аккаунт после удаления нельзя.",
+  "@deleteAccountBody": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAccountConfirm": "Удалить",
+  "deleteAccountKeep": "Не удалять",
+  "deleteAccountDoneTitle": "Заявка принята",
+  "deleteAccountDoneBody": "{days, plural, =0{Аккаунт удалён.} one{Аккаунт будет удалён в течение {days} дня.} other{Аккаунт будет удалён в течение {days} дней.}} На этом телефоне вы уже вышли из него.",
+  "@deleteAccountDoneBody": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAccountFailed": "Не удалось отправить заявку на удаление. Проверьте интернет и попробуйте ещё раз"
 }

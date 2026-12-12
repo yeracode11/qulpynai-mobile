@@ -8,18 +8,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
+import 'package:qulpynai_mobile/data/providers.dart';
+import 'package:qulpynai_mobile/data/repositories/repositories.dart';
 import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 
 /// Profile tab on ORDR: a guest is asked to sign in, and a customer who
 /// came through Telegram without a name sees their phone instead.
 void main() {
-  Future<ProviderContainer> open(WidgetTester tester, {AuthSession? session, Map<String, Object?> loyalty = const {'enabled': false}}) async {
+  Future<ProviderContainer> open(
+    WidgetTester tester, {
+    AuthSession? session,
+    Map<String, Object?> loyalty = const {'enabled': false},
+    AccountDeletionRepository deletion = const MockAccountDeletionRepository(),
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final container = ProviderContainer(
       overrides: [
         initialSessionProvider.overrideWithValue(session),
+        accountDeletionRepositoryProvider.overrideWithValue(deletion),
         apiClientProvider.overrideWith(
           (ref) => ApiClient(
             baseUrl: 'https://api.ordr.kz/api/v2/external/',
@@ -91,5 +99,31 @@ void main() {
       loyalty: {'enabled': true, 'member': true, 'balance': 1200},
     );
     expect(find.text('Вступить в программу'), findsNothing);
+  });
+
+  testWidgets('a customer can ask to delete the account from the profile', (tester) async {
+    final container = await open(tester, session: const AuthSession(token: 't', phone: '+77001234567'));
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -2000));
+    await settle();
+    await tester.tap(find.text('Удалить аккаунт'));
+    await settle();
+    expect(find.text('Удалить аккаунт?'), findsOneWidget);
+    expect(find.textContaining('в течение 7 дней'), findsOneWidget);
+
+    await tester.tap(find.text('Удалить'));
+    await settle();
+    expect(find.text('Заявка принята'), findsOneWidget);
+    expect(find.textContaining('Аккаунт будет удалён в течение 7 дней.'), findsOneWidget);
+    expect(container.read(authProvider), isNull);
+
+    await tester.tap(find.text('Закрыть'));
+    await settle();
+    expect(appRouter.state.matchedLocation, '/home');
   });
 }
