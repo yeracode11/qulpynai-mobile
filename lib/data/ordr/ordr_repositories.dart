@@ -195,7 +195,10 @@ class OrdrOrdersRepository implements OrdersRepository {
     final json = await _api.get('orders', query: {'per_page': '50'});
     final data = json is Map ? json['data'] : null;
     if (data is! List) throw const ApiException('unexpected response from orders');
-    return [for (final o in data.whereType<Map<String, Object?>>()) OrdrMappers.order(o, now: DateTime.now())];
+    return [
+      for (final o in data.whereType<Map<String, Object?>>())
+        if (!OrdrMappers.neverPaid(o)) OrdrMappers.order(o, now: DateTime.now()),
+    ];
   }
 
   /// Checkout goes through `OrdrCartSync.createOrder`; this is the plain

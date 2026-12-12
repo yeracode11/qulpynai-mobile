@@ -255,4 +255,22 @@ void main() {
     final o = groups.single.options.single;
     expect((groups.single.name.ru, o.priceDelta, o.commentEnabled, o.commentRequired), ('Надпись', 500, true, true));
   });
+
+  test('orders that were never paid and can no longer be are left out of the history', () {
+    Map<String, Object?> o(String status, {bool paid = false, bool expired = false, String flow = 'pull'}) => {
+      'status': status,
+      'paid': paid,
+      'payment': {'flow': flow, 'expired': expired},
+    };
+    // Like №16003 on prod: Kaspi bill expired, nothing paid.
+    expect(OrdrMappers.neverPaid(o('Expired', expired: true)), isTrue);
+    expect(OrdrMappers.neverPaid(o('Cancelled')), isTrue);
+    expect(OrdrMappers.neverPaid(o('CookingStarted', flow: 'redirect', expired: true)), isTrue);
+    // Still payable: stays, with the Pay button.
+    expect(OrdrMappers.neverPaid(o('AwaitingPayment', flow: 'redirect')), isFalse);
+    expect(OrdrMappers.neverPaid(o('New')), isFalse);
+    // Paid and then cancelled (a refund): the customer should still see it.
+    expect(OrdrMappers.neverPaid(o('Cancelled', paid: true)), isFalse);
+    expect(OrdrMappers.neverPaid(o('Delivered', paid: true)), isFalse);
+  });
 }

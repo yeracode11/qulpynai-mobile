@@ -212,6 +212,17 @@ abstract final class OrdrMappers {
     );
   }
 
+  /// An order that was never paid and can't be any more: its payment
+  /// expired, or it was cancelled or expired unpaid. Such orders never
+  /// happened for the customer, so the history leaves them out. One still
+  /// waiting for payment stays (it has the Pay button).
+  static bool neverPaid(Map<String, Object?> o) {
+    if (o['paid'] == true) return false;
+    final payment = o['payment'] is Map ? o['payment']! as Map : const {};
+    final status = '${o['status'] ?? ''}';
+    return payment['expired'] == true || status == 'Expired' || status == 'Cancelled';
+  }
+
   /// ORDR status (7.3) → the four tracker steps.
   static OrderStatus orderStatus(String s) => switch (s) {
     'AwaitingPayment' => OrderStatus.awaitingPayment,
