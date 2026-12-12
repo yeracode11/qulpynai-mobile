@@ -88,13 +88,6 @@ final siteContentProvider = Provider<SiteContentRepository?>(
   (ref) => siteApiUrl.isEmpty ? null : SiteContentRepository(siteApiUrl),
 );
 
-/// Account deletion: a request in the site admin while ORDR has no delete
-/// call; the mock in mock mode. Swap in an ORDR implementation here later.
-final accountDeletionRepositoryProvider = Provider<AccountDeletionRepository>((ref) {
-  if (ref.watch(apiClientProvider) == null) return const MockAccountDeletionRepository();
-  return SiteAccountDeletionRepository(ref.watch(siteContentProvider) ?? SiteContentRepository(productionSiteUrl));
-});
-
 // Read models.
 final categoriesProvider = FutureProvider<List<Category>>((ref) => ref.watch(catalogRepositoryProvider).categories());
 final promosProvider = FutureProvider<List<Promo>>((ref) {

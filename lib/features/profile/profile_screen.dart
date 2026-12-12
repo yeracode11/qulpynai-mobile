@@ -21,7 +21,6 @@ import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
-import 'account_deletion.dart';
 import 'bonus_join.dart';
 
 /// 1p — profile, bonus card, settings and language.
@@ -244,15 +243,6 @@ class ProfileScreen extends ConsumerWidget {
                       style: TextButton.styleFrom(foregroundColor: AppColors.redDark, minimumSize: const Size(44, 44)),
                     ),
                   ),
-                  // App Store 5.1.1(v): deletion must start inside the app.
-                  if (ref.watch(isSignedInProvider))
-                    Center(
-                      child: TextButton(
-                        onPressed: () => confirmAccountDeletion(context),
-                        style: TextButton.styleFrom(foregroundColor: AppColors.muted, minimumSize: const Size(44, 44)),
-                        child: Text(l10n.deleteAccount, style: AppText.ui(13, weight: FontWeight.w500)),
-                      ),
-                    ),
                   if (kDebugMode || const bool.fromEnvironment('DEV_MENU')) ...[
                     const SizedBox(height: 14),
                     QCard(

@@ -218,27 +218,6 @@ class MockAuthRepository implements AuthRepository {
   Future<void> logout() async {}
 }
 
-/// Deleting the customer's account (App Store guideline 5.1.1(v)).
-///
-/// ORDR has no delete call yet, so the live implementation files a request
-/// in our site admin and a manager deletes the customer in ORDR within a
-/// few days ([SiteAccountDeletionRepository]). Once ORDR adds a delete
-/// endpoint, implement this over ORDR, return 0 days and swap it in at
-/// `accountDeletionRepositoryProvider`; the screens stay as they are.
-abstract interface class AccountDeletionRepository {
-  /// Asks to delete the account of [session]'s customer. Returns in how
-  /// many days it will be gone (0 when deleted right away). Throws
-  /// `ApiException` when the request didn't go through.
-  Future<int> requestDeletion(AuthSession session);
-}
-
-class MockAccountDeletionRepository implements AccountDeletionRepository {
-  const MockAccountDeletionRepository();
-
-  @override
-  Future<int> requestDeletion(AuthSession session) => Future.delayed(_latency, () => 7);
-}
-
 abstract interface class ProfileRepository {
   Future<UserProfile> me();
   Future<void> updateAddress(Address address);
