@@ -106,7 +106,7 @@ class _OpenDetails extends StatelessWidget {
     return Semantics(
       button: true,
       label: kk ? 'Тапсырыс № ${order.number}, толығырақ' : 'Заказ № ${order.number}, подробнее',
-      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => context.push('/profile/orders/${order.number}'), child: child),
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => context.push('/profile/orders/${Uri.encodeComponent(order.id ?? '${order.number}')}'), child: child),
     );
   }
 }

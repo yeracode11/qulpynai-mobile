@@ -40,8 +40,10 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 String? appLinkLocation(Uri uri) {
   if (uri.scheme != appLinkScheme) return null;
   final segments = [if (uri.host.isNotEmpty) uri.host, ...uri.pathSegments.where((s) => s.isNotEmpty)];
-  if (segments.length >= 2 && segments[0] == 'order' && int.tryParse(segments[1]) != null) {
-    return '/profile/orders/${segments[1]}';
+  // <id> is ORDR's order id (not always a number); the order screen also
+  // accepts an order number.
+  if (segments.length >= 2 && segments[0] == 'order') {
+    return '/profile/orders/${Uri.encodeComponent(segments[1])}';
   }
   return '/home';
 }
@@ -104,9 +106,9 @@ final appRouter = GoRouter(
                   builder: (_, _) => const OrdersScreen(),
                   routes: [
                     GoRoute(
-                      path: ':number',
+                      path: ':ref',
                       parentNavigatorKey: rootNavigatorKey,
-                      builder: (_, s) => OrderDetailsScreen(number: int.tryParse(s.pathParameters['number']!) ?? 0),
+                      builder: (_, s) => OrderDetailsScreen(orderRef: s.pathParameters['ref']!),
                     ),
                   ],
                 ),

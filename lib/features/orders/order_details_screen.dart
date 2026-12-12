@@ -17,25 +17,34 @@ import 'orders_screen.dart';
 /// how it was paid, the sums, and "Repeat". Built from the same ORDR
 /// `orders` answer as the list (each entry is the full order, 7.1).
 class OrderDetailsScreen extends ConsumerWidget {
-  const OrderDetailsScreen({super.key, required this.number});
+  const OrderDetailsScreen({super.key, required this.orderRef});
 
-  final int number;
+  /// ORDR order `id` (the payment return link `qulpynai://order/<id>`
+  /// carries it) or the customer-facing `order_number` (the history list).
+  final String orderRef;
+
+  /// The order [ref] points to: by ORDR id first, then by number.
+  static Order? find(List<Order> orders, String ref) =>
+      orders.where((o) => o.id == ref).firstOrNull ??
+      orders.where((o) => '${o.number}' == ref).firstOrNull;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kk = Localizations.localeOf(context).languageCode == 'kk';
+    final loaded = ref.watch(ordersProvider).value;
+    final number = (loaded == null ? null : find(loaded, orderRef)?.number) ?? int.tryParse(orderRef);
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            ScreenHeader(title: '${kk ? 'Тапсырыс' : 'Заказ'} № $number'),
+            ScreenHeader(title: number == null ? (kk ? 'Тапсырыс' : 'Заказ') : '${kk ? 'Тапсырыс' : 'Заказ'} № $number'),
             Expanded(
               child: AsyncView(
                 value: ref.watch(ordersProvider),
                 onRetry: () => ref.invalidate(ordersProvider),
                 builder: (orders) {
-                  final order = orders.where((o) => o.number == number).firstOrNull;
+                  final order = find(orders, orderRef);
                   if (order == null) {
                     return Center(
                       child: Text(

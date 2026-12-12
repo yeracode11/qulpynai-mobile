@@ -10,7 +10,9 @@ import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/utils/format.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
 import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
+import 'package:qulpynai_mobile/data/models/models.dart';
 import 'package:qulpynai_mobile/data/providers.dart';
+import 'package:qulpynai_mobile/features/orders/order_details_screen.dart';
 import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 
 /// Profile tab on ORDR: a guest is asked to sign in, and a customer who
@@ -160,6 +162,7 @@ void main() {
   test('app links from payment open the order', () {
     expect(appLinkLocation(Uri.parse('qulpynai://order/1042')), '/profile/orders/1042');
     expect(appLinkLocation(Uri.parse('qulpynai:///order/7')), '/profile/orders/7');
+    expect(appLinkLocation(Uri.parse('qulpynai://order/01JD8Z')), '/profile/orders/01JD8Z');
     expect(appLinkLocation(Uri.parse('qulpynai://something')), '/home');
     expect(appLinkLocation(Uri.parse('/profile/orders/5')), isNull);
   });
@@ -170,5 +173,16 @@ void main() {
     await settle(tester);
     expect(appRouter.state.matchedLocation, '/profile/orders/1042');
     expect(container.read(ordersFastPollProvider), isNotNull);
+  });
+
+  test('the order screen finds an order by ORDR id or by number', () {
+    final orders = [
+      Order(id: '01JD8Z', number: 18362, total: 1, date: DateTime(2026), status: OrderStatus.accepted, itemsCount: 1),
+      Order(id: '7', number: 1042, total: 1, date: DateTime(2026), status: OrderStatus.accepted, itemsCount: 1),
+    ];
+    expect(OrderDetailsScreen.find(orders, '01JD8Z')?.number, 18362);
+    expect(OrderDetailsScreen.find(orders, '7')?.number, 1042); // id wins over a number
+    expect(OrderDetailsScreen.find(orders, '18362')?.number, 18362);
+    expect(OrderDetailsScreen.find(orders, 'nope'), isNull);
   });
 }
