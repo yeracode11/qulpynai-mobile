@@ -6,6 +6,8 @@ import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/state/app_state.dart';
 
+import 'support/fake_backend.dart';
+
 /// Opens every route on a 390×844 phone in both languages and fails on any
 /// layout overflow or build exception.
 Future<void> _loadFonts() async {
@@ -54,7 +56,7 @@ void main() {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        final container = ProviderContainer();
+        final container = ProviderContainer(overrides: fakeBackend());
         addTearDown(container.dispose);
         container.read(localeProvider.notifier).set(Locale(lang));
         await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
@@ -72,7 +74,7 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: fakeBackend());
       addTearDown(container.dispose);
       container.read(homeVariantProvider.notifier).set(variant);
       await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));

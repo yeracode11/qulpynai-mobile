@@ -9,10 +9,11 @@ import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/state/app_state.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
-import 'package:qulpynai_mobile/data/mock/mock_data.dart';
+
+import 'support/fake_backend.dart';
+
 import 'package:qulpynai_mobile/data/models/models.dart';
 import 'package:qulpynai_mobile/data/providers.dart';
-import 'package:qulpynai_mobile/data/repositories/repositories.dart';
 import 'package:qulpynai_mobile/features/cart/cart_controller.dart';
 
 void main() {

@@ -11,13 +11,12 @@ import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
-import '../../data/api/api_client.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/repositories.dart';
 import 'auth_controller.dart';
 
 /// 1h — SMS code; length and resend pause come from the server
-/// (`auth/config`). Mock accepts `1234`.
+/// (`auth/config`).
 class OtpScreen extends ConsumerStatefulWidget {
   const OtpScreen({super.key, required this.phone, this.next});
 
@@ -177,10 +176,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   if (_error)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        ref.watch(apiClientProvider) == null ? l10n.otpWrong : l10n.otpWrongReal,
-                        style: AppText.ui(13, color: AppColors.redDark),
-                      ),
+                      child: Text(l10n.otpWrongReal, style: AppText.ui(13, color: AppColors.redDark)),
                     ),
                   Row(
                     children: [
@@ -195,13 +191,6 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                       TextLink(label: l10n.changeNumber, onPressed: () => context.pop()),
                     ],
                   ),
-                  const SizedBox(height: 24),
-                  // The test code exists only on the mocks.
-                  if (ref.watch(apiClientProvider) == null)
-                    Text(
-                      l10n.otpHint,
-                      style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
-                    ),
                 ],
               ),
             ),

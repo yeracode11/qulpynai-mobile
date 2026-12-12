@@ -79,9 +79,7 @@ void main() {
         .read(cartProvider.notifier)
         .add(
           _cake,
-          modifiers: const [
-            SelectedModifier(groupId: 4, optionId: 10, name: 'С надписью', priceDelta: 500, comment: 'С днём рождения'),
-          ],
+          modifiers: const [SelectedModifier(groupId: 4, optionId: 10, name: 'С надписью', priceDelta: 500, comment: 'С днём рождения')],
         );
     final line = container.read(cartProvider).lines.single;
     expect((line.unitPrice, line.note), (1250, 'С днём рождения'));
@@ -162,10 +160,7 @@ void main() {
         {'product_id': 45, 'quantity': 1},
       ],
     }, now: now);
-    expect(
-      (o.id, o.number, o.status, o.itemsCount, o.etaMinutes, o.isActive),
-      ('01JD8Z', 18362, OrderStatus.onTheWay, 3, 15, true),
-    );
+    expect((o.id, o.number, o.status, o.itemsCount, o.etaMinutes, o.isActive), ('01JD8Z', 18362, OrderStatus.onTheWay, 3, 15, true));
     expect(OrdrMappers.orderStatus('Expired'), OrderStatus.expired);
     expect(OrdrMappers.orderStatus('AwaitingPayment'), OrderStatus.awaitingPayment);
     expect(OrdrMappers.orderStatus('CookingStarted'), OrderStatus.baking);
@@ -253,14 +248,7 @@ void main() {
         'min_select': 1,
         'max_select': 1,
         'options': [
-          {
-            'id': 10,
-            'name': 'С надписью',
-            'price_delta': 500,
-            'comment_enabled': true,
-            'comment_required': true,
-            'in_stock': true,
-          },
+          {'id': 10, 'name': 'С надписью', 'price_delta': 500, 'comment_enabled': true, 'comment_required': true, 'in_stock': true},
         ],
       },
     ], null);

@@ -64,7 +64,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           child: Text(l10n.noActiveOrders, style: AppText.ui(14, color: AppColors.muted)),
                         ),
                       ),
-                    for (final o in active) _OpenDetails(order: o, child: _ActiveOrderCard(order: o)),
+                    for (final o in active)
+                      _OpenDetails(
+                        order: o,
+                        child: _ActiveOrderCard(order: o),
+                      ),
                     const SizedBox(height: 20),
                     Padding(
                       padding: const EdgeInsetsDirectional.only(start: 4, bottom: 10),
@@ -74,7 +78,10 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                   for (final o in past)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: _OpenDetails(order: o, child: _PastOrderTile(order: o)),
+                      child: _OpenDetails(
+                        order: o,
+                        child: _PastOrderTile(order: o),
+                      ),
                     ),
                 ],
               ),
@@ -99,11 +106,7 @@ class _OpenDetails extends StatelessWidget {
     return Semantics(
       button: true,
       label: kk ? 'Тапсырыс № ${order.number}, толығырақ' : 'Заказ № ${order.number}, подробнее',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => context.push('/profile/orders/${order.number}'),
-        child: child,
-      ),
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => context.push('/profile/orders/${order.number}'), child: child),
     );
   }
 }
@@ -153,8 +156,7 @@ class _ActiveOrderCard extends ConsumerWidget {
                 label: kk ? 'Төлеу' : 'Оплатить',
                 height: 48,
                 shadow: false,
-                onPressed: () =>
-                    context.push(Uri(path: '/pay', queryParameters: {'url': '$url', 'order': '${order.number}'}).toString()),
+                onPressed: () => context.push(Uri(path: '/pay', queryParameters: {'url': '$url', 'order': '${order.number}'}).toString()),
               ),
           ] else
             Column(
@@ -276,14 +278,14 @@ List<String> _images(WidgetRef ref, Order order) {
 }
 
 /// Puts everything from a past order back in the cart and opens the cart.
-/// With ORDR the server rebuilds the cart from the order (`cart/repeat`),
+/// The server rebuilds the cart from the order (`cart/repeat`),
 /// replacing what was in it, so a non-empty cart asks first.
 Future<void> repeatOrder(BuildContext context, WidgetRef ref, Order order) async {
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
   final message = context.l10n.repeatAdded;
   final sync = ref.read(ordrCartSyncProvider.notifier);
-  if (sync.enabled && order.id != null) {
+  if (order.id != null) {
     final kk = Localizations.localeOf(context).languageCode == 'kk';
     if (!ref.read(cartProvider).isEmpty) {
       final ok = await showDialog<bool>(
@@ -304,9 +306,7 @@ Future<void> repeatOrder(BuildContext context, WidgetRef ref, Order order) async
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(
-              skipped.isEmpty ? message : '$message. ${kk ? 'Сатылымда жоқ' : 'Сейчас не продаются'}: ${skipped.join(', ')}',
-            ),
+            content: Text(skipped.isEmpty ? message : '$message. ${kk ? 'Сатылымда жоқ' : 'Сейчас не продаются'}: ${skipped.join(', ')}'),
           ),
         );
       router.push('/cart');

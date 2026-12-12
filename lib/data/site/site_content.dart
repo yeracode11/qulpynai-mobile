@@ -6,10 +6,9 @@ import '../api/api_client.dart';
 import '../models/models.dart';
 
 /// Our own site backend (Django admin at qulpynai), which holds the app
-/// content ORDR doesn't have, such as home banners. With ORDR
-/// (API_BASE_URL set) it defaults to the production site; on the mocks it
-/// is off unless set with `--dart-define=SITE_API_URL=…`.
-const siteApiUrl = String.fromEnvironment('SITE_API_URL', defaultValue: apiBaseUrl == '' ? '' : 'https://qulpynai.darasoft.kz/');
+/// content ORDR doesn't have, such as home banners. Production site unless
+/// a build passes `--dart-define=SITE_API_URL=…`.
+const siteApiUrl = String.fromEnvironment('SITE_API_URL', defaultValue: 'https://qulpynai.darasoft.kz/');
 
 /// App content managed in the site admin ("Мобильное приложение").
 class SiteContentRepository {

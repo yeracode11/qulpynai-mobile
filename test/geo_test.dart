@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qulpynai_mobile/core/geo/geo.dart';
-import 'package:qulpynai_mobile/data/mock/mock_data.dart';
+
+import 'support/fake_backend.dart';
+
 import 'package:qulpynai_mobile/data/models/models.dart';
 
 void main() {

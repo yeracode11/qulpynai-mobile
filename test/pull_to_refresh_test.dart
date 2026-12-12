@@ -4,13 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
 
+import 'support/fake_backend.dart';
+
 void main() {
   for (final route in ['/home', '/menu', '/profile', '/profile/orders']) {
     testWidgets('pulling $route down reloads it', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: fakeBackend(signedIn: true));
       addTearDown(container.dispose);
       await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
       appRouter.go(route);

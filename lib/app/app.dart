@@ -12,7 +12,7 @@ class QulpynaiApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Keeps the ORDR cart in step with the device cart (does nothing on mocks).
+    // Keeps the ORDR cart in step with the device cart.
     ref.listen(ordrCartSyncProvider, (_, _) {});
     return MaterialApp.router(
       title: 'Qulpynai',

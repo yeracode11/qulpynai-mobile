@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:qulpynai_mobile/data/mock/mock_data.dart';
+
+import 'support/fake_backend.dart';
+
 import 'package:qulpynai_mobile/core/state/app_state.dart';
 import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
@@ -96,7 +98,7 @@ void main() {
         'auth/refresh' => _fail(401, 'invalid_refresh_token'),
         _ => null,
       };
-      await expectLater(c.read(apiClientProvider)!.get('profile'), throwsA(isA<ApiException>()));
+      await expectLater(c.read(apiClientProvider).get('profile'), throwsA(isA<ApiException>()));
       await pumpEventQueue();
       expect(c.read(authProvider), isNull);
     });

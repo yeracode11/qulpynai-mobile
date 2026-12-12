@@ -16,7 +16,7 @@ import '../../data/repositories/repositories.dart';
 import 'auth_controller.dart';
 
 /// 1g — sign in by phone number, or through the Telegram bot when ORDR
-/// offers it (`auth/config`). In mock mode only the phone is shown.
+/// offers it (`auth/config`).
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.next});
 
@@ -130,7 +130,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // Until ORDR answers (or in mock mode) the phone sign-in shows as before.
+    // Until ORDR answers the phone sign-in shows as before.
     final config = ref.watch(authConfigProvider).value;
     final phone = config?.phone ?? true;
     final telegram = config?.telegram ?? false;

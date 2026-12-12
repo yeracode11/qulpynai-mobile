@@ -1,11 +1,11 @@
 import 'key_value_store.dart';
 import 'token_storage.dart';
 
-/// Server the saved data was made with ('' for the mocks).
+/// Server the saved data was made with ('' for the old mock builds).
 const backendKey = 'backend';
 
 /// Drops what only makes sense on the server it came from when the app now
-/// talks to another one (stand → prod, mocks → ORDR): the cart and
+/// talks to another one (stand → prod): the cart and
 /// favorites hold that server's product ids, the cart token, session and
 /// city are that server's too. Language, onboarding and the address stay.
 ///

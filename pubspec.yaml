@@ -38,10 +38,11 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/images/products/
     - assets/images/map/
     - assets/images/menu/
     - assets/zones/
+    # ORDR key for local builds (config/ordr.json, gitignored).
+    - config/
 
   fonts:
     - family: Onest

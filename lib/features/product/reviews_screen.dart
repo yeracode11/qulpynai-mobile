@@ -8,13 +8,12 @@ import '../../core/widgets/async_view.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/visuals.dart';
-import '../../data/mock/mock_data.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 
 /// 1q — product reviews.
 /// Reviews are hidden until they have a real backend (site admin with
-/// moderation); the screen and mocks stay for when they come back.
+/// moderation); the screen stays for when they come back.
 const reviewsEnabled = false;
 
 class ReviewsScreen extends ConsumerStatefulWidget {
@@ -69,10 +68,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
                         children: [
                           // Counted from the reviews shown, so the number matches the list.
-                          _Summary(
-                            rating: reviews.isEmpty ? 0 : reviews.fold<int>(0, (s, r) => s + r.rating) / reviews.length,
-                            count: reviews.length,
-                          ),
+                          _Summary(reviews),
                           const SizedBox(height: 14),
                           Wrap(
                             spacing: 8,
@@ -109,13 +105,18 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.rating, required this.count});
+  const _Summary(this.reviews);
 
-  final double rating;
-  final int count;
+  final List<Review> reviews;
 
   @override
   Widget build(BuildContext context) {
+    final count = reviews.length;
+    final rating = count == 0 ? 0.0 : reviews.fold<int>(0, (s, r) => s + r.rating) / count;
+    // Share of reviews with each number of stars, 5 down to 1.
+    final distribution = {
+      for (var stars = 5; stars >= 1; stars--) stars: count == 0 ? 0.0 : reviews.where((r) => r.rating == stars).length / count,
+    };
     return QCard(
       radius: 26,
       padding: const EdgeInsets.all(18),
@@ -136,7 +137,7 @@ class _Summary extends StatelessWidget {
             child: Column(
               spacing: 6,
               children: [
-                for (final MapEntry(key: stars, value: share) in MockData.ratingDistribution.entries)
+                for (final MapEntry(key: stars, value: share) in distribution.entries)
                   Row(
                     spacing: 8,
                     children: [

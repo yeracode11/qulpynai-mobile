@@ -6,6 +6,8 @@ import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/features/home/bonus_card.dart';
 
+import 'support/fake_backend.dart';
+
 void main() {
   test('the QR holds the phone digits only', () {
     expect(bonusQrData('+7 (700) 123-45-67'), '77001234567');
@@ -15,7 +17,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: fakeBackend(signedIn: true));
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
     appRouter.go('/home');

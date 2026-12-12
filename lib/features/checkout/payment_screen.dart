@@ -12,18 +12,14 @@ import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
-import '../../data/models/models.dart';
 import '../../data/api/api_client.dart';
 import '../../data/ordr/ordr_cart.dart';
 import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
-import '../cart/cart_controller.dart';
 
-enum _Method { kaspi, card }
-
-/// 1l — payment: Kaspi / card; bonuses are shown, not spent (until January). On mocks no real payment
-/// is made; with ORDR the methods, bonuses and sum come from the server
-/// cart and "Pay" places the order (`order/create`).
+/// 1l — payment: Kaspi / card; bonuses are shown, not spent (until January).
+/// The methods, bonuses and sum come from the ORDR server cart and "Pay"
+/// places the order (`order/create`).
 class PaymentScreen extends ConsumerStatefulWidget {
   const PaymentScreen({super.key});
 
@@ -32,10 +28,9 @@ class PaymentScreen extends ConsumerStatefulWidget {
 }
 
 class _PaymentScreenState extends ConsumerState<PaymentScreen> {
-  _Method _method = _Method.kaspi;
   bool _paying = false;
 
-  /// ORDR bonus block; null in mock mode or while loading.
+  /// ORDR bonus block; null while loading.
   CartLoyalty? _loyalty;
 
   OrdrCartSync get _sync => ref.read(ordrCartSyncProvider.notifier);
@@ -43,7 +38,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   @override
   void initState() {
     super.initState();
-    if (_sync.enabled) WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_loadOrdr()));
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_loadOrdr()));
   }
 
   /// Picks the first available payment method if none is set yet and
@@ -109,139 +104,14 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
-  Future<void> _pay(int amount, int bonusUsed) async {
-    if (_paying) return;
-    setState(() => _paying = true);
-    final lines = [for (final l in ref.read(cartProvider).lines) OrderLine(l.product.id, l.qty)];
-    try {
-      await ref.read(ordersRepositoryProvider).placeOrder(total: amount, lines: lines, bonusUsed: bonusUsed);
-    } on Exception {
-      if (!mounted) return;
-      setState(() => _paying = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.orderFailed)));
-      return;
-    }
-    if (!mounted) return;
-    ref.read(cartProvider.notifier).clear();
-    ref.invalidate(ordersProvider);
-    ref.invalidate(profileProvider);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.orderPlaced)));
-    context.go('/profile/orders');
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_sync.enabled) return _buildOrdr(context);
-    final l10n = context.l10n;
-    final cart = ref.watch(cartProvider);
-    final bonus = ref.watch(profileProvider).value?.bonus ?? 0;
-    // No bonus write-off in the app until January.
-    const writeOff = 0;
-    final amount = cart.total;
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            ScreenHeader(title: l10n.payment),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(24), boxShadow: AppGloss.card),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        Text(l10n.total, style: AppText.ui(13, color: AppColors.white)),
-                        Text(formatTenge(amount), style: AppText.num(38, color: AppColors.white)),
-                        if (writeOff > 0)
-                          Text(
-                            formatTenge(cart.total),
-                            style: AppText.num(
-                              12,
-                              weight: FontWeight.w600,
-                              color: const Color(0xE6FFFFFF),
-                            ).copyWith(decoration: TextDecoration.lineThrough, decorationColor: const Color(0xE6FFFFFF)),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Text(l10n.payMethod, style: AppText.ui(15, weight: FontWeight.w700)),
-                  ),
-                  const SizedBox(height: 6),
-                  _MethodTile(
-                    selected: _method == _Method.kaspi,
-                    onTap: () => setState(() => _method = _Method.kaspi),
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Image.asset(
-                        'assets/images/kaspi_button_4.jpg',
-                        width: 72,
-                        height: 24,
-                        fit: BoxFit.cover,
-                        semanticLabel: 'Kaspi',
-                      ),
-                    ),
-                    title: 'Kaspi.kz',
-                    subtitle: l10n.kaspiSub,
-                  ),
-                  const SizedBox(height: 10),
-                  _MethodTile(
-                    selected: _method == _Method.card,
-                    onTap: () => setState(() => _method = _Method.card),
-                    leading: Container(
-                      width: 72,
-                      height: 24,
-                      decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(6)),
-                      child: const Icon(Icons.credit_card_rounded, size: 18),
-                    ),
-                    title: l10n.card,
-                    subtitle: l10n.cardSub,
-                  ),
-                  const SizedBox(height: 10),
-                  _BonusInfo(title: l10n.bonuses, subtitle: formatThousands(bonus)),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Column(
-                spacing: 12,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 6,
-                    children: [
-                      const Icon(Icons.lock_outline_rounded, size: 14, color: AppColors.muted),
-                      Text(
-                        l10n.secure,
-                        style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
-                      ),
-                    ],
-                  ),
-                  PillButton(
-                    label: l10n.pay,
-                    trailing: formatTenge(amount),
-                    loading: _paying,
-                    onPressed: cart.isEmpty ? null : () => _pay(amount, writeOff),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return _buildOrdr(context);
   }
 }
 
 extension on _PaymentScreenState {
-  /// Same layout as the mock screen, filled from the ORDR server cart.
+  /// Filled from the ORDR server cart.
   Widget _buildOrdr(BuildContext context) {
     final l10n = context.l10n;
     final kk = Localizations.localeOf(context).languageCode == 'kk';
@@ -326,15 +196,13 @@ extension on _PaymentScreenState {
                   // never spent; joining the programme happens on the site.
                   if (loyalty != null)
                     if (!loyalty.enabled || !loyalty.member)
-                      _BonusInfo(
-                        title: kk ? 'Бонустық бағдарлама' : 'Бонусная программа',
-                        subtitle: joinBonusHint(kk, loyalty.joinBonuses),
-                      )
+                      _BonusInfo(title: kk ? 'Бонустық бағдарлама' : 'Бонусная программа', subtitle: joinBonusHint(kk, loyalty.joinBonuses))
                     else
                       _BonusInfo(
                         title: l10n.bonuses,
                         subtitle: [
-                          if (loyalty.willEarn > 0) kk ? 'Тапсырыс үшін +${formatThousands(loyalty.willEarn)}' : '+${formatThousands(loyalty.willEarn)} за заказ',
+                          if (loyalty.willEarn > 0)
+                            kk ? 'Тапсырыс үшін +${formatThousands(loyalty.willEarn)}' : '+${formatThousands(loyalty.willEarn)} за заказ',
                           kk ? 'Шотта ${formatThousands(loyalty.balance)}' : 'На счёте ${formatThousands(loyalty.balance)}',
                         ].join(' · '),
                       ),
@@ -456,7 +324,10 @@ class _BonusInfo extends StatelessWidget {
             spacing: 4,
             children: [
               Text(title, style: AppText.ui(15, weight: FontWeight.w700)),
-              Text(subtitle, style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted, height: 1.3)),
+              Text(
+                subtitle,
+                style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted, height: 1.3),
+              ),
             ],
           ),
         ),

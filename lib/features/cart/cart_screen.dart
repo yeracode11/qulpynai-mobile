@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/api/api_client.dart';
 import '../../data/ordr/ordr_cart.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
@@ -91,7 +90,10 @@ class _Lines extends ConsumerWidget {
                       children: [
                         Text(context.tr(line.product.name), style: AppText.ui(14, height: 1.2)),
                         Text(
-                          [if (line.weightGrams > 0) formatWeight(line.weightGrams), if (line.note?.isNotEmpty ?? false) '«${line.note}»'].join(' · '),
+                          [
+                            if (line.weightGrams > 0) formatWeight(line.weightGrams),
+                            if (line.note?.isNotEmpty ?? false) '«${line.note}»',
+                          ].join(' · '),
                           style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
                         ),
                         if (unavailable.containsKey(line.key))
@@ -183,18 +185,17 @@ class _Totals extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    // With ORDR the server prices delivery once the address or mode is
-    // known; until then only the goods are shown.
-    final ordr = ref.watch(apiClientProvider) != null;
-    final server = ordr ? ref.watch(ordrCartSyncProvider) : null;
+    // The server prices delivery once the address or mode is known; until
+    // then only the goods are shown.
+    final server = ref.watch(ordrCartSyncProvider);
     final priced = server != null && server.totals.total > 0;
     final subtotal = priced ? server.totals.subtotal : cart.subtotal;
-    final int? fee = !ordr ? cart.deliveryFee : (priced && server.mode == 'delivery' ? server.totals.deliveryFee : null);
-    final total = !ordr ? cart.total : (priced ? server.totals.total : cart.subtotal);
+    final int? fee = priced && server.mode == 'delivery' ? server.totals.deliveryFee : null;
+    final total = priced ? server.totals.total : cart.subtotal;
     return BottomSheetPanel(
       children: [
         _row(l10n.subtotal, Text(formatTenge(subtotal), style: AppText.num(14, weight: FontWeight.w600))),
-        if (!ordr || fee != null)
+        if (fee != null)
           _row(
             l10n.delivery,
             fee == 0
@@ -202,7 +203,7 @@ class _Totals extends ConsumerWidget {
                     l10n.free,
                     style: AppText.ui(14, weight: FontWeight.w700, color: AppColors.greenText),
                   )
-                : Text(formatTenge(fee ?? 0), style: AppText.num(14, weight: FontWeight.w600)),
+                : Text(formatTenge(fee), style: AppText.num(14, weight: FontWeight.w600)),
           ),
         const SizedBox(height: 6),
         PillButton(label: l10n.checkoutCta, trailing: formatTenge(total), onPressed: () => context.push('/checkout')),

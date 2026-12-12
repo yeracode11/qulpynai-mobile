@@ -6,12 +6,14 @@ import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/data/models/models.dart';
 import 'package:qulpynai_mobile/data/providers.dart';
 
+import 'support/fake_backend.dart';
+
 void main() {
   testWidgets('the customer edits name, surname and gender from the profile', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: fakeBackend(signedIn: true));
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
     appRouter.go('/profile');

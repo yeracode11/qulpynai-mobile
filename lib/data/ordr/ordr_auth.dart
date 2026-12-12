@@ -92,12 +92,11 @@ class OrdrAuthRepository implements AuthRepository {
 
 /// Profile and bonus balance from ORDR. Saved addresses and loyalty rules
 /// aren't in the API yet: the address lives on the device for this session
-/// and the rules still come from [fallback].
+/// and the rules are [BonusRules.qulpynai].
 class OrdrProfileRepository implements ProfileRepository {
-  OrdrProfileRepository(this._api, {this.fallback = const MockProfileRepository()});
+  OrdrProfileRepository(this._api);
 
   final ApiClient _api;
-  final ProfileRepository fallback;
 
   static const _noAddress = Address(street: LocalizedText.same(''), apartment: '', floor: '');
   Address _address = _noAddress;
@@ -132,11 +131,7 @@ class OrdrProfileRepository implements ProfileRepository {
       if (d['enabled'] != true) {
         return ((d['balance'] as num?)?.toInt() ?? 0, canJoin: true, joinBonuses: (d['join_bonuses'] as num?)?.toInt());
       }
-      return (
-        (d['balance'] as num?)?.toInt() ?? 0,
-        canJoin: d['member'] == false,
-        joinBonuses: (d['join_bonuses'] as num?)?.toInt(),
-      );
+      return ((d['balance'] as num?)?.toInt() ?? 0, canJoin: d['member'] == false, joinBonuses: (d['join_bonuses'] as num?)?.toInt());
     } on ApiException {
       return (0, canJoin: false, joinBonuses: null);
     }
@@ -159,5 +154,5 @@ class OrdrProfileRepository implements ProfileRepository {
   );
 
   @override
-  Future<BonusRules> bonusRules() => fallback.bonusRules();
+  Future<BonusRules> bonusRules() async => BonusRules.qulpynai;
 }

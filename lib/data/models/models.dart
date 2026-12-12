@@ -232,28 +232,9 @@ class Product {
 
 enum StoreStatus { open, closingSoon, closed }
 
-/// A push notification the user received.
-class AppNotification {
-  const AppNotification({required this.title, required this.body, required this.time, this.link, this.isOrder = false});
-
-  final LocalizedText title;
-  final LocalizedText body;
-  final DateTime time;
-  final String? link;
-  final bool isOrder;
-}
-
 /// Home-screen promo banner (story-style carousel).
 class Promo {
-  const Promo({
-    required this.id,
-    required this.title,
-    required this.image,
-    this.subtitle,
-    this.link,
-    this.imageAlignment = 0,
-    this.video,
-  });
+  const Promo({required this.id, required this.title, required this.image, this.subtitle, this.link, this.imageAlignment = 0, this.video});
 
   final String id;
   final LocalizedText title;
@@ -344,8 +325,8 @@ class OrderLine {
   /// Photo URL the server sent with the order line, if any.
   final String? image;
 
-  /// Name as it was ordered (ORDR sends it); null for the mocks, which
-  /// look it up in the menu.
+  /// Name as it was ordered (ORDR sends it); when null it is looked up
+  /// in the menu.
   final String? name;
 
   /// Price of one, and of the whole line, in tenge, as charged.
@@ -427,7 +408,7 @@ class Order {
   /// What was ordered: product id and quantity. Used for thumbnails and "Repeat".
   final List<OrderLine> lines;
 
-  /// Server id for requests (ORDR order id); null for the mocks.
+  /// Server id for requests (ORDR order id).
   final String? id;
 
   final int number;
@@ -502,8 +483,7 @@ class UserProfile {
   final int? joinBonuses;
 
   /// First name and surname, for the profile header and the order recipient.
-  LocalizedText get fullName =>
-      surname.isEmpty ? name : LocalizedText('${name.ru} $surname'.trim(), '${name.kk} $surname'.trim());
+  LocalizedText get fullName => surname.isEmpty ? name : LocalizedText('${name.ru} $surname'.trim(), '${name.kk} $surname'.trim());
 }
 
 /// Fields the customer changed on the edit screen; null means unchanged.
@@ -523,6 +503,11 @@ class ProfileChanges {
 /// (not delivery) with bonuses and earns a share of what they paid.
 class BonusRules {
   const BonusRules({required this.maxSharePercent, required this.earnPercent, this.minOrder = 0});
+
+  /// Qulpynai's loyalty terms (confirmed by the owner): bonuses cover up to
+  /// half of the goods, and 5% of what is paid comes back. ORDR doesn't
+  /// serve them yet.
+  static const qulpynai = BonusRules(maxSharePercent: 50, earnPercent: 5);
 
   /// Largest part of the goods subtotal that bonuses may cover, 0–100.
   final int maxSharePercent;
@@ -613,14 +598,7 @@ class Address {
 /// Delivery zone drawn on the map, mirrors the backend's `DeliveryZone`
 /// (`GET /api/delivery-zones/`).
 class DeliveryZone {
-  const DeliveryZone({
-    required this.id,
-    required this.name,
-    required this.color,
-    required this.points,
-    required this.price,
-    this.freeFrom,
-  });
+  const DeliveryZone({required this.id, required this.name, required this.color, required this.points, required this.price, this.freeFrom});
 
   final int id;
   final String name;

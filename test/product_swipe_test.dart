@@ -6,12 +6,14 @@ import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/widgets/product_widgets.dart';
 import 'package:qulpynai_mobile/data/providers.dart';
 
+import 'support/fake_backend.dart';
+
 void main() {
   testWidgets('swiping the product card shows the next product of the category, and back', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: fakeBackend());
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
     appRouter.go('/product/97');
@@ -41,7 +43,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: fakeBackend());
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
     appRouter.go('/home');

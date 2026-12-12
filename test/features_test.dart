@@ -4,18 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/state/app_state.dart';
-import 'package:qulpynai_mobile/data/mock/mock_data.dart';
+
+import 'support/fake_backend.dart';
+
 import 'package:qulpynai_mobile/data/providers.dart';
-import 'package:qulpynai_mobile/data/repositories/repositories.dart';
 import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 import 'package:qulpynai_mobile/features/cart/cart_controller.dart';
 import 'package:qulpynai_mobile/features/favorites/favorites_controller.dart';
 
-Future<ProviderContainer> _open(WidgetTester tester, String route) async {
+Future<ProviderContainer> _open(WidgetTester tester, String route, {bool signedIn = false}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final container = ProviderContainer();
+  final container = ProviderContainer(overrides: fakeBackend(signedIn: signedIn));
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
   appRouter.go(route);
@@ -61,7 +62,7 @@ void main() {
   });
 
   testWidgets('repeat puts a past order back in the cart', (tester) async {
-    final container = await _open(tester, '/profile/orders');
+    final container = await _open(tester, '/profile/orders', signedIn: true);
     container.read(cartProvider.notifier).clear();
     await tester.tap(find.text('Повторить').hitTestable().first);
     await _settle(tester);
@@ -121,17 +122,11 @@ void main() {
     final container = await _open(tester, '/cart');
     await container.read(authProvider.notifier).signIn(const AuthSession(token: 't', phone: '+77071234567'));
     container.read(cartProvider.notifier).add(MockData.products.first, qty: 3);
-    final cart = container.read(cartProvider);
-    final before = (await container.read(profileProvider.future)).bonus;
 
     appRouter.push('/payment');
     await _settle(tester);
+    // No write-off switch on the payment screen.
     expect(find.byType(Switch), findsNothing);
-    await tester.tap(find.text('Оплатить'));
-    await _settle(tester);
-
-    expect(container.read(cartProvider).isEmpty, isTrue);
-    final after = (await container.read(profileProvider.future)).bonus;
-    expect(after, before + MockData.bonusRules.earned(cart.total));
+    expect(find.text('Оплатить'), findsOneWidget);
   });
 }

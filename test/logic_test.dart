@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qulpynai_mobile/core/state/app_state.dart';
 import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
 import 'package:qulpynai_mobile/core/storage/token_storage.dart';
-import 'package:qulpynai_mobile/data/mock/mock_data.dart';
+
+import 'support/fake_backend.dart';
+
 import 'package:qulpynai_mobile/data/models/models.dart';
 import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 import 'package:qulpynai_mobile/features/cart/cart_controller.dart';
@@ -13,6 +15,7 @@ import 'package:flutter/widgets.dart' show Locale;
 ProviderContainer _container(KeyValueStore store, {TokenStorage? tokens, AuthSession? session}) {
   final c = ProviderContainer(
     overrides: [
+      ...fakeBackend(),
       keyValueStoreProvider.overrideWithValue(store),
       tokenStorageProvider.overrideWithValue(tokens ?? MemoryTokenStorage()),
       initialSessionProvider.overrideWithValue(session),

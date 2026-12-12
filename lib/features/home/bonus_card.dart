@@ -7,7 +7,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
-import '../../data/api/api_client.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
 
@@ -18,7 +17,7 @@ String bonusQrData(String phone) => phone.replaceAll(RegExp(r'\D'), '');
 /// Phone of the customer whose bonus card the home screen shows, or null
 /// for a guest (ORDR mode without sign-in) or while the profile loads.
 String? _cardPhone(WidgetRef ref) {
-  if (ref.watch(apiClientProvider) != null && !ref.watch(isSignedInProvider)) return null;
+  if (!ref.watch(isSignedInProvider)) return null;
   final phone = ref.watch(profileProvider).value?.phone;
   return phone == null || bonusQrData(phone).isEmpty ? null : phone;
 }

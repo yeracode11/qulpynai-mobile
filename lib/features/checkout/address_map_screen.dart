@@ -14,7 +14,6 @@ import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/api/api_client.dart';
-import '../../data/mock/mock_data.dart';
 import '../../data/models/models.dart';
 import '../../data/ordr/ordr_repositories.dart';
 import '../../data/providers.dart';
@@ -62,12 +61,11 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
     setState(() => _moved = false);
   }
 
-  /// With ORDR, names the street under the pin (`geocode/reverse`). When
+  /// Names the street under the pin (`geocode/reverse`). When
   /// the house is found the address is taken as is; otherwise the "check
   /// the street" hint stays so the customer adds the number.
   Future<void> _lookUp(GeoPoint p, Address current) async {
     final api = ref.read(apiClientProvider);
-    if (api == null) return;
     final ({String address, bool hasHouse})? found;
     try {
       found = await OrdrGeocoder(api).reverse(p);
@@ -103,14 +101,12 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final Address? address = ref.watch(addressProvider);
-    // With ORDR the zones are the site's snapshot; ORDR still checks at checkout.
-    final ordr = ref.watch(apiClientProvider) != null;
+    // The zones are the site's snapshot; ORDR still checks at checkout.
     final zones = ref.watch(deliveryZonesProvider).value ?? const <DeliveryZone>[];
     final start = address?.location ?? GeoPoint.almaty;
     final point = _point ?? start;
     final zone = zones.where((z) => z.contains(point)).firstOrNull;
     final outside = zones.isNotEmpty && zone == null;
-    final eta = l10n.etaRange('30', '45');
     return Scaffold(
       body: Stack(
         children: [
@@ -146,23 +142,8 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AnimatedOpacity(
-                          // The delivery time is the mocks' guess; ORDR gives it at checkout.
-                          opacity: _moving || ordr ? 0 : 1,
-                          duration: const Duration(milliseconds: 150),
-                          child: Container(
-                            height: 30,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: outside ? AppColors.red : AppColors.ink,
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            child: Text(
-                              outside ? l10n.outOfZone : eta,
-                              style: AppText.ui(12, weight: FontWeight.w700, color: AppColors.white),
-                            ),
-                          ),
-                        ),
+                        // Room the pin was drawn with (it used to carry a time hint).
+                        const SizedBox(height: 30),
                         const SizedBox(height: 6),
                         const Icon(Icons.location_on_rounded, size: 56, color: AppColors.red),
                       ],
@@ -178,12 +159,7 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
               child: Row(
                 spacing: 12,
                 children: [
-                  CircleIconButton(
-                    icon: Icons.arrow_back_rounded,
-                    tooltip: l10n.back,
-                    shadow: true,
-                    onPressed: () => context.pop(),
-                  ),
+                  CircleIconButton(icon: Icons.arrow_back_rounded, tooltip: l10n.back, shadow: true, onPressed: () => context.pop()),
                   Container(
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -241,14 +217,10 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                             decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(2)),
                           ),
                         ),
-                        _AddressField(
-                          address: address,
-                          moved: _moved,
-                          onTap: address == null ? null : () => _editAddress(address),
-                        ),
+                        _AddressField(address: address, moved: _moved, onTap: address == null ? null : () => _editAddress(address)),
                         if (outside)
                           _ZoneNote(ok: false, title: l10n.outOfZone, body: l10n.outOfZoneHint)
-                        else if (ordr && zone != null)
+                        else if (zone != null)
                           _ZoneNote(
                             ok: true,
                             title: l10n.inZone,
@@ -256,21 +228,10 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                               l10n.zonePrice(formatTenge(zone.price)),
                               if (zone.freeFrom case final from?) l10n.freeFrom(formatTenge(from)),
                             ].join(' · '),
-                          )
-                        else if (!ordr)
-                          _ZoneNote(
-                            ok: true,
-                            title: zone == null ? l10n.inZone : '${l10n.inZone} · ${zone.name}',
-                            body: [
-                              l10n.zoneInfo(eta, formatTenge(MockData.freeDeliveryFrom)),
-                              if (zone != null) l10n.zonePrice(formatTenge(zone.price)),
-                            ].join('\n'),
                           ),
                         PillButton(
                           label: l10n.confirmAddress,
-                          onPressed: address == null || outside || address.street.ru.trim().isEmpty
-                              ? null
-                              : () => _confirm(address, point),
+                          onPressed: address == null || outside || address.street.ru.trim().isEmpty ? null : () => _confirm(address, point),
                         ),
                       ],
                     ),
@@ -464,12 +425,7 @@ class _AddressFormState extends State<_AddressForm> {
     final l10n = context.l10n;
     final valid = _street.text.trim().isNotEmpty;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -488,18 +444,10 @@ class _AddressFormState extends State<_AddressForm> {
             spacing: 12,
             children: [
               Expanded(
-                child: TextField(
-                  controller: _apartment,
-                  textInputAction: TextInputAction.next,
-                  decoration: _decoration(l10n.aptLabel),
-                ),
+                child: TextField(controller: _apartment, textInputAction: TextInputAction.next, decoration: _decoration(l10n.aptLabel)),
               ),
               Expanded(
-                child: TextField(
-                  controller: _entrance,
-                  textInputAction: TextInputAction.next,
-                  decoration: _decoration(l10n.entrance),
-                ),
+                child: TextField(controller: _entrance, textInputAction: TextInputAction.next, decoration: _decoration(l10n.entrance)),
               ),
             ],
           ),
@@ -515,11 +463,7 @@ class _AddressFormState extends State<_AddressForm> {
                 ),
               ),
               Expanded(
-                child: TextField(
-                  controller: _intercom,
-                  textInputAction: TextInputAction.next,
-                  decoration: _decoration(l10n.intercom),
-                ),
+                child: TextField(controller: _intercom, textInputAction: TextInputAction.next, decoration: _decoration(l10n.intercom)),
               ),
             ],
           ),

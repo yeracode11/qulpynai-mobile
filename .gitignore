@@ -53,3 +53,5 @@ lib/l10n/app_localizations*.dart
 # Build settings with keys (copy env/*.example.json), never in git
 env/*.json
 !env/*.example.json
+config/*.json
+!config/*.example.json

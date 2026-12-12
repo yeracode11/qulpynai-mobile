@@ -14,7 +14,11 @@ import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 /// Profile tab on ORDR: a guest is asked to sign in, and a customer who
 /// came through Telegram without a name sees their phone instead.
 void main() {
-  Future<ProviderContainer> open(WidgetTester tester, {AuthSession? session, Map<String, Object?> loyalty = const {'enabled': false}}) async {
+  Future<ProviderContainer> open(
+    WidgetTester tester, {
+    AuthSession? session,
+    Map<String, Object?> loyalty = const {'enabled': false},
+  }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

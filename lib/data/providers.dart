@@ -7,7 +7,6 @@ import '../core/state/app_state.dart';
 import '../core/storage/key_value_store.dart';
 import '../features/auth/auth_controller.dart';
 import 'api/api_client.dart';
-import 'mock/mock_data.dart';
 import 'models/models.dart';
 import 'ordr/ordr_auth.dart';
 import 'ordr/ordr_repositories.dart';
@@ -49,71 +48,47 @@ final pickupStoreProvider = FutureProvider<Store?>((ref) async {
   return stores.where((s) => s.id == id).firstOrNull ?? stores.firstOrNull;
 });
 
-/// Cities to choose from; empty in mock mode (Almaty only).
-final citiesProvider = FutureProvider<List<City>>((ref) async {
-  final api = ref.watch(apiClientProvider);
-  return api == null ? const [] : OrdrCities(api).cities();
-});
+/// Cities to choose from (ORDR `cities`).
+final citiesProvider = FutureProvider<List<City>>((ref) => OrdrCities(ref.watch(apiClientProvider)).cities());
 
-// Repositories: swap the mock for a real implementation here.
-// With API_BASE_URL set, everything the ORDR API covers comes from ORDR;
-// reviews and delivery zones are still mocks. Home banners come from our
-// site admin when SITE_API_URL is set (see [siteContentProvider]).
-final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
-  final api = ref.watch(apiClientProvider);
-  return api == null ? const MockCatalogRepository() : OrdrCatalogRepository(api, cityId: ref.watch(cityIdProvider));
-});
-final storesRepositoryProvider = Provider<StoresRepository>((ref) {
-  final api = ref.watch(apiClientProvider);
-  return api == null ? const MockStoresRepository() : OrdrStoresRepository(api, cityId: ref.watch(cityIdProvider));
-});
-final deliveryRepositoryProvider = Provider<DeliveryRepository>((ref) => const MockDeliveryRepository());
-final ordersRepositoryProvider = Provider<OrdersRepository>((ref) {
-  final api = ref.watch(apiClientProvider);
-  return api == null ? const MockOrdersRepository() : OrdrOrdersRepository(api);
-});
-final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  final api = ref.watch(apiClientProvider);
-  return api == null ? const MockAuthRepository() : OrdrAuthRepository(api, cityId: ref.watch(cityIdProvider));
-});
-final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
-  final api = ref.watch(apiClientProvider);
-  return api == null ? const MockProfileRepository() : OrdrProfileRepository(api);
-});
+// Repositories: everything comes from the production ORDR API. Tests
+// override these with fakes. Home banners come from our site admin
+// (see [siteContentProvider]).
+final catalogRepositoryProvider = Provider<CatalogRepository>(
+  (ref) => OrdrCatalogRepository(ref.watch(apiClientProvider), cityId: ref.watch(cityIdProvider)),
+);
+final storesRepositoryProvider = Provider<StoresRepository>(
+  (ref) => OrdrStoresRepository(ref.watch(apiClientProvider), cityId: ref.watch(cityIdProvider)),
+);
+final ordersRepositoryProvider = Provider<OrdersRepository>((ref) => OrdrOrdersRepository(ref.watch(apiClientProvider)));
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => OrdrAuthRepository(ref.watch(apiClientProvider), cityId: ref.watch(cityIdProvider)),
+);
+final profileRepositoryProvider = Provider<ProfileRepository>((ref) => OrdrProfileRepository(ref.watch(apiClientProvider)));
 final authConfigProvider = FutureProvider<AuthConfig>((ref) => ref.watch(authRepositoryProvider).config());
 
-/// Content from our site admin that ORDR doesn't have; null without
-/// SITE_API_URL, and then the mocks are used.
-final siteContentProvider = Provider<SiteContentRepository?>(
-  (ref) => siteApiUrl.isEmpty ? null : SiteContentRepository(siteApiUrl),
-);
+/// Content from our site admin that ORDR doesn't have (home banners).
+final siteContentProvider = Provider<SiteContentRepository>((ref) => SiteContentRepository(siteApiUrl));
 
 // Read models.
 final categoriesProvider = FutureProvider<List<Category>>((ref) => ref.watch(catalogRepositoryProvider).categories());
-final promosProvider = FutureProvider<List<Promo>>((ref) {
-  final site = ref.watch(siteContentProvider);
-  return site == null ? ref.watch(catalogRepositoryProvider).promos() : site.banners();
-});
+final promosProvider = FutureProvider<List<Promo>>((ref) => ref.watch(siteContentProvider).banners());
 
 /// Banner under the home tiles: the first "strip" banner from the site
-/// admin, or none. Without the site, the combo picture from the design.
-final promoStripProvider = FutureProvider<Promo?>((ref) async {
-  final site = ref.watch(siteContentProvider);
-  if (site == null) return MockData.promoStrip;
-  return (await site.banners(placement: 'strip')).firstOrNull;
-});
+/// admin, or none.
+final promoStripProvider = FutureProvider<Promo?>(
+  (ref) async => (await ref.watch(siteContentProvider).banners(placement: 'strip')).firstOrNull,
+);
 final hitsProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).hits());
 final upsellProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).upsell());
 final productsProvider = FutureProvider.family<List<Product>, String?>(
   (ref, categoryId) => ref.watch(catalogRepositoryProvider).products(categoryId: categoryId),
 );
 final productProvider = FutureProvider.family<Product, String>((ref, id) => ref.watch(catalogRepositoryProvider).product(id));
-final reviewsProvider = FutureProvider.family<List<Review>, String>(
-  (ref, id) => ref.watch(catalogRepositoryProvider).reviews(id),
-);
+final reviewsProvider = FutureProvider.family<List<Review>, String>((ref, id) => ref.watch(catalogRepositoryProvider).reviews(id));
 final storesProvider = FutureProvider<List<Store>>((ref) => ref.watch(storesRepositoryProvider).stores());
 
-/// When delivery orders are taken; null (mocks) means fixed slots.
+/// When delivery orders are taken; null means fixed slots.
 final deliveryTimingProvider = FutureProvider<OrderTiming?>((ref) => ref.watch(storesRepositoryProvider).deliveryTiming());
 
 /// Product ids for a search query from the backend, best first; null when
@@ -129,18 +104,15 @@ final cityModesProvider = Provider<Set<String>>((ref) {
   return city?.modes ?? const {'delivery', 'pickup'};
 });
 
-/// Delivery zones drawn on the address map. ORDR doesn't send zone
-/// borders (it checks the address itself), so with ORDR there are none.
-final deliveryZonesProvider = FutureProvider<List<DeliveryZone>>((ref) async {
-  // ORDR serves no zones: the bundled snapshot of the site's, Almaty only.
-  if (ref.watch(apiClientProvider) != null) {
-    return ref.watch(cityIdProvider) == ZonesSnapshot.cityId ? ZonesSnapshot.load() : const [];
-  }
-  return ref.watch(deliveryRepositoryProvider).zones();
-});
+/// Delivery zones drawn on the address map. ORDR serves no zone borders
+/// (it checks the address itself at checkout), so these are the bundled
+/// snapshot of the site's real zones, Almaty only.
+final deliveryZonesProvider = FutureProvider<List<DeliveryZone>>(
+  (ref) async => ref.watch(cityIdProvider) == ZonesSnapshot.cityId ? ZonesSnapshot.load() : const [],
+);
 
 /// Delivery address, the same for guests and signed-in customers, saved
-/// on the device. The mocks start with the demo customer's address.
+/// on the device. Starts empty.
 class AddressNotifier extends Notifier<Address> {
   static const empty = Address(street: LocalizedText.same(''), apartment: '', floor: '');
 
@@ -154,7 +126,7 @@ class AddressNotifier extends Notifier<Address> {
         // fall through to the default
       }
     }
-    return ref.read(apiClientProvider) == null ? MockData.user.address : empty;
+    return empty;
   }
 
   void set(Address address) {
@@ -185,14 +157,14 @@ class OrdersFastPoll extends Notifier<DateTime?> {
 final ordersFastPollProvider = NotifierProvider<OrdersFastPoll, DateTime?>(OrdersFastPoll.new);
 
 final ordersProvider = FutureProvider<List<Order>>((ref) async {
-  // With ORDR, orders belong to a signed-in customer; a guest has none.
-  if (ref.watch(apiClientProvider) != null && ref.watch(authProvider) == null) return const [];
+  // Orders belong to a signed-in customer; a guest has none.
+  if (ref.watch(authProvider) == null) return const [];
   final fastUntil = ref.watch(ordersFastPollProvider);
   final orders = await ref.watch(ordersRepositoryProvider).orders();
   // ORDR status is polled: while an order is on its way, refresh every
   // 15 s, but only while the app is on screen. A check that falls due in
   // the background runs as soon as the app is opened again.
-  if (ref.read(apiClientProvider) != null && orders.any((o) => o.isActive)) {
+  if (orders.any((o) => o.isActive)) {
     var due = false;
     final fast = fastUntil != null && DateTime.now().isBefore(fastUntil);
     final timer = Timer(fast ? ordersFastPollInterval : ordersPollInterval, () {
@@ -211,9 +183,8 @@ final ordersProvider = FutureProvider<List<Order>>((ref) async {
   return orders;
 });
 final profileProvider = FutureProvider<UserProfile>((ref) {
-  // With ORDR, reload on sign-in and sign-out (a guest gets 401); the mock
-  // profile doesn't depend on the session.
-  if (ref.watch(apiClientProvider) != null) ref.watch(authProvider);
+  // Reload on sign-in and sign-out (a guest gets 401).
+  ref.watch(authProvider);
   return ref.watch(profileRepositoryProvider).me();
 });
 final bonusRulesProvider = FutureProvider<BonusRules>((ref) => ref.watch(profileRepositoryProvider).bonusRules());

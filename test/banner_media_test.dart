@@ -11,7 +11,7 @@ void main() {
     await tester.pumpWidget(
       const Directionality(
         textDirection: TextDirection.ltr,
-        child: BannerMedia(image: 'assets/images/products/97.jpg', video: 'https://x.kz/v.mp4'),
+        child: BannerMedia(image: 'assets/images/product1.png', video: 'https://x.kz/v.mp4'),
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));

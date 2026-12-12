@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/key_value_store.dart';
-import '../../data/mock/mock_data.dart';
 import '../../data/models/models.dart';
 
 /// An option picked in a product's modifier group (ORDR `selected_modifiers`),
@@ -140,8 +139,6 @@ class CartState {
   int get count => lines.fold(0, (s, l) => s + l.qty);
   int get subtotal => lines.fold(0, (s, l) => s + l.total);
   bool get isEmpty => lines.isEmpty;
-  int get deliveryFee => subtotal >= MockData.freeDeliveryFrom || isEmpty ? 0 : MockData.deliveryFee;
-  int get total => subtotal + deliveryFee;
 }
 
 /// On-device cart. Starts empty and is saved after every change, so it

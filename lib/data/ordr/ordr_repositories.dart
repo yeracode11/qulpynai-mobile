@@ -28,14 +28,13 @@ T _data<T>(Object? json, String path) {
 /// Menu from ORDR (`menu/products`). The whole menu is loaded once and
 /// kept; categories, lists and product cards are read from it.
 ///
-/// ORDR has no banners, reviews or cake constructor yet, so those still
-/// come from [fallback] (the mocks).
+/// ORDR has no reviews (they are hidden in the app); banners come from
+/// the site admin.
 class OrdrCatalogRepository implements CatalogRepository {
-  OrdrCatalogRepository(this._api, {this.cityId = ordrCityId, this.fallback = const MockCatalogRepository()});
+  OrdrCatalogRepository(this._api, {this.cityId = ordrCityId});
 
   final ApiClient _api;
   final int cityId;
-  final CatalogRepository fallback;
 
   Future<_Menu>? _menu;
 
@@ -125,13 +124,10 @@ class OrdrCatalogRepository implements CatalogRepository {
   }
 
   @override
-  Future<List<Promo>> promos() => fallback.promos();
-
-  @override
   Future<List<Review>> reviews(String productId) async => List.unmodifiable(_reviews[productId] ?? const <Review>[]);
 
-  /// ORDR has no reviews: the sample ones must not show as real, so only
-  /// what the customer wrote in this session is kept, on the device.
+  /// ORDR has no reviews: only what the customer wrote in this session is
+  /// kept, on the device.
   @override
   Future<void> addReview(String productId, Review review) async => (_reviews[productId] ??= []).insert(0, review);
 

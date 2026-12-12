@@ -9,15 +9,7 @@ import 'package:http/http.dart' as http;
 import '../../core/state/app_state.dart';
 import '../../core/storage/key_value_store.dart';
 import '../../features/auth/auth_controller.dart';
-
-/// Backend address, set at build time:
-/// `flutter run --dart-define=API_BASE_URL=https://api.ordr.kz/api/v2/external/`.
-/// Empty means the app runs on mock repositories.
-const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
-
-/// ORDR application key (`ordr_…`), sent as `X-Api-Key` on every request.
-/// Passed at build time with `--dart-define=ORDR_API_KEY=…`, never committed.
-const ordrApiKey = String.fromEnvironment('ORDR_API_KEY');
+import 'api_config.dart';
 
 /// App version for the `X-App-Version` header, e.g. `0.1.0`.
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');
@@ -189,12 +181,13 @@ class ApiClient {
   }
 }
 
-/// Null while [apiBaseUrl] is empty (mock mode).
-final apiClientProvider = Provider<ApiClient?>((ref) {
-  if (apiBaseUrl.isEmpty) return null;
+/// The ORDR client every repository talks through (production by default,
+/// see [ApiConfig]).
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final config = ref.watch(apiConfigProvider);
   return ApiClient(
-    baseUrl: apiBaseUrl,
-    apiKey: ordrApiKey,
+    baseUrl: config.baseUrl,
+    apiKey: config.apiKey,
     token: () => ref.read(authProvider)?.token,
     cartToken: () => ref.read(keyValueStoreProvider).getString(StoreKeys.cartToken),
     refreshSession: () => ref.read(authProvider.notifier).refresh(),

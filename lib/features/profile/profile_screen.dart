@@ -14,7 +14,6 @@ import '../../core/utils/l10n.dart';
 import '../../core/utils/launch.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/buttons.dart';
-import '../../data/api/api_client.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/lang_switch.dart';
 import '../../core/widgets/visuals.dart';
@@ -47,8 +46,8 @@ class ProfileScreen extends ConsumerWidget {
       (Icons.notifications_none_rounded, l10n.notifications, () => context.push('/notifications')),
       (Icons.chat_bubble_outline_rounded, l10n.support, () => context.push('/support')),
     ];
-    // With ORDR the profile belongs to a signed-in customer; mocks show the demo one.
-    if (ref.watch(apiClientProvider) != null && !ref.watch(isSignedInProvider)) {
+    // The profile belongs to a signed-in customer.
+    if (!ref.watch(isSignedInProvider)) {
       return Scaffold(
         body: SafeArea(
           child: Center(
@@ -154,9 +153,7 @@ class ProfileScreen extends ConsumerWidget {
                               SizedBox(
                                 width: 240,
                                 child: Text(
-                                  user.canJoinBonus
-                                      ? joinBonusHint(kk, user.joinBonuses)
-                                      : l10n.bonusHint,
+                                  user.canJoinBonus ? joinBonusHint(kk, user.joinBonuses) : l10n.bonusHint,
                                   style: AppText.ui(12, weight: FontWeight.w500, color: const Color(0xE6FFFFFF), height: 1.33),
                                 ),
                               ),

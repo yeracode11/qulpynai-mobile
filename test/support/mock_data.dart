@@ -1,28 +1,29 @@
-import '../models/models.dart';
+import 'package:qulpynai_mobile/data/models/models.dart';
 
-/// Catalog snapshot from qulpynai.kz (/api/menu, Almaty), 10 categories and
-/// 40 products with real photos. Replaced by the API once the backend is connected.
+/// Test data: a catalog snapshot from qulpynai.kz (/api/menu, Almaty),
+/// 10 categories and 40 products, plus sample stores, orders and profile.
+/// Used only by the fakes in `fake_backend.dart`; the app talks to ORDR.
 abstract final class MockData {
   static const categories = <Category>[
-    Category(id: '30', name: LocalizedText('Торты', 'Торттар'), tone: CategoryTone.red, image: 'assets/images/products/97.jpg'),
-    Category(id: '27', name: LocalizedText('Пироги', 'Бәліштер'), tone: CategoryTone.teal, image: 'assets/images/products/32.jpg'),
-    Category(id: '23', name: LocalizedText('Десерты', 'Тәттілер'), tone: CategoryTone.cream, image: 'assets/images/products/148.jpg'),
-    Category(id: '15', name: LocalizedText('Боксы', 'Бокстар'), tone: CategoryTone.green, image: 'assets/images/products/137.jpg'),
-    Category(id: '29', name: LocalizedText('Печенье', 'Печенье'), tone: CategoryTone.white, image: 'assets/images/products/180.jpg'),
-    Category(id: '24', name: LocalizedText('Шоколад', 'Шоколад'), tone: CategoryTone.red, image: 'assets/images/products/121.jpg'),
+    Category(id: '30', name: LocalizedText('Торты', 'Торттар'), tone: CategoryTone.red, image: 'assets/images/product1.png'),
+    Category(id: '27', name: LocalizedText('Пироги', 'Бәліштер'), tone: CategoryTone.teal, image: 'assets/images/product1.png'),
+    Category(id: '23', name: LocalizedText('Десерты', 'Тәттілер'), tone: CategoryTone.cream, image: 'assets/images/product1.png'),
+    Category(id: '15', name: LocalizedText('Боксы', 'Бокстар'), tone: CategoryTone.green, image: 'assets/images/product1.png'),
+    Category(id: '29', name: LocalizedText('Печенье', 'Печенье'), tone: CategoryTone.white, image: 'assets/images/product1.png'),
+    Category(id: '24', name: LocalizedText('Шоколад', 'Шоколад'), tone: CategoryTone.red, image: 'assets/images/product1.png'),
     Category(
       id: '14',
       name: LocalizedText('Хлебные изделия', 'Нан өнімдері'),
       tone: CategoryTone.teal,
-      image: 'assets/images/products/189.jpg',
+      image: 'assets/images/product1.png',
     ),
-    Category(id: '18', name: LocalizedText('Пицца', 'Пицца'), tone: CategoryTone.cream, image: 'assets/images/products/153.jpg'),
-    Category(id: '26', name: LocalizedText('Выпечка', 'Выпечка'), tone: CategoryTone.green, image: 'assets/images/products/106.jpg'),
+    Category(id: '18', name: LocalizedText('Пицца', 'Пицца'), tone: CategoryTone.cream, image: 'assets/images/product1.png'),
+    Category(id: '26', name: LocalizedText('Выпечка', 'Выпечка'), tone: CategoryTone.green, image: 'assets/images/product1.png'),
     Category(
       id: '25',
       name: LocalizedText('Полуфабрикаты', 'Жартылай дайын өнімдер'),
       tone: CategoryTone.white,
-      image: 'assets/images/products/157.jpg',
+      image: 'assets/images/product1.png',
     ),
   ];
 
@@ -35,7 +36,7 @@ abstract final class MockData {
       name: LocalizedText('Шпинатный торт', 'Шпинат торты'),
       price: 8500,
       weightGrams: 1250,
-      image: 'assets/images/products/97.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Бестселлер! Шпинат - как натуральный краситель добавляется в бисквит для придания насыщеного зеленого цвета, а в сочетание с творожно-сырным кремом он получается очень вкусным. Торт оформлен сезонными фруктами.',
         'Бестселлер! Шпинат табиғи бояғыш ретінде бисквитке қанық жасыл түс беру үшін қосылады, ал сүзбе-ірімшік кремімен үйлескенде өте дәмді болып шығады. Торт маусымдық жемістермен безендірілген.',
@@ -47,7 +48,7 @@ abstract final class MockData {
       name: LocalizedText('Пирог "Қара қыз"', '«Қара қыз» бәліші'),
       price: 3600,
       weightGrams: 1170,
-      image: 'assets/images/products/32.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Сочный пирог, с шоколадной пропиткой и посыпкой из фисташек.',
         'Шоколад сіңдірмесі және пісте себіндісі бар шырынды бәліш.',
@@ -59,7 +60,7 @@ abstract final class MockData {
       name: LocalizedText('Мусс «Манго»', 'Манго мусс'),
       price: 1900,
       weightGrams: 110,
-      image: 'assets/images/products/148.jpg',
+      image: 'assets/images/product1.png',
       isNew: true,
       description: LocalizedText(
         'Мусс с манго — воздушный десерт с тропическим фруктовым пюре.',
@@ -72,7 +73,7 @@ abstract final class MockData {
       name: LocalizedText('Пироженое "Бокс мини тарт"', '"Мини-тарт" жинағы (бокс)'),
       price: 2800,
       weightGrams: 1000,
-      image: 'assets/images/products/137.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Бокс мини-тартов — набор песочных корзинок с разными начинками. Удобно взять с собой.',
         'Мини-тарт боксы — түрлі салмасы бар құмды қамыр себеттерінің жинағы. Өзіңізбен алып жүруге ыңғайлы.',
@@ -84,7 +85,7 @@ abstract final class MockData {
       name: LocalizedText('Орешки', 'Классикалық жаңғақша'),
       price: 950,
       weightGrams: 160,
-      image: 'assets/images/products/180.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText('Классические орешки со сгущённым молоком', 'Қоюлатылған сүті бар классикалық жаңғақшалар'),
     ),
     Product(
@@ -93,7 +94,7 @@ abstract final class MockData {
       name: LocalizedText('Драже «Клубника-сливки»', '«Құлпынай-кілегей» дражесі'),
       price: 1500,
       weightGrams: 100,
-      image: 'assets/images/products/121.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Цельная сублимированная клубника в оболочке из бельгийского белого шоколада с нежными сливочными нотками. Изысканный десерт с ярким вкусом, тонким ароматом ванили и аппетитным блеском.',
         'Бельгия ақ шоколадының қабығындағы бүтін сублимацияланған құлпынай, нәзік кілегей реңкімен. Жарқын дәмі, ваниль хош иісі және тәбет ашар жылтыры бар талғампаз десерт.',
@@ -105,7 +106,7 @@ abstract final class MockData {
       name: LocalizedText('Хлеб батон', 'Батон наны'),
       price: 450,
       weightGrams: 299,
-      image: 'assets/images/products/189.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Классический батон из пшеничной муки — мягкий мякиш, ровная корочка. Выпекаем каждый день.',
         'Бидай ұнынан пісірілген классикалық батон — жұмсақ жұмсақ, біркелкі қабық. Күн сайын пісіріледі.',
@@ -117,7 +118,7 @@ abstract final class MockData {
       name: LocalizedText('Пицца «Маргарита»', 'Маргарита пиццасы'),
       price: 3500,
       weightGrams: 587,
-      image: 'assets/images/products/153.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Пицца «Маргарита» — томатный соус, моцарелла и базилик. Классика без лишнего.',
         '«Маргарита» пиццасы — томат соусы, моцарелла және райхан. Артығы жоқ классика.',
@@ -129,7 +130,7 @@ abstract final class MockData {
       name: LocalizedText('Круассан сэндвич с курицей', 'Сэндвич круассан тауық етімен'),
       price: 1650,
       weightGrams: 178,
-      image: 'assets/images/products/106.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Круассан-сэндвич с курицей — слоёный круассан с куриным филе, сыром и свежими овощами.',
         'Тауық етімен круассан-сэндвич — тауық филесі, ірімшік және балғын көкөніс қосылған қатпарлы круассан.',
@@ -141,7 +142,7 @@ abstract final class MockData {
       name: LocalizedText('Вареники с картофелем (500 г)', 'Варениктер картоппен 500 гр Qulpynai'),
       price: 1700,
       weightGrams: 500,
-      image: 'assets/images/products/157.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Домашние вареники с картофелем — замороженный полуфабрикат. Упаковка 500 г, варить 5–7 минут.',
         'Картоппен үй варениктері — мұздатылған жартылай фабрикат. 500 г қаптама, 5–7 минут пісіріледі.',
@@ -155,7 +156,7 @@ abstract final class MockData {
       name: LocalizedText('Торт «Молочная девочка»', '«Аппақ қыз» торты'),
       price: 8200,
       weightGrams: 1128,
-      image: 'assets/images/products/88.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Многослойные, нежные коржи на основе сгущенного молока, пропитанные нежнейшим кремом пломбир. Очень мягкий, пропитанный торт.',
         'Қоюлатылған сүт негізіндегі көп қабатты, нәзік коржтар, пломбир кремімен әбден сіңірілген. Өте жұмсақ әрі шырынды торт.',
@@ -167,7 +168,7 @@ abstract final class MockData {
       name: LocalizedText('Черничный пирог', 'Қаражидек бәліші'),
       price: 4750,
       weightGrams: 750,
-      image: 'assets/images/products/39.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Пирог с черничным джемом на основе творожного мусса.',
         'Сүзбе муссы негізіндегі қаражидек джемі қосылған бәліш.',
@@ -179,7 +180,7 @@ abstract final class MockData {
       name: LocalizedText('Мусс «Кофе»', 'Мусс кофе'),
       price: 1900,
       weightGrams: 95,
-      image: 'assets/images/products/149.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Кофейный мусс — воздушный сливочный десерт с насыщенным вкусом кофе.',
         'Кофе муссы — қанық кофе дәмі бар үлпілдек кілегей десерті.',
@@ -191,7 +192,7 @@ abstract final class MockData {
       name: LocalizedText('Бокс «Тәтті микс»', '«Тәтті микс» жинағы'),
       price: 4000,
       weightGrams: 1000,
-      image: 'assets/images/products/115.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Сладкий бокс «Тәтті микс» — набор из орешков со сгущёнкой и безе. Готовый подарок к чаю.',
         '«Тәтті микс» боксы — қоюлатылған сүті бар жаңғақшалар мен безе жинағы. Шәйге дайын сыйлық.',
@@ -203,7 +204,7 @@ abstract final class MockData {
       name: LocalizedText('Орешки шоколадные', 'Шоколадты жаңғақша'),
       price: 950,
       weightGrams: 160,
-      image: 'assets/images/products/181.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText('Шоколадные орешки со сгущённым молоком', 'Қоюлатылған сүті бар шоколадты жаңғақшалар'),
     ),
     Product(
@@ -212,7 +213,7 @@ abstract final class MockData {
       name: LocalizedText('Драже «Миндальный»', '«Бадам» дражесі'),
       price: 1500,
       weightGrams: 100,
-      image: 'assets/images/products/123.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Драже «Миндальный» — нежный миндаль в оболочке из бельгийского молочного и тёмного шоколада с тонким ванильным ароматом. Изысканный вкус и хрустящая текстура в каждой конфете.',
         '«Бадам» дражесі — бельгия сүтті және қара шоколад қабығындағы нәзік бадам, жұмсақ ваниль хош иісімен. Әр кәмпитте талғампаз дәм мен қытырлақ құрылым.',
@@ -224,7 +225,7 @@ abstract final class MockData {
       name: LocalizedText('Хлеб клюквенный', 'Мүкжидек наны'),
       price: 800,
       weightGrams: 397,
-      image: 'assets/images/products/188.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Хлеб с клюквой — лёгкая кислинка ягод в мягком мякише. Хорош к сыру и чаю.',
         'Мүкжидек қосылған нан — жұмсақ жұмсақтағы жеңіл жидек қышқылдығы. Ірімшік пен шәйге жарасады.',
@@ -236,7 +237,7 @@ abstract final class MockData {
       name: LocalizedText('Пицца «Пепперони»', 'Пепперони пиццасы'),
       price: 3500,
       weightGrams: 594,
-      image: 'assets/images/products/154.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Пицца «Пепперони» — острые ломтики пепперони, моцарелла и томатный соус.',
         '«Пепперони» пиццасы — ащы пепперони тілімдері, моцарелла және томат соусы.',
@@ -248,7 +249,7 @@ abstract final class MockData {
       name: LocalizedText('Круассан с заварным кремом', 'Қайнақ кремді круассан'),
       price: 950,
       weightGrams: 126,
-      image: 'assets/images/products/10.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Французская булочка из слоеного теста с заварным кремом внутри.',
         'Қатпарлы қамырдан жасалған, іші заварной креммен толтырылған француз тоқашы.',
@@ -260,7 +261,7 @@ abstract final class MockData {
       name: LocalizedText('Вареники с картофелем (900 г)', 'Варениктер картоппен 900 гр Qulpynai'),
       price: 2500,
       weightGrams: 900,
-      image: 'assets/images/products/158.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Домашние вареники с картофелем — замороженный полуфабрикат. Упаковка 900 г, варить 5–7 минут.',
         'Картоппен үй варениктері — мұздатылған жартылай фабрикат. 900 г қаптама, 5–7 минут пісіріледі.',
@@ -274,7 +275,7 @@ abstract final class MockData {
       name: LocalizedText('Торт «Красный бархат»', '«Қызыл мақпал» торты'),
       price: 7500,
       weightGrams: 1347,
-      image: 'assets/images/products/84.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Торт на основе пропитанного, влажного, пористого бисквита красного цвета с творожно-сырным кремом.',
         'Сіңірілген, дымқыл, кеуекті қызыл бисквит пен сүзбе-ірімшік кремі негізіндегі торт.',
@@ -286,7 +287,7 @@ abstract final class MockData {
       name: LocalizedText('Пирог творожный', 'Сүзбе бәліші'),
       price: 3750,
       weightGrams: 1085,
-      image: 'assets/images/products/37.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText('Рассыпчатый пирог с прослойкой творога внутри.', 'Ішінде сүзбе қабаты бар үгілмелі бәліш.'),
     ),
     Product(
@@ -295,7 +296,7 @@ abstract final class MockData {
       name: LocalizedText('Мусс «Клубника»', 'Мусс құлпынайлы'),
       price: 1900,
       weightGrams: 123,
-      image: 'assets/images/products/150.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Клубничный мусс — воздушный десерт на сливках с ягодным пюре.',
         'Құлпынай муссы — кілегейге негізделген үлпілдек десерт, жидек пюресімен.',
@@ -307,7 +308,7 @@ abstract final class MockData {
       name: LocalizedText('Профитроли Шанхай', 'Шанхай профитролі'),
       price: 2500,
       weightGrams: 193,
-      image: 'assets/images/products/143.jpg',
+      image: 'assets/images/product1.png',
       isNew: true,
       description: LocalizedText(
         'Профитроли «Шанхай» с нежными сливками, клубникой и голубикой. Лёгкий десерт с натуральным вкусом и воздушной текстурой.',
@@ -320,7 +321,7 @@ abstract final class MockData {
       name: LocalizedText('Орешки микс', 'Жаңғақша (шок & класс)'),
       price: 950,
       weightGrams: 160,
-      image: 'assets/images/products/179.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Классические и шоколадные орешки со сгущённым молоком',
         'Қоюлатылған сүті бар классикалық және шоколадты жаңғақшалар',
@@ -332,7 +333,7 @@ abstract final class MockData {
       name: LocalizedText('Драже «Фундук»', '«Орман жаңғағы» дражесі'),
       price: 1500,
       weightGrams: 100,
-      image: 'assets/images/products/124.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Цельный фундук в глазури из бельгийского молочного шоколада с ванильным акцентом. Хрустящий орех и нежный шоколад — идеальное сочетание для утончённого вкуса.',
         'Бельгия сүтті шоколад глазурындағы бүтін орман жаңғағы, ваниль реңкімен. Қытырлақ жаңғақ пен нәзік шоколад — талғампаз дәмнің тамаша үйлесімі.',
@@ -344,7 +345,7 @@ abstract final class MockData {
       name: LocalizedText('Хлеб Багет', 'Багет наны'),
       price: 450,
       weightGrams: 243,
-      image: 'assets/images/products/110.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Французский багет на закваске — тонкая хрустящая корка и воздушный мякиш. Выпекаем каждый день.',
         'Ашытқыға пісірілген француз багеті — жұқа қытырлақ қабығы мен үлпілдек жұмсағы. Күн сайын пісіріледі.',
@@ -356,7 +357,7 @@ abstract final class MockData {
       name: LocalizedText('Пицца «Куриная»', 'Пицца тауық етімен'),
       price: 3500,
       weightGrams: 594,
-      image: 'assets/images/products/156.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Пицца с курицей — куриное филе, моцарелла и томатный соус.',
         'Тауық етімен пицца — тауық филесі, моцарелла және томат соусы.',
@@ -368,7 +369,7 @@ abstract final class MockData {
       name: LocalizedText('Шоколадный круассан', 'Шоколад круассаны'),
       price: 900,
       weightGrams: 143,
-      image: 'assets/images/products/12.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Настоящий французский круассан - слоеное хрустящее тонкое тесто со 100% сливочным маслом и обильным шоколадом внутри.',
         'Нағыз француз круассаны — 100% сары майға илеген қатпарлы қытырлақ жұқа қамыр, іші шоколадқа толы.',
@@ -380,7 +381,7 @@ abstract final class MockData {
       name: LocalizedText('Вареники с творогом (500 г)', 'Варениктер сүзбемен 500 гр Qulpynai'),
       price: 1700,
       weightGrams: 500,
-      image: 'assets/images/products/163.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Домашние вареники с творогом — замороженный полуфабрикат. Упаковка 500 г, варить 5–7 минут.',
         'Сүзбемен үй варениктері — мұздатылған жартылай фабрикат. 500 г қаптама, 5–7 минут пісіріледі.',
@@ -394,7 +395,7 @@ abstract final class MockData {
       name: LocalizedText('Торт «Клубника»', '«Құлпынай» торты'),
       price: 8000,
       weightGrams: 1195,
-      image: 'assets/images/products/85.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Торт круглой формы на основе тонких молочных коржов с творожно-сырным кремом и прослойкой из клубничного пюре. Легкая кислинка клубники придает особый вкус.',
         'Жұқа сүт коржтары, сүзбе-ірімшік кремі және құлпынай пюресінің қабаты бар дөңгелек торт. Құлпынайдың жеңіл қышқылдығы ерекше дәм береді.',
@@ -406,7 +407,7 @@ abstract final class MockData {
       name: LocalizedText('Пирог творожно-ягодный', 'Сүзбе-жидек бәліші'),
       price: 4500,
       weightGrams: 1390,
-      image: 'assets/images/products/36.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Пирог похожий на чизкейк, с песочным тестом и начинкой из мягкого творога.',
         'Чизкейкке ұқсас бәліш: құмды қамыр мен жұмсақ сүзбе салмасы.',
@@ -418,7 +419,7 @@ abstract final class MockData {
       name: LocalizedText('Макаронс «Клубника-милкшейк»', '«Құлпынай-милкшейк» макаронсы'),
       price: 750,
       weightGrams: 35,
-      image: 'assets/images/products/45.jpg',
+      image: 'assets/images/product1.png',
       isNew: true,
       description: LocalizedText(
         'Французское пирожное из миндальной муки, хрустящее и нежное одновременно, с начинкой из клубники.',
@@ -431,7 +432,7 @@ abstract final class MockData {
       name: LocalizedText('Микс булочки', 'Тоқаш микс (үлкен)'),
       price: 1450,
       weightGrams: 508,
-      image: 'assets/images/products/182.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Ватрушка с творогом мини - 3 шт Булочка с творогом мини - 4 шт Булочка с маком - 3 шт Улитка мини - 4 шт',
         'Сүзбелі мини ватрушка — 3 дана, сүзбелі мини тоқаш — 4 дана, көкнәрлі тоқаш — 3 дана, мини ұлу тоқаш — 4 дана.',
@@ -443,7 +444,7 @@ abstract final class MockData {
       name: LocalizedText('Бискотти', 'Бискотти'),
       price: 1500,
       weightGrams: 299,
-      image: 'assets/images/products/113.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Бискотти — сухое итальянское печенье двойной выпечки. Хорошо к кофе и чаю.',
         'Бискотти — екі рет пісірілген құрғақ итальян печеньесі. Кофе мен шәйге жарасады.',
@@ -455,7 +456,7 @@ abstract final class MockData {
       name: LocalizedText('Хлеб Тартин', 'Тартин наны'),
       price: 600,
       weightGrams: 585,
-      image: 'assets/images/products/112.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Тартин на закваске — плотный мякиш и толстая хрустящая корка. Долго остаётся свежим.',
         'Ашытқыға пісірілген тартин — тығыз жұмсақ және қалың қытырлақ қабық. Ұзақ уақыт балғын күйінде сақталады.',
@@ -467,7 +468,7 @@ abstract final class MockData {
       name: LocalizedText('Рогалик со сгущенкой', 'Тәтті рогалик'),
       price: 350,
       weightGrams: 63,
-      image: 'assets/images/products/16.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Слоеное тесто с варенной сгущенкой внутри. Просто, но вкусно.',
         'Ішінде пісірілген қоюлатылған сүті бар қатпарлы қамыр. Қарапайым, бірақ дәмді.',
@@ -479,7 +480,7 @@ abstract final class MockData {
       name: LocalizedText('Вареники с творогом (900 г)', 'Варениктер сүзбемен 900 гр Qulpynai'),
       price: 2500,
       weightGrams: 900,
-      image: 'assets/images/products/164.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Домашние вареники с творогом — замороженный полуфабрикат. Упаковка 900 г, варить 5–7 минут.',
         'Сүзбемен үй варениктері — мұздатылған жартылай фабрикат. 900 г қаптама, 5–7 минут пісіріледі.',
@@ -493,7 +494,7 @@ abstract final class MockData {
       name: LocalizedText('Торт «Черничный»', '«Қаражидек» торты'),
       price: 8000,
       weightGrams: 1155,
-      image: 'assets/images/products/94.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Легкий шоколадный бисквит, с кремом творожного сыра и сливок, с добавлением натуральной черники.',
         'Жеңіл шоколад бисквиті, сүзбе ірімшігі мен кілегей кремі, табиғи қаражидек қосылған.',
@@ -505,7 +506,7 @@ abstract final class MockData {
       name: LocalizedText('Пирог лимонный', 'Лимон бәліші'),
       price: 3900,
       weightGrams: 1045,
-      image: 'assets/images/products/178.jpg',
+      image: 'assets/images/product1.png',
       description: LocalizedText(
         'Лимонный пирог — песочная основа и яркая лимонная начинка с кислинкой.',
         'Лимон бәліші — құмды қамыр негізі және қышқылдау жарқын лимон салмасы.',
@@ -556,14 +557,14 @@ abstract final class MockData {
       id: 'pizza',
       title: LocalizedText('Пицца из нашей печи', 'Біздің пештен пицца'),
       subtitle: LocalizedText('Маргарита, пепперони и с курицей — 3 500 ₸', 'Маргарита, пепперони және тауық етімен — 3 500 ₸'),
-      image: 'assets/images/products/154.jpg',
+      image: 'assets/images/product1.png',
       link: '/menu/category/18',
     ),
     Promo(
       id: 'croissants',
       title: LocalizedText('Круассаны каждое утро', 'Күн сайын таңертең круассан'),
       subtitle: LocalizedText('С кремом, шоколадом и сэндвичи', 'Кремді, шоколадты және сэндвич'),
-      image: 'assets/images/products/12.jpg',
+      image: 'assets/images/product1.png',
       link: '/menu/category/26',
     ),
   ];
@@ -572,32 +573,9 @@ abstract final class MockData {
   static const promoStrip = Promo(
     id: 'combo',
     title: LocalizedText.same('Тәтті комбо'),
-    image: 'assets/images/menu/promo_combo.jpg',
+    image: 'assets/images/product1.png',
     link: '/menu',
   );
-
-  static final notifications = <AppNotification>[
-    AppNotification(
-      title: LocalizedText('Заказ № 10482 в пути', '№ 10482 тапсырыс жолда'),
-      body: LocalizedText('Курьер будет у вас примерно через 25 минут.', 'Курьер шамамен 25 минуттан кейін келеді.'),
-      time: DateTime(2026, 11, 23, 13, 40),
-      link: '/profile/orders',
-      isOrder: true,
-    ),
-    AppNotification(
-      title: LocalizedText('Весенняя коллекция тортов', 'Көктемгі торттар топтамасы'),
-      body: LocalizedText('Клубника, фисташка и шпинат — уже в меню.', 'Құлпынай, пісте және шпинат — мәзірде.'),
-      time: DateTime(2026, 11, 22, 10, 0),
-      link: '/menu/category/30',
-    ),
-    AppNotification(
-      title: LocalizedText('Заказ № 10377 доставлен', '№ 10377 тапсырыс жеткізілді'),
-      body: LocalizedText('Приятного аппетита! Оцените заказ — это займёт минуту.', 'Ас болсын! Тапсырысты бағалаңыз — бір минут қана.'),
-      time: DateTime(2026, 11, 12, 18, 5),
-      link: '/profile/orders',
-      isOrder: true,
-    ),
-  ];
 
   static const hitIds = ['97', '88', '84', '148'];
   static const upsellIds = ['45', '16', '180'];

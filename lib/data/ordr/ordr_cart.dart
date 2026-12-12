@@ -239,18 +239,16 @@ class OrderRefused implements Exception {
 /// a customer with an empty device cart gets back the cart saved on the
 /// server (e.g. filled on the website).
 ///
-/// Lines whose product isn't an ORDR product (mock ids)
-/// stay on the device only. Null in mock mode or before the first answer.
+/// Null before the first answer.
 class OrdrCartSync extends Notifier<ServerCart?> {
   static const debounce = Duration(seconds: 1);
 
   Timer? _timer;
-  ApiClient? _api;
+  late ApiClient _api;
 
   @override
   ServerCart? build() {
     _api = ref.watch(apiClientProvider);
-    if (_api == null) return null;
     ref.onDispose(() => _timer?.cancel());
     ref.listen(cartProvider, (_, _) => _schedule());
     ref.listen(authProvider, (before, now) {
@@ -264,8 +262,6 @@ class OrdrCartSync extends Notifier<ServerCart?> {
     }
     return null;
   }
-
-  bool get enabled => _api != null;
 
   KeyValueStore get _store => ref.read(keyValueStoreProvider);
 
@@ -291,7 +287,6 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   Future<void> push({bool strict = false}) async {
     _timer?.cancel();
     final api = _api;
-    if (api == null) return;
     final items = _items();
     final signedIn = ref.read(authProvider) != null;
     try {
@@ -319,7 +314,6 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   /// fields change, null erases one. Returns the recalculated cart.
   Future<ServerCart?> update(Map<String, Object?> fields) async {
     final api = _api;
-    if (api == null) return null;
     // A save still waiting, or one that failed earlier (the server cart is
     // empty while the device has items): send the cart first.
     final behind = (state?.items.isEmpty ?? true) && _items().isNotEmpty;
@@ -331,14 +325,12 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   /// Fetches the cart as the server has it now.
   Future<ServerCart?> refresh() async {
     final api = _api;
-    if (api == null) return null;
     _accept(await api.get('cart'), signedIn: ref.read(authProvider) != null);
     return state;
   }
 
   Future<CartLoyalty?> loyalty() async {
     final api = _api;
-    if (api == null) return null;
     final json = await api.get('cart/loyalty');
     final d = json is Map && json['data'] is Map ? json['data']! as Map : const {};
     final spend = d['spend'] is Map ? d['spend']! as Map : null;
@@ -358,9 +350,9 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   /// call for the same cart returns the same order. On success the device
   /// cart is emptied, as the server's is.
   Future<PlacedOrder> createOrder() async {
-    final api = _api!;
-    // Lines ORDR doesn't know (mock products) would silently be left out
-    // of the order and then wiped with the cart.
+    final api = _api;
+    // Lines ORDR doesn't know (e.g. a product saved before a menu change)
+    // would silently be left out of the order and then wiped with the cart.
     if (ref.read(cartProvider).lines.any((l) => int.tryParse(l.product.id) == null)) {
       throw const OrderRefused([CartProblem('cart.local_only')]);
     }
@@ -405,7 +397,7 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   /// "Repeat order": the server cart becomes that order (replacing what was
   /// there) and the device cart follows it. Returns what's no longer sold.
   Future<List<String>> repeat(String orderId) async {
-    final api = _api!;
+    final api = _api;
     final json = await api.post('cart/repeat', body: {'order_id': orderId});
     _accept(json, signedIn: true);
     final d = json is Map && json['data'] is Map ? json['data']! as Map : const {};
@@ -418,7 +410,6 @@ class OrdrCartSync extends Notifier<ServerCart?> {
 
   Future<void> _afterSignIn() async {
     final api = _api;
-    if (api == null) return;
     if (!ref.read(cartProvider).isEmpty) return push();
     try {
       // With the guest token still attached, this also moves the guest cart.

@@ -70,17 +70,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   OrdrCartSync get _sync => ref.read(ordrCartSyncProvider.notifier);
 
-  /// Days and start times to offer. With ORDR they follow the branch's
-  /// settings (hours, slot length, days ahead, cut-off); without them,
-  /// whole hours. Mock mode keeps the design's sample slots.
-  static _Plan _plan({required bool ordr, required OrderTiming? timing, required int day, required DateTime now}) {
+  /// Days and start times to offer. They follow the branch's settings
+  /// (hours, slot length, days ahead, cut-off); without them, whole hours.
+  static _Plan _plan({required OrderTiming? timing, required int day, required DateTime now}) {
     if (timing != null) {
       final days = timing.days(now);
       final d = days.contains(day) ? day : (days.firstOrNull ?? 0);
       return _Plan(days: days, day: d, starts: timing.slots(now, d), step: timing.slotMinutes);
     }
     final d = day.clamp(0, 2);
-    if (!ordr) return _Plan(days: const [0, 1, 2], day: d, starts: const [null, null, null], step: 60);
     if (d == 0) {
       final next = DateTime(now.year, now.month, now.day, now.hour + 2);
       return _Plan(days: const [0, 1, 2], day: d, starts: [null, next, next.add(const Duration(hours: 1))], step: 60);
@@ -110,7 +108,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// Sends mode, place and time to ORDR; quiet on errors (the next choice
   /// sends them again, and problems show under the button).
   Future<void> _saveChoices() async {
-    if (!_sync.enabled || ref.read(cartProvider).isEmpty) return;
+    if (ref.read(cartProvider).isEmpty) return;
     final mode = ref.read(fulfilmentProvider);
     final atStore = mode.atStore;
     Store? store;
@@ -125,7 +123,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       // Fall back to whole hours; the server still checks the time.
     }
     if (!mounted) return;
-    final plan = _plan(ordr: true, timing: _timingFor(mode, store, delivery), day: _day, now: DateTime.now());
+    final plan = _plan(timing: _timingFor(mode, store, delivery), day: _day, now: DateTime.now());
     final start = plan.starts.isEmpty ? null : plan.starts[_slot.clamp(0, plan.starts.length - 1)];
     final fields = <String, Object?>{'mode': mode.ordrMode, 'scheduled_at': start == null ? null : _local(start)};
     if (atStore) {
@@ -164,17 +162,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Future<void> _toPayment() async {
     final router = GoRouter.of(context);
     final signedIn = ref.read(isSignedInProvider);
-    if (_sync.enabled) {
-      try {
-        await _sync.update({
-          if (_comment.text.trim().isNotEmpty) 'comment': _comment.text.trim(),
-          // null clears a recipient set earlier.
-          'recipient_name': _forOther ? _otherName.text.trim() : null,
-          'recipient_phone': _forOther ? _otherPhoneFull : null,
-        });
-      } on ApiException {
-        // Optional details; don't block payment on them.
-      }
+    try {
+      await _sync.update({
+        if (_comment.text.trim().isNotEmpty) 'comment': _comment.text.trim(),
+        // null clears a recipient set earlier.
+        'recipient_name': _forOther ? _otherName.text.trim() : null,
+        'recipient_phone': _forOther ? _otherPhoneFull : null,
+      });
+    } on ApiException {
+      // Optional details; don't block payment on them.
     }
     // Paying needs an account: unsigned users sign in first and come back here.
     unawaited(router.push(signedIn ? '/payment' : '/login?next=%2Fpayment'));
@@ -227,22 +223,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final profile = ref.watch(profileProvider).value;
     final address = ref.watch(addressProvider);
     final cart = ref.watch(cartProvider);
-    final ordr = ref.watch(apiClientProvider) != null;
     final server = ref.watch(ordrCartSyncProvider);
     final store = pickup ? ref.watch(pickupStoreProvider).value : null;
-    final delivery = ordr && !pickup ? ref.watch(deliveryTimingProvider).value : null;
+    final delivery = !pickup ? ref.watch(deliveryTimingProvider).value : null;
     // Payment problems are solved on the next screen.
     // Items on the stop list count as nothing, so ORDR may call the cart
     // empty; say which items instead.
     final stopped = server == null || server.unavailable.isEmpty ? null : CartProblem(server.unavailable.values.first);
     final problem = server?.problems.where((p) => !OrdrProblems.isPayment(p)).firstOrNull;
     final shown = problem != null && problem.key == 'order.empty_cart' && stopped != null ? stopped : (problem ?? stopped);
-    final total = server != null && server.totals.total > 0 ? server.totals.total : (ordr ? cart.subtotal : cart.total);
+    final total = server != null && server.totals.total > 0 ? server.totals.total : cart.subtotal;
     final now = DateTime.now();
     final timing = _timingFor(mode, store, delivery);
-    final plan = _plan(ordr: ordr, timing: timing, day: _day, now: now);
+    final plan = _plan(timing: timing, day: _day, now: now);
     // Closed right now (as the site says): when it opens and that a time can be picked.
-    final opens = ordr ? timing?.nextOpening(now) : null;
+    final opens = timing?.nextOpening(now);
     final closedNote = opens == null
         ? null
         : [
@@ -251,9 +246,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ? l10n.opensAt(_hhmm(opens))
                 : (opens.difference(DateTime(now.year, now.month, now.day)).inDays == 1
                       ? l10n.opensTomorrowAt(_hhmm(opens))
-                      : l10n.opensAt(
-                          '${opens.day.toString().padLeft(2, '0')}.${opens.month.toString().padLeft(2, '0')} ${_hhmm(opens)}',
-                        )),
+                      : l10n.opensAt('${opens.day.toString().padLeft(2, '0')}.${opens.month.toString().padLeft(2, '0')} ${_hhmm(opens)}')),
             if ((timing?.scheduled ?? false) && plan.days.isNotEmpty) l10n.preorderHint,
           ].join(' · ');
     String dayLabel(int d) {
@@ -264,10 +257,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
 
     final slot = plan.starts.isEmpty ? 0 : _slot.clamp(0, plan.starts.length - 1);
-    final slots = ordr
-        ? [for (final t in plan.starts) t == null ? l10n.asap : '${_hhmm(t)}–${_hhmm(t.add(Duration(minutes: plan.step)))}']
-        : [l10n.asap, '14:00–15:00', '15:00–16:00'];
-    final modes = ordr ? ref.watch(cityModesProvider) : const {'delivery', 'pickup'};
+    final slots = [for (final t in plan.starts) t == null ? l10n.asap : '${_hhmm(t)}–${_hhmm(t.add(Duration(minutes: plan.step)))}'];
+    final modes = ref.watch(cityModesProvider);
     final modeOptions = [
       if (modes.contains('delivery')) (FulfilmentMode.delivery, l10n.delivery),
       if (modes.contains('pickup')) (FulfilmentMode.pickup, l10n.pickup),
@@ -316,11 +307,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               width: 40,
                               height: 40,
                               decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-                              child: Icon(
-                                pickup ? Icons.storefront_rounded : Icons.location_on_rounded,
-                                size: 20,
-                                color: AppColors.white,
-                              ),
+                              child: Icon(pickup ? Icons.storefront_rounded : Icons.location_on_rounded, size: 20, color: AppColors.white),
                             ),
                             Expanded(
                               child: Column(
@@ -392,7 +379,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 onTap: () {
                                   setState(() {
                                     _day = d;
-                                    if (ordr) _slot = 0;
+                                    _slot = 0;
                                   });
                                   unawaited(_saveChoices());
                                 },
@@ -441,21 +428,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            Text(
-                              profile == null ? '' : formatPhone(profile.phone),
-                              style: AppText.num(14, weight: FontWeight.w600),
-                            ),
+                            Text(profile == null ? '' : formatPhone(profile.phone), style: AppText.num(14, weight: FontWeight.w600)),
                           ],
                         ),
-                        if (_sync.enabled)
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            dense: true,
-                            value: _forOther,
-                            activeThumbColor: AppColors.primary,
-                            onChanged: (v) => setState(() => _forOther = v),
-                            title: Text(l10n.forOther, style: AppText.ui(14, weight: FontWeight.w600)),
-                          ),
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          value: _forOther,
+                          activeThumbColor: AppColors.primary,
+                          onChanged: (v) => setState(() => _forOther = v),
+                          title: Text(l10n.forOther, style: AppText.ui(14, weight: FontWeight.w600)),
+                        ),
                         if (_forOther) ...[
                           TextField(
                             controller: _otherName,
@@ -496,56 +479,47 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ],
                     ),
                   ),
-                  if (ordr) ...[
-                    const SizedBox(height: 12),
-                    QCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [
-                          Row(
-                            spacing: 8,
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _coupon,
-                                  textCapitalization: TextCapitalization.characters,
-                                  textInputAction: TextInputAction.done,
-                                  onSubmitted: (_) => unawaited(_applyCoupon()),
-                                  style: AppText.ui(14, weight: FontWeight.w600),
-                                  decoration: InputDecoration(
-                                    hintText: 'Промокод',
-                                    filled: true,
-                                    fillColor: AppColors.bg,
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                      borderSide: BorderSide.none,
-                                    ),
-                                  ),
+                  const SizedBox(height: 12),
+                  QCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _coupon,
+                                textCapitalization: TextCapitalization.characters,
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (_) => unawaited(_applyCoupon()),
+                                style: AppText.ui(14, weight: FontWeight.w600),
+                                decoration: InputDecoration(
+                                  hintText: 'Промокод',
+                                  filled: true,
+                                  fillColor: AppColors.bg,
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                                 ),
                               ),
-                              TextLink(
-                                label: Localizations.localeOf(context).languageCode == 'kk' ? 'Қолдану' : 'Применить',
-                                color: AppColors.tealDark,
-                                onPressed: () => unawaited(_applyCoupon()),
-                              ),
-                            ],
-                          ),
-                          if (server?.coupon case final c?)
-                            Text(
-                              c.message ?? (c.applied ? '−${formatTenge(c.discount)}' : ''),
-                              style: AppText.ui(
-                                12,
-                                weight: FontWeight.w600,
-                                color: c.applied ? AppColors.greenText : AppColors.redDark,
-                              ),
                             ),
-                        ],
-                      ),
+                            TextLink(
+                              label: Localizations.localeOf(context).languageCode == 'kk' ? 'Қолдану' : 'Применить',
+                              color: AppColors.tealDark,
+                              onPressed: () => unawaited(_applyCoupon()),
+                            ),
+                          ],
+                        ),
+                        if (server?.coupon case final c?)
+                          Text(
+                            c.message ?? (c.applied ? '−${formatTenge(c.discount)}' : ''),
+                            style: AppText.ui(12, weight: FontWeight.w600, color: c.applied ? AppColors.greenText : AppColors.redDark),
+                          ),
+                      ],
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),

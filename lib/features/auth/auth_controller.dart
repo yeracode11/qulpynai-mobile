@@ -15,7 +15,7 @@ class AuthSession {
   final String token;
   final String phone;
 
-  /// Exchanged for a new pair when [token] expires; null for the mocks.
+  /// Exchanged for a new pair when [token] expires; null when the server gave none.
   final String? refreshToken;
 
   Map<String, Object?> toJson() => {'token': token, 'phone': phone, 'refreshToken': ?refreshToken};

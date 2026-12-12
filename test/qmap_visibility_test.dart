@@ -6,6 +6,8 @@ import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/maps/qmap.dart';
 import 'package:yandex_mapkit/yandex_mapkit.dart' as ym;
 
+import 'support/fake_backend.dart';
+
 /// The native map view is created only once its page is on screen and
 /// settled, and dropped when hidden, so MapKit never comes back black.
 void main() {
@@ -13,7 +15,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final container = ProviderContainer(overrides: [mapKitReadyProvider.overrideWith((ref) async => true)]);
+    final container = ProviderContainer(overrides: [...fakeBackend(), mapKitReadyProvider.overrideWith((ref) async => true)]);
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
     appRouter.go('/home');
