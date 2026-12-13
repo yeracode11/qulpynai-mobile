@@ -6,6 +6,10 @@ import 'ordr_cart.dart';
 /// API document). Unknown keys get a general line.
 abstract final class OrdrProblems {
   static const _texts = <String, LocalizedText>{
+    'auth_login_attempts_exceeded': LocalizedText(
+      'Слишком много попыток входа. Попробуйте через несколько минут',
+      'Кіру әрекеттері тым көп. Бірнеше минуттан кейін қайталаңыз',
+    ),
     'order.empty_cart': LocalizedText('Корзина пуста', 'Себет бос'),
     'cart.mode_required': LocalizedText('Выберите доставку или самовывоз', 'Жеткізуді немесе алып кетуді таңдаңыз'),
     'cart.address_required': LocalizedText('Укажите адрес доставки', 'Жеткізу мекенжайын көрсетіңіз'),

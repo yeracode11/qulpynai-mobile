@@ -133,7 +133,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
     if (!mounted) return;
-    setState(() => _sending = false);
+    // Signing in by SMS now: stop waiting for a Telegram sign-in started earlier.
+    _tgPoll?.cancel();
+    _tgToken = null;
+    setState(() {
+      _sending = false;
+      _tgWaiting = false;
+    });
     context.push(Uri(path: '/otp', queryParameters: {'phone': phone, 'next': ?widget.next}).toString());
   }
 
