@@ -28,7 +28,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _controller = TextEditingController(text: '707 123 45 67');
+  final _controller = TextEditingController();
   bool _sending = false;
 
   /// Telegram sign-in in progress: the bot link's token, polled every 2 s.
