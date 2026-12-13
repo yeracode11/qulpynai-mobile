@@ -105,6 +105,9 @@ void main() {
     await _settle(tester);
     expect(find.text('Вход по номеру'), findsOneWidget);
 
+    // The phone field starts empty (no sample number to send a code to).
+    await tester.enterText(find.byType(TextField), '7071234567');
+    await _settle(tester);
     await tester.tap(find.text('Получить код'));
     await _settle(tester);
     await tester.enterText(find.byType(TextField), MockAuthRepository.testCode);
@@ -116,6 +119,25 @@ void main() {
     appRouter.pop();
     await _settle(tester);
     expect(find.text('Перейти к оплате'), findsOneWidget);
+  });
+
+  testWidgets('checkout from the cart signs a guest in first, then opens checkout', (tester) async {
+    final container = await _open(tester, '/cart');
+    container.read(cartProvider.notifier).add(MockData.products.first);
+    await _settle(tester);
+    await tester.tap(find.text('Оформить'));
+    await _settle(tester);
+    expect(find.text('Вход по номеру'), findsOneWidget);
+    expect(find.text('Перейти к оплате'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '7071234567');
+    await _settle(tester);
+    await tester.tap(find.text('Получить код'));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField), MockAuthRepository.testCode);
+    await _settle(tester);
+    expect(container.read(isSignedInProvider), isTrue);
+    expect(appRouter.state.uri.path, '/checkout');
   });
 
   testWidgets('payment never spends bonuses (app only shows and earns them until January)', (tester) async {

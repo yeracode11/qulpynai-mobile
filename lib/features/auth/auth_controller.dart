@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/token_storage.dart';
+import '../../core/utils/l10n.dart';
 import '../../data/api/api_client.dart';
+import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
 
 /// A signed-in customer: the API token and the phone it was issued for.
@@ -97,3 +100,17 @@ class AuthController extends Notifier<AuthSession?> {
 final authProvider = NotifierProvider<AuthController, AuthSession?>(AuthController.new);
 
 final isSignedInProvider = Provider<bool>((ref) => ref.watch(authProvider) != null);
+
+/// Snackbar text for a failed sign-in request: ORDR's own reason when it
+/// answered (so a refused number isn't reported as "no connection"), the
+/// network line only when it wasn't reached.
+String authErrorText(BuildContext context, Object error) {
+  if (error is ApiException && !error.isNetwork) {
+    final lang = Localizations.localeOf(context).languageCode;
+    return OrdrProblems.known(error.message, lang) ??
+        (lang == 'kk'
+            ? 'Сервер сұрауды қабылдамады (${error.statusCode}): ${error.message}'
+            : 'Сервер отклонил запрос (${error.statusCode}): ${error.message}');
+  }
+  return context.l10n.networkError;
+}

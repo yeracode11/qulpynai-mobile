@@ -63,10 +63,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     setState(_startTimer);
     try {
       await ref.read(authRepositoryProvider).requestCode(widget.phone);
-    } on Exception {
+    } on Exception catch (e) {
       if (!mounted) return;
       setState(() => _secondsLeft = 0);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.networkError)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(authErrorText(context, e))));
     }
   }
 
@@ -85,11 +85,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     final AuthSession? session;
     try {
       session = await ref.read(authRepositoryProvider).verifyCode(widget.phone, value);
-    } on Exception {
+    } on Exception catch (e) {
       if (!mounted) return;
       setState(() => _checking = false);
       _controller.clear();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.networkError)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(authErrorText(context, e))));
       return;
     }
     if (!mounted) return;

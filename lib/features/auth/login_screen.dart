@@ -59,15 +59,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (_tgWaiting) return;
     final repo = ref.read(authRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
-    final networkError = context.l10n.networkError;
     setState(() => _tgWaiting = true);
     final TelegramLink link;
     try {
       link = await repo.telegramLink(previousToken: _tgToken);
-    } on Exception {
+    } on Exception catch (e) {
       if (!mounted) return;
       setState(() => _tgWaiting = false);
-      messenger.showSnackBar(SnackBar(content: Text(networkError)));
+      messenger.showSnackBar(SnackBar(content: Text(authErrorText(context, e))));
       return;
     }
     if (!mounted) return;
@@ -127,10 +126,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final phone = '+7$_digits';
     try {
       await ref.read(authRepositoryProvider).requestCode(phone);
-    } on Exception {
+    } on Exception catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.networkError)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(authErrorText(context, e))));
       return;
     }
     if (!mounted) return;
