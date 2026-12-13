@@ -10,6 +10,7 @@ import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/providers.dart';
+import '../auth/auth_controller.dart';
 import 'cart_controller.dart';
 
 /// 1j — cart with upsell and totals.
@@ -206,7 +207,12 @@ class _Totals extends ConsumerWidget {
                 : Text(formatTenge(fee), style: AppText.num(14, weight: FontWeight.w600)),
           ),
         const SizedBox(height: 6),
-        PillButton(label: l10n.checkoutCta, trailing: formatTenge(total), onPressed: () => context.push('/checkout')),
+        PillButton(
+          label: l10n.checkoutCta,
+          trailing: formatTenge(total),
+          // Ordering needs an account: guests sign in first, then land on checkout.
+          onPressed: () => context.push(ref.read(isSignedInProvider) ? '/checkout' : '/login?next=%2Fcheckout'),
+        ),
       ],
     );
   }
