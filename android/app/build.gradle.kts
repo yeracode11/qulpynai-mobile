@@ -6,6 +6,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing reads android/key.properties (not in git, see android/.gitignore).
+val keystoreProperties = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "kz.qulpynai.qulpynai_mobile"
     compileSdk = flutter.compileSdkVersion
@@ -39,11 +45,20 @@ android {
         manifestPlaceholders["yandexMapkitApiKey"] = localProps.getProperty("yandexMapkitApiKey", "")
     }
 
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
+            storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+            storePassword = keystoreProperties.getProperty("storePassword")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // No debug fallback: without key.properties a release build must fail,
+            // never produce a debug-signed bundle that Play rejects.
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
