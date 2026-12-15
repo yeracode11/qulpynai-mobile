@@ -72,13 +72,30 @@ final siteContentProvider = Provider<SiteContentRepository>((ref) => SiteContent
 
 // Read models.
 final categoriesProvider = FutureProvider<List<Category>>((ref) => ref.watch(catalogRepositoryProvider).categories());
-final promosProvider = FutureProvider<List<Promo>>((ref) => ref.watch(siteContentProvider).banners());
+final promosProvider = FutureProvider<List<Promo>>((ref) {
+  _reloadWhenStale(ref);
+  return ref.watch(siteContentProvider).banners();
+});
 
 /// Banner under the home tiles: the first "strip" banner from the site
 /// admin, or none.
-final promoStripProvider = FutureProvider<Promo?>(
-  (ref) async => (await ref.watch(siteContentProvider).banners(placement: 'strip')).firstOrNull,
-);
+final promoStripProvider = FutureProvider<Promo?>((ref) async {
+  _reloadWhenStale(ref);
+  return (await ref.watch(siteContentProvider).banners(placement: 'strip')).firstOrNull;
+});
+
+/// How long banners loaded from the site stay in memory. Their picture and
+/// video links are signed and stop working after a while, and the admin may
+/// have changed the banners, so a customer coming back to the app after
+/// this long gets them anew instead of empty slides.
+const bannersMaxAge = Duration(minutes: 30);
+
+void _reloadWhenStale(Ref ref) {
+  final loadedAt = DateTime.now();
+  ref.listen<bool>(appForegroundProvider, (wasShown, shown) {
+    if (shown && wasShown == false && DateTime.now().difference(loadedAt) > bannersMaxAge) ref.invalidateSelf();
+  });
+}
 final hitsProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).hits());
 final upsellProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).upsell());
 final productsProvider = FutureProvider.family<List<Product>, String?>(

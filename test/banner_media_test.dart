@@ -31,4 +31,24 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(AppImage), findsNothing);
   });
+
+  testWidgets('going to the background and back keeps the banner', (tester) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: BannerMedia(image: 'assets/images/product1.png', video: 'https://x.kz/v.mp4'),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AppImage), findsOneWidget);
+  });
 }

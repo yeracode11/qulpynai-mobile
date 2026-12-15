@@ -10,6 +10,10 @@ import 'visuals.dart';
 /// (no controls, no sound, doesn't stop the customer's music). If the video
 /// can't play, or reduce motion is on, or the tab is hidden, the picture
 /// (or the first frame) stays.
+///
+/// When the app goes to the background the player is let go and made anew
+/// on return: an iPhone player kept across the background can come back
+/// with an empty picture, which left the whole banner blank.
 class BannerMedia extends StatefulWidget {
   const BannerMedia({super.key, required this.image, this.video, this.alignment = Alignment.center});
 
@@ -27,10 +31,23 @@ class BannerMedia extends StatefulWidget {
 class _BannerMediaState extends State<BannerMedia> {
   VideoPlayerController? _video;
   var _ready = false;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
+    _load();
+  }
+
+  void _onHide() {
+    if (_video == null) return;
+    _drop();
+    if (mounted) setState(() {});
+  }
+
+  void _onShow() {
+    if (_video != null || !mounted) return;
     _load();
   }
 
@@ -68,6 +85,9 @@ class _BannerMediaState extends State<BannerMedia> {
       return;
     }
     if (!mounted || video != _video) return;
+    // A player that reports no picture size would draw nothing over the
+    // picture; keep the picture instead.
+    if (video.value.size.isEmpty) return;
     setState(() => _ready = true);
     _sync();
   }
@@ -89,6 +109,7 @@ class _BannerMediaState extends State<BannerMedia> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _drop();
     super.dispose();
   }
