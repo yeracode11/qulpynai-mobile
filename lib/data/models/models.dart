@@ -81,6 +81,22 @@ class OrderTiming {
     return out;
   }
 
+  /// When the slot starting at [start] ends. Slots are [slotMinutes] long,
+  /// but the last one of the day runs to the last minute orders are taken
+  /// when what is left after it is shorter than a slot, so 2-hour slots
+  /// until 20:30 end with 18:00–20:30 instead of 18:00–20:00.
+  DateTime slotEnd(DateTime start) {
+    final step = slotMinutes <= 0 ? 60 : slotMinutes;
+    final end = start.add(Duration(minutes: step));
+    final date = DateTime(start.year, start.month, start.day);
+    var (open, close) = hoursOn(date.weekday);
+    if (open >= 24 * 60 && close == 0) return end; // day off
+    if (close <= open) close += 24 * 60; // past midnight
+    final last = date.add(Duration(minutes: close - cutoffMinutes));
+    final tail = last.difference(end).inMinutes;
+    return tail > 0 && tail < step ? last : end;
+  }
+
   /// When it opens next if it's closed at [now]; null while open (or when
   /// it never opens in the next week).
   DateTime? nextOpening(DateTime now) {

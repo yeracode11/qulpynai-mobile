@@ -62,6 +62,18 @@ void main() {
       expect(slots.whereType<DateTime>().last, DateTime(2026, 12, 3, 19)); // 19–20, an hour before 21:00
     });
 
+    test('the last slot runs to the last order minute when a full slot no longer fits', () {
+      final t = OrderTiming(slotMinutes: 120, cutoffMinutes: 30, hours: {for (var w = 1; w <= 7; w++) w: (10 * 60, 21 * 60)});
+      final day = DateTime(2026, 12, 3);
+      final starts = t.slots(DateTime(2026, 12, 2, 7), 1).whereType<DateTime>().toList();
+      expect(starts.last, DateTime(2026, 12, 3, 18));
+      expect(t.slotEnd(starts.last), DateTime(2026, 12, 3, 20, 30));
+      expect(t.slotEnd(day.add(const Duration(hours: 16))), DateTime(2026, 12, 3, 18));
+      // A slot that ends exactly at the limit stays as it is.
+      final pickup = OrdrMappers.orderTiming(terminal(), 'pickup');
+      expect(pickup.slotEnd(DateTime(2026, 12, 3, 20, 30)), DateTime(2026, 12, 3, 21));
+    });
+
     test('closed now: no asap; after hours today has nothing, so tomorrow comes first', () {
       final late = DateTime(2026, 12, 2, 20, 50);
       expect(pickup.slots(late, 0), isEmpty);

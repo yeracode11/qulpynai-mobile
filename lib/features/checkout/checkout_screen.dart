@@ -76,7 +76,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (timing != null) {
       final days = timing.days(now);
       final d = days.contains(day) ? day : (days.firstOrNull ?? 0);
-      return _Plan(days: days, day: d, starts: timing.slots(now, d), step: timing.slotMinutes);
+      return _Plan(days: days, day: d, starts: timing.slots(now, d), step: timing.slotMinutes, timing: timing);
     }
     final d = day.clamp(0, 2);
     if (d == 0) {
@@ -257,7 +257,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
 
     final slot = plan.starts.isEmpty ? 0 : _slot.clamp(0, plan.starts.length - 1);
-    final slots = [for (final t in plan.starts) t == null ? l10n.asap : '${_hhmm(t)}–${_hhmm(t.add(Duration(minutes: plan.step)))}'];
+    final slots = [for (final t in plan.starts) t == null ? l10n.asap : '${_hhmm(t)}–${_hhmm(plan.end(t))}'];
     final modes = ref.watch(cityModesProvider);
     final modeOptions = [
       if (modes.contains('delivery')) (FulfilmentMode.delivery, l10n.delivery),
@@ -560,7 +560,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
 /// Days and start times offered at checkout; a null start is "as soon as possible".
 class _Plan {
-  const _Plan({required this.days, required this.day, required this.starts, required this.step});
+  const _Plan({required this.days, required this.day, required this.starts, required this.step, this.timing});
 
   /// Days from today that can be picked.
   final List<int> days;
@@ -571,4 +571,10 @@ class _Plan {
 
   /// Slot length in minutes.
   final int step;
+
+  /// The branch settings the slots came from; null for fixed slots.
+  final OrderTiming? timing;
+
+  /// When the slot starting at [start] ends (the day's last one may be longer).
+  DateTime end(DateTime start) => timing?.slotEnd(start) ?? start.add(Duration(minutes: step));
 }
