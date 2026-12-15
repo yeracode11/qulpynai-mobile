@@ -28,15 +28,16 @@ ApiClient offlineApiClient() => ApiClient(
 );
 
 /// Overrides that run the app on the fakes below; [signedIn] starts with
-/// the demo customer's session (the profile and bonus card need one).
-List<Override> fakeBackend({bool signedIn = false}) => [
+/// the demo customer's session (the profile and bonus card need one);
+/// [profile] replaces the demo customer's profile.
+List<Override> fakeBackend({bool signedIn = false, ProfileRepository? profile}) => [
   if (signedIn) initialSessionProvider.overrideWithValue(const AuthSession(token: 'test', phone: '+77071234567')),
   apiClientProvider.overrideWithValue(offlineApiClient()),
   catalogRepositoryProvider.overrideWithValue(const MockCatalogRepository()),
   storesRepositoryProvider.overrideWithValue(const MockStoresRepository()),
   ordersRepositoryProvider.overrideWithValue(const MockOrdersRepository()),
   authRepositoryProvider.overrideWithValue(const MockAuthRepository()),
-  profileRepositoryProvider.overrideWithValue(const MockProfileRepository()),
+  profileRepositoryProvider.overrideWithValue(profile ?? const MockProfileRepository()),
   siteContentProvider.overrideWithValue(
     SiteContentRepository('https://site.test/', httpClient: MockClient((_) async => http.Response('[]', 200))),
   ),

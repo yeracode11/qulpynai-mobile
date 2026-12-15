@@ -13,6 +13,7 @@ import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/api/api_client.dart';
+import '../../data/models/models.dart';
 import '../../data/ordr/ordr_cart.dart';
 import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
@@ -30,6 +31,10 @@ class PaymentScreen extends ConsumerStatefulWidget {
 class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   bool _paying = false;
 
+  /// The customer's first name, asked here when the profile has none:
+  /// ORDR requires a name on the order.
+  final _name = TextEditingController();
+
   /// ORDR bonus block; null while loading.
   CartLoyalty? _loyalty;
 
@@ -38,8 +43,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   @override
   void initState() {
     super.initState();
+    _name.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_loadOrdr()));
   }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  /// Whether the signed-in profile has no first name yet (common for new
+  /// customers: sign-in asks only for the phone).
+  bool get _needsName => ref.read(profileProvider).value?.name.ru.trim().isEmpty ?? false;
 
   /// Picks the first available payment method if none is set yet and
   /// loads the bonus block.
@@ -69,6 +85,23 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     setState(() => _paying = true);
+    if (_needsName) {
+      try {
+        await ref.read(profileRepositoryProvider).updateProfile(ProfileChanges(name: _name.text.trim()));
+      } on Exception catch (e) {
+        if (!mounted) return;
+        setState(() => _paying = false);
+        final known = e is ApiException ? OrdrProblems.known(e.message, lang) : null;
+        messenger.showSnackBar(SnackBar(content: Text(known ?? l10n.profileNotSaved)));
+        return;
+      }
+      ref.invalidate(profileProvider);
+      try {
+        await _sync.refresh();
+      } on ApiException {
+        // The order call below checks the cart again anyway.
+      }
+    }
     final PlacedOrder order;
     try {
       order = await _sync.createOrder();
@@ -120,7 +153,13 @@ extension on _PaymentScreenState {
     final loyalty = _loyalty;
     final amount = server?.totals.payable ?? 0;
     final full = server?.totals.total ?? 0;
-    final problem = server?.problems.firstOrNull;
+    final profile = ref.watch(profileProvider).value;
+    // Shown until the name is saved; kept while paying so the field doesn't
+    // vanish under the customer's finger once the profile reloads.
+    final askName = (profile != null && profile.name.ru.trim().isEmpty) || (_paying && _name.text.trim().isNotEmpty);
+    // A missing-name problem is solved by the field below, so it doesn't block "Pay".
+    final problem = server?.problems.where((p) => !(askName && OrdrProblems.isName(p))).firstOrNull;
+    final nameMissing = profile != null && profile.name.ru.trim().isEmpty && _name.text.trim().isEmpty;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -151,6 +190,36 @@ extension on _PaymentScreenState {
                       ],
                     ),
                   ),
+                  if (askName) ...[
+                    const SizedBox(height: 16),
+                    QCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
+                        children: [
+                          Text(kk ? 'Атыңыз' : 'Ваше имя', style: AppText.ui(15, weight: FontWeight.w700)),
+                          TextField(
+                            controller: _name,
+                            enabled: !_paying,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.givenName],
+                            style: AppText.ui(14, weight: FontWeight.w500),
+                            decoration: InputDecoration(
+                              hintText: l10n.firstName,
+                              helperText: kk ? 'Тапсырыс үшін міндетті' : 'Обязательно для заказа',
+                              hintStyle: AppText.ui(13, weight: FontWeight.w500, color: AppColors.muted),
+                              filled: true,
+                              fillColor: AppColors.bg,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   Padding(
                     padding: const EdgeInsets.all(4),
@@ -278,7 +347,7 @@ extension on _PaymentScreenState {
                     label: l10n.pay,
                     trailing: formatTenge(amount),
                     loading: _paying,
-                    onPressed: server == null || problem != null ? null : () => unawaited(_payOrdr()),
+                    onPressed: server == null || problem != null || nameMissing ? null : () => unawaited(_payOrdr()),
                   ),
                 ],
               ),

@@ -17,10 +17,7 @@ abstract final class OrdrProblems {
     'delivery.out_of_zone': LocalizedText('По этому адресу пока не доставляем', 'Бұл мекенжайға әзірге жеткізбейміз'),
     'cart.terminal_required': LocalizedText('Выберите магазин для самовывоза', 'Алып кететін дүкенді таңдаңыз'),
     'order.terminal_unavailable': LocalizedText('Магазин сейчас не принимает заказы', 'Дүкен қазір тапсырыс қабылдамайды'),
-    'order.no_serving_terminal': LocalizedText(
-      'По этому адресу сейчас никто не доставляет',
-      'Бұл мекенжайға қазір ешкім жеткізбейді',
-    ),
+    'order.no_serving_terminal': LocalizedText('По этому адресу сейчас никто не доставляет', 'Бұл мекенжайға қазір ешкім жеткізбейді'),
     'order.mode_unavailable': LocalizedText('Этот способ получения сейчас недоступен', 'Бұл алу тәсілі қазір қолжетімсіз'),
     'order.asap_outside_hours': LocalizedText('Сейчас не работаем — выберите время', 'Қазір жұмыс істемейміз — уақытты таңдаңыз'),
     'order.schedule_outside_hours': LocalizedText('Выбранное время недоступно', 'Таңдалған уақыт қолжетімсіз'),
@@ -51,8 +48,17 @@ abstract final class OrdrProblems {
     'error.many_attempts': LocalizedText('Слишком часто. Попробуйте чуть позже', 'Тым жиі. Сәлден кейін көріңіз'),
   };
 
+  /// ORDR requires the customer's first name; the exact key isn't in the
+  /// API document yet, so any `*name*` key (not a recipient's) reads as that.
+  static const _nameRequired = LocalizedText('Укажите имя', 'Атыңызды көрсетіңіз');
+
+  static LocalizedText? _lookup(String key) => _texts[key] ?? (key.contains('name') && !key.contains('recipient') ? _nameRequired : null);
+
+  /// Whether [p] asks for the customer's name (the payment screen asks it).
+  static bool isName(CartProblem p) => _lookup(p.key) == _nameRequired;
+
   /// Customer text for an ORDR error key, or null when the key is unknown.
-  static String? known(String key, String lang) => _texts[key]?.resolve(lang);
+  static String? known(String key, String lang) => _lookup(key)?.resolve(lang);
 
   static String text(CartProblem p, String lang) {
     if (p.key == 'delivery.below_min_order') {
@@ -60,9 +66,7 @@ abstract final class OrdrProblems {
       final amount = shortfall == null ? '' : ' ${formatTenge(shortfall)}';
       return lang == 'kk' ? 'Ең аз сомаға дейін тағы$amount қосыңыз' : 'Добавьте ещё$amount до минимальной суммы';
     }
-    return (_texts[p.key] ?? const LocalizedText('Заказ сейчас не оформить', 'Тапсырысты қазір рәсімдеу мүмкін емес')).resolve(
-      lang,
-    );
+    return (_lookup(p.key) ?? const LocalizedText('Заказ сейчас не оформить', 'Тапсырысты қазір рәсімдеу мүмкін емес')).resolve(lang);
   }
 
   /// Problems solved on the payment screen, not at checkout.
