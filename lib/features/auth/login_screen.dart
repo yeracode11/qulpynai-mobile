@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/utils/phone_input.dart';
 import '../../core/utils/launch.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
@@ -206,7 +207,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 autofocus: true,
                                 keyboardType: TextInputType.phone,
                                 autofillHints: const [AutofillHints.telephoneNumberNational],
-                                inputFormatters: [FilteringTextInputFormatter.digitsOnly, _PhoneFormatter()],
+                                inputFormatters: [FilteringTextInputFormatter.digitsOnly, const PhoneFormatter()],
                                 style: AppText.num(20),
                                 decoration: const InputDecoration(border: InputBorder.none, isCollapsed: true, hintText: '700 000 00 00'),
                                 onSubmitted: (_) => _digits.length == 10 ? _submit() : null,
@@ -244,25 +245,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Formats 10 digits as `707 123 45 67`.
-class _PhoneFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final d = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final capped = d.length > 10 ? d.substring(0, 10) : d;
-    final buf = StringBuffer();
-    for (var i = 0; i < capped.length; i++) {
-      if (i == 3 || i == 6 || i == 8) buf.write(' ');
-      buf.write(capped[i]);
-    }
-    final text = buf.toString();
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

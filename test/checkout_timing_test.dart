@@ -84,6 +84,22 @@ void main() {
     }
     expect(find.text('09:00–09:30'), findsOneWidget);
     expect(sent.last['scheduled_at'], endsWith('T09:00:00'));
+
+    // Order for someone else: the number is grouped, an 8 in front is dropped,
+    // and an unfinished one is flagged once the field is left.
+    await tester.scrollUntilVisible(find.text('Заказ для другого человека'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Заказ для другого человека'));
+    await tester.pump();
+    final phone = find.widgetWithText(TextField, 'Телефон получателя');
+    await tester.enterText(phone, '87771253345');
+    await tester.pump();
+    expect(find.text('777 125 33 45'), findsOneWidget);
+    await tester.enterText(phone, '777 12');
+    await tester.pump();
+    expect(find.textContaining('Номер неполный'), findsNothing);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(find.textContaining('Номер неполный'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

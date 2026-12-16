@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/utils/phone_input.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/visuals.dart';
@@ -43,19 +43,23 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _forOther = false;
   final _otherName = TextEditingController();
   final _otherPhone = TextEditingController();
+  final _otherPhoneFocus = FocusNode();
 
   /// Ten digits after +7, or null while incomplete.
   String? get _otherPhoneFull {
-    final d = _otherPhone.text.replaceAll(RegExp(r'\D'), '');
-    final local = d.length == 11 && (d.startsWith('7') || d.startsWith('8')) ? d.substring(1) : d;
+    final local = _otherPhone.text.replaceAll(RegExp(r'\D'), '');
     return local.length == 10 ? '+7$local' : null;
   }
+
+  /// A started but unfinished number, shown once the field is left.
+  bool get _otherPhoneShort => !_otherPhoneFocus.hasFocus && _otherPhone.text.isNotEmpty && _otherPhoneFull == null;
 
   bool get _otherValid => !_forOther || (_otherName.text.trim().isNotEmpty && _otherPhoneFull != null);
 
   @override
   void initState() {
     super.initState();
+    _otherPhoneFocus.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_saveChoices()));
   }
 
@@ -65,6 +69,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     _coupon.dispose();
     _otherName.dispose();
     _otherPhone.dispose();
+    _otherPhoneFocus.dispose();
     super.dispose();
   }
 
@@ -179,6 +184,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   InputDecoration _fieldDecoration(String hint) => InputDecoration(
     hintText: hint,
     hintStyle: AppText.ui(13, weight: FontWeight.w500, color: AppColors.muted),
+    errorStyle: AppText.ui(12, weight: FontWeight.w500, color: AppColors.red),
     filled: true,
     fillColor: AppColors.bg,
     isDense: true,
@@ -272,6 +278,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             ScreenHeader(title: l10n.checkout),
             Expanded(
               child: ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
                   Segmented(
@@ -446,21 +453,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.name],
                             onChanged: (_) => setState(() {}),
+                            onSubmitted: (_) => _otherPhoneFocus.requestFocus(),
                             style: AppText.ui(14, weight: FontWeight.w500),
-                            decoration: _fieldDecoration(l10n.otherName),
+                            decoration: _fieldDecoration(l10n.otherName).copyWith(labelText: l10n.otherName, hintText: null),
                           ),
                           TextField(
                             controller: _otherPhone,
+                            focusNode: _otherPhoneFocus,
                             keyboardType: TextInputType.phone,
-                            textInputAction: TextInputAction.next,
-                            autofillHints: const [AutofillHints.telephoneNumber],
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ()-]')),
-                              LengthLimitingTextInputFormatter(18),
-                            ],
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.telephoneNumberNational],
+                            inputFormatters: const [PhoneFormatter()],
                             onChanged: (_) => setState(() {}),
+                            onTapOutside: (_) => _otherPhoneFocus.unfocus(),
                             style: AppText.num(14, weight: FontWeight.w600),
-                            decoration: _fieldDecoration(l10n.otherPhone).copyWith(prefixText: '+7 '),
+                            decoration: _fieldDecoration('700 000 00 00').copyWith(
+                              labelText: l10n.otherPhone,
+                              floatingLabelBehavior: FloatingLabelBehavior.always,
+                              prefixText: '+7 ',
+                              prefixStyle: AppText.num(14, weight: FontWeight.w600),
+                              errorText: _otherPhoneShort ? l10n.otherPhoneShort : null,
+                            ),
                           ),
                         ],
                         TextField(
