@@ -71,10 +71,7 @@ abstract final class OrdrMappers {
             for (final o in _list(g['options']))
               ModifierOption(
                 id: _int(o['id']) ?? 0,
-                name: _text(
-                  o['name'],
-                  _list(kkGroups[g['id']]?['options']).where((k) => k['id'] == o['id']).firstOrNull?['name'],
-                ),
+                name: _text(o['name'], _list(kkGroups[g['id']]?['options']).where((k) => k['id'] == o['id']).firstOrNull?['name']),
                 priceDelta: _int(o['price_delta']) ?? 0,
                 isDefault: o['is_default'] == true,
                 inStock: o['in_stock'] != false,
@@ -172,9 +169,7 @@ abstract final class OrdrMappers {
       date: DateTime.tryParse('${o['created_at'] ?? ''}')?.toLocal() ?? now,
       status: status,
       itemsCount: items.fold(0, (sum, i) => sum + (_int(i['quantity']) ?? 0)),
-      etaMinutes: delivery && (status == OrderStatus.onTheWay || status == OrderStatus.baking) && left != null && left > 0
-          ? left
-          : null,
+      etaMinutes: delivery && (status == OrderStatus.onTheWay || status == OrderStatus.baking) && left != null && left > 0 ? left : null,
       lines: [
         for (final i in items)
           OrderLine(
@@ -186,8 +181,7 @@ abstract final class OrdrMappers {
             lineTotal: _int(i['line_total']),
             options: [
               for (final m in _list(i['selected_modifiers']))
-                if (_string(m['name']) case final name?)
-                  (_int(m['quantity']) ?? 1) > 1 ? '$name × ${_int(m['quantity'])}' : name,
+                if (_string(m['name']) case final name?) (_int(m['quantity']) ?? 1) > 1 ? '$name × ${_int(m['quantity'])}' : name,
             ],
           ),
       ],
@@ -255,10 +249,7 @@ abstract final class OrdrMappers {
       location: GeoPoint(_double(t['lat'])!, _double(t['lng'])!),
       opensAt: opens,
       closesAt: closes,
-      timing: {
-        'pickup': orderTiming(t, 'pickup'),
-        if (_modeOn(t['slot_minutes'], 'dine_in')) 'dine_in': orderTiming(t, 'dine_in'),
-      },
+      timing: {'pickup': orderTiming(t, 'pickup'), if (_modeOn(t['slot_minutes'], 'dine_in')) 'dine_in': orderTiming(t, 'dine_in')},
     );
   }
 
@@ -279,6 +270,11 @@ abstract final class OrdrMappers {
       scheduled: intervals is! Map || intervals['datetime'] != false,
       preorder: t['preorder_allowed'] != false,
       slotMinutes: perMode('slot_minutes') ?? _int(t['order_interval_minutes']) ?? 60,
+      strictSlots: switch (t['strict_slots']) {
+        final Map<Object?, Object?> m => m[mode] == true,
+        final bool b => b,
+        _ => false,
+      },
       horizonDays: _int(t['horizon_days']) ?? 3,
       prepMinutes: _int(t['prep_time_minutes']) ?? 0,
       cutoffMinutes: perMode('order_cutoff_minutes') ?? 0,
@@ -306,9 +302,7 @@ abstract final class OrdrMappers {
   }
 
   static String? _firstImage(List<Map<String, Object?>> products, Object? categoryId) => products
-      .where(
-        (p) => p['category_id'] == categoryId || (p['category_ids'] is List && (p['category_ids']! as List).contains(categoryId)),
-      )
+      .where((p) => p['category_id'] == categoryId || (p['category_ids'] is List && (p['category_ids']! as List).contains(categoryId)))
       .map((p) => _string(p['image']))
       .nonNulls
       .firstOrNull;
@@ -320,8 +314,7 @@ abstract final class OrdrMappers {
     return LocalizedText(r, _string(kk) ?? r);
   }
 
-  static List<Map<String, Object?>> _list(Object? json) =>
-      json is List ? json.whereType<Map<String, Object?>>().toList() : const [];
+  static List<Map<String, Object?>> _list(Object? json) => json is List ? json.whereType<Map<String, Object?>>().toList() : const [];
 
   static String? _string(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
 

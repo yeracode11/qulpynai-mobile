@@ -20,6 +20,7 @@ Map<String, Object?> terminal({bool preorder = true}) => {
   'is_pickup': true,
   'order_interval_minutes': 30,
   'slot_minutes': {'delivery': 60, 'pickup': 30, 'dine_in': 30},
+  'strict_slots': {'delivery': true, 'pickup': false, 'dine_in': false},
   'horizon_days': 3,
   'prep_time_minutes': 30,
   'order_cutoff_minutes': {'delivery': 60, 'pickup': 0, 'dine_in': 0},
@@ -62,16 +63,19 @@ void main() {
       expect(slots.whereType<DateTime>().last, DateTime(2026, 12, 3, 19)); // 19–20, an hour before 21:00
     });
 
-    test('the last slot runs to the last order minute when a full slot no longer fits', () {
-      final t = OrderTiming(slotMinutes: 120, cutoffMinutes: 30, hours: {for (var w = 1; w <= 7; w++) w: (10 * 60, 21 * 60)});
+    test('strict_slots: the leftover joins the last slot; otherwise it is dropped', () {
+      final hours = {for (var w = 1; w <= 7; w++) w: (10 * 60, 21 * 60)};
+      final loose = OrderTiming(slotMinutes: 120, cutoffMinutes: 30, hours: hours);
+      expect(loose.slotEnd(DateTime(2026, 12, 3, 18)), DateTime(2026, 12, 3, 20));
+      final t = OrderTiming(slotMinutes: 120, cutoffMinutes: 30, strictSlots: true, hours: hours);
       final day = DateTime(2026, 12, 3);
       final starts = t.slots(DateTime(2026, 12, 2, 7), 1).whereType<DateTime>().toList();
       expect(starts.last, DateTime(2026, 12, 3, 18));
       expect(t.slotEnd(starts.last), DateTime(2026, 12, 3, 20, 30));
       expect(t.slotEnd(day.add(const Duration(hours: 16))), DateTime(2026, 12, 3, 18));
-      // A slot that ends exactly at the limit stays as it is.
-      final pickup = OrdrMappers.orderTiming(terminal(), 'pickup');
-      expect(pickup.slotEnd(DateTime(2026, 12, 3, 20, 30)), DateTime(2026, 12, 3, 21));
+      // Read per mode from ORDR.
+      expect(OrdrMappers.orderTiming(terminal(), 'delivery').strictSlots, isTrue);
+      expect(OrdrMappers.orderTiming(terminal(), 'pickup').strictSlots, isFalse);
     });
 
     test('closed now: no asap; after hours today has nothing, so tomorrow comes first', () {

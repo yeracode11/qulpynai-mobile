@@ -25,6 +25,7 @@ class OrderTiming {
     this.scheduled = true,
     this.preorder = true,
     this.slotMinutes = 60,
+    this.strictSlots = false,
     this.horizonDays = 3,
     this.prepMinutes = 0,
     this.cutoffMinutes = 0,
@@ -40,6 +41,11 @@ class OrderTiming {
   /// Days after today can be picked.
   final bool preorder;
   final int slotMinutes;
+
+  /// ORDR `strict_slots`: time left after the last full slot of the day is
+  /// added to that slot (2-hour slots until 20:30 end with 18:00–20:30).
+  /// Without it the leftover is dropped (18:00–20:00).
+  final bool strictSlots;
 
   /// How many days ahead, today included, can be picked.
   final int horizonDays;
@@ -81,13 +87,13 @@ class OrderTiming {
     return out;
   }
 
-  /// When the slot starting at [start] ends. Slots are [slotMinutes] long,
-  /// but the last one of the day runs to the last minute orders are taken
-  /// when what is left after it is shorter than a slot, so 2-hour slots
-  /// until 20:30 end with 18:00–20:30 instead of 18:00–20:00.
+  /// When the slot starting at [start] ends: [slotMinutes] later, or, with
+  /// [strictSlots], at the last order minute for the day's last slot when
+  /// what is left after it is shorter than a slot.
   DateTime slotEnd(DateTime start) {
     final step = slotMinutes <= 0 ? 60 : slotMinutes;
     final end = start.add(Duration(minutes: step));
+    if (!strictSlots) return end;
     final date = DateTime(start.year, start.month, start.day);
     var (open, close) = hoursOn(date.weekday);
     if (open >= 24 * 60 && close == 0) return end; // day off
