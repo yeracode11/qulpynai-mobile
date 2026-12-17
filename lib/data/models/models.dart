@@ -474,6 +474,7 @@ class UserProfile {
     this.gender,
     this.canJoinBonus = false,
     this.joinBonuses,
+    this.bonusCard,
   });
 
   UserProfile copyWith({int? bonus, Address? address, ProfileChanges? changes}) => UserProfile(
@@ -487,6 +488,7 @@ class UserProfile {
     address: address ?? this.address,
     canJoinBonus: canJoinBonus,
     joinBonuses: joinBonuses,
+    bonusCard: bonusCard,
   );
 
   /// First name.
@@ -508,8 +510,33 @@ class UserProfile {
   /// Bonuses given for joining, when the programme offers them.
   final int? joinBonuses;
 
+  /// The customer's bonus card (ORDR `loyalty/profile`), null until they
+  /// join the programme or when ORDR doesn't send one.
+  final BonusCard? bonusCard;
+
   /// First name and surname, for the profile header and the order recipient.
   LocalizedText get fullName => surname.isEmpty ? name : LocalizedText('${name.ru} $surname'.trim(), '${name.kk} $surname'.trim());
+}
+
+/// Bonus card from ORDR `loyalty/profile` (API 1.5, 10.4). The till finds
+/// the customer by [number], so the QR code and barcode hold exactly it.
+class BonusCard {
+  const BonusCard({required this.number, this.frozen = false, this.showCode = true});
+
+  /// Card number, digits only (`418203957716`).
+  final String number;
+
+  /// Frozen card: no code, the customer has to contact support.
+  final bool frozen;
+
+  /// Whether the till accepts the card; when false no code is shown.
+  final bool showCode;
+
+  /// Whether a code can be shown at the till.
+  bool get scannable => showCode && !frozen && number.isNotEmpty;
+
+  /// Number in groups of four, for the caption under the code.
+  String get grouped => [for (var i = 0; i < number.length; i += 4) number.substring(i, i + 4 > number.length ? number.length : i + 4)].join(' ');
 }
 
 /// Fields the customer changed on the edit screen; null means unchanged.

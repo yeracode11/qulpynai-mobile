@@ -885,6 +885,7 @@ abstract final class MockData {
     name: LocalizedText('Айгерим', 'Әйгерім'),
     phone: '+77071234567',
     bonus: 1250,
+    bonusCard: BonusCard(number: '418203957716'),
     address: Address(
       street: LocalizedText('ул. Абая, 52', 'Абай к-сі, 52'),
       apartment: '24',

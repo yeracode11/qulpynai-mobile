@@ -18,6 +18,7 @@ class FakeOrdr {
   final requests = <http.Request>[];
   String access = 'a1';
   int telegramPolls = 0;
+  Map<String, Object?>? loyaltyProfile;
   Map<String, Object?> serverCart = {'items': <Object?>[], 'totals': <String, Object?>{}, 'problems': <Object?>[]};
 
   late final client = MockClient((r) async {
@@ -56,6 +57,7 @@ class FakeOrdr {
       'auth/refresh' => fail(401, 'invalid_refresh_token'),
       'profile' => authorized ? ok({'name': 'Айбек', 'surname': null, 'phone': '+77001234567'}) : fail(401, 'unauthorized'),
       'cart/loyalty' => ok({'enabled': true, 'balance': 1200}),
+      'loyalty/profile' when loyaltyProfile != null => ok(loyaltyProfile!),
       'cart/guest' => ok({'cart_token': 'guest-1'}),
       'cart/items/save' => ok({
         ...serverCart,
@@ -129,7 +131,23 @@ void main() {
     );
     final me = await profile.me();
     expect((me.name.ru, me.bonus, refreshes), ('Айбек', 1200, 1));
-    expect(server.requests.where((r) => r.url.path.endsWith('/profile')), hasLength(2));
+    expect(server.requests.where((r) => r.url.path.endsWith('/external/profile')), hasLength(2));
+  });
+
+  test('the bonus card comes from loyalty/profile when ORDR has it', () async {
+    server.loyaltyProfile = {
+      'enabled': true,
+      'member': true,
+      'card': {'number': '4182 0395 7716', 'status': 'active', 'show_code': true},
+      'contours': [
+        {
+          'balance': {'available': 300},
+        },
+      ],
+    };
+    final me = await OrdrProfileRepository(api(token: () => 'a1'), cityId: 1).me();
+    expect((me.bonusCard?.number, me.bonus, me.canJoinBonus), ('418203957716', 300, false));
+    expect(server.requests.any((r) => r.url.path.endsWith('/loyalty/profile') && r.url.queryParameters['city_id'] == '1'), isTrue);
   });
 
   group('OrdrCartSync', () {

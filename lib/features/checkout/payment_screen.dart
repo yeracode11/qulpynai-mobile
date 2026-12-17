@@ -262,10 +262,11 @@ extension on _PaymentScreenState {
                       ),
                     ),
                   // Until January bonuses are only shown and earned in the app,
-                  // never spent. Prod keeps `enabled` false until the customer
-                  // joins (the site's sign-up page, opened in the app).
+                  // never spent. Whether the customer joined and the balance
+                  // come from loyalty/profile (the profile); cart/loyalty only
+                  // tells what this order earns.
                   if (loyalty != null)
-                    if ((!loyalty.enabled || !loyalty.member) && !ref.watch(joinedBonusHereProvider))
+                    if ((profile?.canJoinBonus ?? (!loyalty.enabled || !loyalty.member)) && !ref.watch(joinedBonusHereProvider))
                       QCard(
                         padding: EdgeInsets.zero,
                         child: InkWell(
@@ -314,7 +315,7 @@ extension on _PaymentScreenState {
                         subtitle: [
                           if (loyalty.willEarn > 0)
                             kk ? 'Тапсырыс үшін +${formatThousands(loyalty.willEarn)}' : '+${formatThousands(loyalty.willEarn)} за заказ',
-                          kk ? 'Шотта ${formatThousands(loyalty.balance)}' : 'На счёте ${formatThousands(loyalty.balance)}',
+                          kk ? 'Шотта ${formatThousands(profile?.bonus ?? loyalty.balance)}' : 'На счёте ${formatThousands(profile?.bonus ?? loyalty.balance)}',
                         ].join(' · '),
                       ),
                 ],

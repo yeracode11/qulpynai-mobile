@@ -64,7 +64,9 @@ final ordersRepositoryProvider = Provider<OrdersRepository>((ref) => OrdrOrdersR
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => OrdrAuthRepository(ref.watch(apiClientProvider), cityId: ref.watch(cityIdProvider)),
 );
-final profileRepositoryProvider = Provider<ProfileRepository>((ref) => OrdrProfileRepository(ref.watch(apiClientProvider)));
+final profileRepositoryProvider = Provider<ProfileRepository>(
+  (ref) => OrdrProfileRepository(ref.watch(apiClientProvider), cityId: ref.watch(cityIdProvider)),
+);
 final authConfigProvider = FutureProvider<AuthConfig>((ref) => ref.watch(authRepositoryProvider).config());
 
 /// Content from our site admin that ORDR doesn't have (home banners).

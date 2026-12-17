@@ -1,16 +1,51 @@
+import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
-import 'package:qulpynai_mobile/features/home/bonus_card.dart';
+import 'package:qulpynai_mobile/data/ordr/ordr_auth.dart';
 
 import 'support/fake_backend.dart';
 
 void main() {
-  test('the QR holds the phone digits only', () {
-    expect(bonusQrData('+7 (700) 123-45-67'), '77001234567');
+  test('loyalty/profile: card number for the QR, balance summed over accounts', () {
+    final l = parseLoyaltyProfile({
+      'enabled': true,
+      'member': true,
+      'card': {'number': '418203957716', 'status': 'active', 'show_code': true},
+      'contours': [
+        {
+          'balance': {'available': 1200, 'held': 0, 'pending': 340},
+        },
+        {
+          'balance': {'available': 50},
+        },
+      ],
+    });
+    expect(l.card?.number, '418203957716');
+    expect(l.card?.scannable, isTrue);
+    expect(l.card?.grouped, '4182 0395 7716');
+    expect(l.balance, 1250);
+    expect(l.canJoin, isFalse);
+  });
+
+  test('loyalty/profile: not a member, frozen card, no programme', () {
+    final guest = parseLoyaltyProfile({'enabled': true, 'member': false, 'card': null});
+    expect(guest.card, isNull);
+    expect(guest.canJoin, isTrue);
+
+    final frozen = parseLoyaltyProfile({
+      'enabled': true,
+      'member': true,
+      'card': {'number': '418203957716', 'status': 'frozen', 'show_code': true},
+    });
+    expect(frozen.card?.scannable, isFalse);
+
+    final off = parseLoyaltyProfile({'enabled': false});
+    expect(off.card, isNull);
+    expect(off.canJoin, isFalse);
   });
 
   testWidgets('home shows the bonus card QR, tap enlarges it', (tester) async {
@@ -33,6 +68,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(QrImageView), findsNWidgets(2));
+    expect(find.byType(BarcodeWidget), findsOneWidget);
+    expect(find.text('4182 0395 7716'), findsOneWidget);
     expect(find.textContaining('Бонусы:'), findsOneWidget);
   });
 }

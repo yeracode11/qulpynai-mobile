@@ -94,9 +94,10 @@ class OrdrAuthRepository implements AuthRepository {
 /// aren't in the API yet: the address lives on the device for this session
 /// and the rules are [BonusRules.qulpynai].
 class OrdrProfileRepository implements ProfileRepository {
-  OrdrProfileRepository(this._api);
+  OrdrProfileRepository(this._api, {this.cityId = ordrCityId});
 
   final ApiClient _api;
+  final int cityId;
 
   static const _noAddress = Address(street: LocalizedText.same(''), apartment: '', floor: '');
   Address _address = _noAddress;
@@ -105,7 +106,7 @@ class OrdrProfileRepository implements ProfileRepository {
   Future<UserProfile> me() async {
     final bonus = _loyalty(); // never throws, runs alongside the profile request
     final p = _data(await _api.get('profile'));
-    final (balance, :canJoin, :joinBonuses) = await bonus;
+    final b = await bonus;
     return UserProfile(
       name: LocalizedText.same((p['name'] as String? ?? '').trim()),
       surname: (p['surname'] as String? ?? '').trim(),
@@ -113,27 +114,38 @@ class OrdrProfileRepository implements ProfileRepository {
       birthday: DateTime.tryParse(p['birthday'] as String? ?? ''),
       gender: Gender.values.where((g) => g.name == p['gender']).firstOrNull,
       phone: p['phone'] as String? ?? '',
-      bonus: balance,
+      bonus: b.balance,
       address: _address,
-      canJoinBonus: canJoin,
-      joinBonuses: joinBonuses,
+      canJoinBonus: b.canJoin,
+      joinBonuses: b.joinBonuses,
+      bonusCard: b.card,
     );
   }
 
-  /// Bonus balance (0 when the program is off or the request fails) and
-  /// whether the customer still has to join the programme.
-  Future<(int, {bool canJoin, int? joinBonuses})> _loyalty() async {
+  /// Bonus card, balance and whether the customer still has to join, from
+  /// `loyalty/profile` (API 1.5, 10.4). Falls back to `cart/loyalty` when
+  /// that call fails; it has no card and its balance is per cart.
+  Future<Loyalty> _loyalty() async {
+    try {
+      return parseLoyaltyProfile(_data(await _api.get('loyalty/profile', query: {'city_id': '$cityId'})));
+    } on ApiException {
+      return _cartLoyalty();
+    }
+  }
+
+  Future<Loyalty> _cartLoyalty() async {
     try {
       final d = _data(await _api.get('cart/loyalty'));
-      // On prod `enabled` stays false until the customer signs up for the
-      // programme on the site, so that also means "not joined yet". The
-      // balance is shown whenever ORDR sends one.
-      if (d['enabled'] != true) {
-        return ((d['balance'] as num?)?.toInt() ?? 0, canJoin: true, joinBonuses: (d['join_bonuses'] as num?)?.toInt());
-      }
-      return ((d['balance'] as num?)?.toInt() ?? 0, canJoin: d['member'] == false, joinBonuses: (d['join_bonuses'] as num?)?.toInt());
+      // `enabled` is also false with an empty cart, so here it only means
+      // "maybe not joined".
+      return (
+        balance: (d['balance'] as num?)?.toInt() ?? 0,
+        canJoin: d['enabled'] != true || d['member'] == false,
+        joinBonuses: (d['join_bonuses'] as num?)?.toInt(),
+        card: null,
+      );
     } on ApiException {
-      return (0, canJoin: false, joinBonuses: null);
+      return (balance: 0, canJoin: false, joinBonuses: null, card: null);
     }
   }
 
@@ -158,4 +170,24 @@ class OrdrProfileRepository implements ProfileRepository {
 
   @override
   Future<BonusRules> bonusRules() async => BonusRules.qulpynai;
+}
+
+/// The customer's bonus programme state as the profile needs it.
+typedef Loyalty = ({int balance, bool canJoin, int? joinBonuses, BonusCard? card});
+
+/// Reads ORDR `loyalty/profile` data: the card for the QR code, the balance
+/// the customer can spend (sum of `available` over their bonus accounts),
+/// and whether to offer joining (`member: false`). `enabled: false` means
+/// no programme in the city: nothing to join, no card.
+Loyalty parseLoyaltyProfile(Map<Object?, Object?> d) {
+  if (d['enabled'] != true) return (balance: 0, canJoin: false, joinBonuses: null, card: null);
+  final c = d['card'] is Map ? d['card']! as Map : null;
+  final number = (c?['number'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
+  final card = c == null || number.isEmpty ? null : BonusCard(number: number, frozen: c['status'] == 'frozen', showCode: c['show_code'] != false);
+  var balance = 0;
+  for (final x in d['contours'] is List ? d['contours']! as List : const []) {
+    final b = x is Map && x['balance'] is Map ? x['balance']! as Map : null;
+    balance += (b?['available'] as num?)?.toInt() ?? 0;
+  }
+  return (balance: balance, canJoin: d['member'] == false, joinBonuses: null, card: card);
 }

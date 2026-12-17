@@ -20,6 +20,7 @@ dependencies:
   intl: ^0.20.3
   material_ui: ^1.11.1
   qr_flutter: ^4.1.0
+  barcode_widget: ^2.0.4
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3

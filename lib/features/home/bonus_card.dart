@@ -1,3 +1,4 @@
+import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,40 +8,85 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
+import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
+import '../profile/bonus_join.dart';
 
-/// What the bonus QR code holds: the customer's phone as digits only
-/// (`77001234567`), the key the till looks a loyalty customer up by.
-String bonusQrData(String phone) => phone.replaceAll(RegExp(r'\D'), '');
-
-/// Phone of the customer whose bonus card the home screen shows, or null
-/// for a guest (ORDR mode without sign-in) or while the profile loads.
-String? _cardPhone(WidgetRef ref) {
-  if (!ref.watch(isSignedInProvider)) return null;
-  final phone = ref.watch(profileProvider).value?.phone;
-  return phone == null || bonusQrData(phone).isEmpty ? null : phone;
+/// What the customer's bonus card tile and sheet show.
+sealed class _CardView {
+  const _CardView();
 }
 
-/// Opens the large QR code, or sign-in for a guest.
+/// Guest: sign in first.
+final class _SignIn extends _CardView {
+  const _SignIn();
+}
+
+/// Signed in, profile still loading.
+final class _Loading extends _CardView {
+  const _Loading();
+}
+
+/// No card yet: join the programme (the site page closes itself if the
+/// customer is already a member).
+final class _Join extends _CardView {
+  const _Join();
+}
+
+/// Card the till doesn't take now: frozen, or `show_code: false`.
+final class _Blocked extends _CardView {
+  const _Blocked(this.card);
+  final BonusCard card;
+}
+
+/// Card to show at the till.
+final class _Scan extends _CardView {
+  const _Scan(this.card);
+  final BonusCard card;
+}
+
+_CardView _cardView(WidgetRef ref) {
+  if (!ref.watch(isSignedInProvider)) return const _SignIn();
+  final profile = ref.watch(profileProvider).value;
+  if (profile == null) return const _Loading();
+  final card = profile.bonusCard;
+  if (card == null) return const _Join();
+  return card.scannable ? _Scan(card) : _Blocked(card);
+}
+
+/// Opens the large QR code, sign-in for a guest, or joining the programme
+/// for a customer without a card.
 void openBonusCard(BuildContext context, WidgetRef ref) {
-  if (_cardPhone(ref) == null) {
-    context.push('/login?next=/home');
-  } else {
-    showBonusQr(context).ignore();
+  switch (_cardView(ref)) {
+    case _SignIn():
+      context.push('/login?next=/home');
+    case _Join():
+      joinBonusProgramme(context, ref).ignore();
+    case _Loading():
+      return;
+    case _Scan() || _Blocked():
+      showBonusQr(context).ignore();
   }
 }
 
 /// Inside of the home tile with the bonus card QR code, shown at the till
-/// to earn and spend bonuses: the code on a white card (Figma 1.0). A guest
-/// sees a sign-in prompt instead.
+/// to earn bonuses: the code on a white card (Figma 1.0). The QR holds the
+/// card number from ORDR `loyalty/profile`; the till finds the customer by
+/// it. Without a card the tile says what to do instead.
 class BonusQrTile extends ConsumerWidget {
   const BonusQrTile({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final phone = _cardPhone(ref);
+    final view = _cardView(ref);
+    final hint = switch (view) {
+      _SignIn() => l10n.bonusCardSignIn,
+      _Join() => l10n.bonusCardJoin,
+      _Blocked(:final card) => card.frozen ? l10n.bonusCardFrozen : l10n.bonusCardNotReady,
+      _Loading() || _Scan() => null,
+    };
     return Semantics(
       label: l10n.bonusCard,
       child: DecoratedBox(
@@ -54,27 +100,29 @@ class BonusQrTile extends ConsumerWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.all(8),
-          child: phone == null
-              ? Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 6,
-                  children: [
-                    const Icon(Icons.qr_code_2_rounded, size: 64, color: AppColors.inkSoft),
-                    Text(
-                      l10n.bonusCardSignIn,
-                      textAlign: TextAlign.center,
-                      style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2),
-                    ),
-                  ],
-                )
-              : Center(
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: ExcludeSemantics(
-                      child: _Qr(data: bonusQrData(phone), background: const Color(0x00000000)),
-                    ),
-                  ),
+          child: switch (view) {
+            _Scan(:final card) => Center(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: ExcludeSemantics(
+                  child: _Qr(data: card.number, background: const Color(0x00000000)),
                 ),
+              ),
+            ),
+            _ => Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 6,
+              children: [
+                const Icon(Icons.qr_code_2_rounded, size: 64, color: AppColors.inkSoft),
+                if (hint != null)
+                  Text(
+                    hint,
+                    textAlign: TextAlign.center,
+                    style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.inkSoft, height: 1.2),
+                  ),
+              ],
+            ),
+          },
         ),
       ),
     );
@@ -98,8 +146,7 @@ class _Qr extends StatelessWidget {
 }
 
 /// Large QR code to hold up to the till scanner, with the balance.
-Future<void> showBonusQr(BuildContext context) =>
-    showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (c) => const _BonusQrSheet());
+Future<void> showBonusQr(BuildContext context) => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (c) => const _BonusQrSheet());
 
 class _BonusQrSheet extends ConsumerWidget {
   const _BonusQrSheet();
@@ -108,7 +155,7 @@ class _BonusQrSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final profile = ref.watch(profileProvider).value;
-    final phone = _cardPhone(ref);
+    final view = _cardView(ref);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
@@ -118,25 +165,35 @@ class _BonusQrSheet extends ConsumerWidget {
           children: [
             Text(l10n.bonusCard, style: AppText.heading(22)),
             Text(
-              l10n.bonusCardSub,
+              switch (view) {
+                _Blocked(:final card) => card.frozen ? l10n.bonusCardFrozen : l10n.bonusCardNotReady,
+                _ => l10n.bonusCardSub,
+              },
               style: AppText.ui(14, color: AppColors.inkSoft),
               textAlign: TextAlign.center,
             ),
-            if (phone != null)
+            if (view case _Scan(:final card)) ...[
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 280),
+                constraints: const BoxConstraints(maxWidth: 240),
                 child: AspectRatio(
                   aspectRatio: 1,
                   child: Semantics(
                     label: l10n.bonusCard,
                     image: true,
-                    child: _Qr(data: bonusQrData(phone)),
+                    child: _Qr(data: card.number),
                   ),
                 ),
               ),
-            if (phone != null) Text(phone, style: AppText.ui(15, weight: FontWeight.w600)),
-            if (profile != null)
-              Text('${l10n.bonuses}: ${formatThousands(profile.bonus)}', style: AppText.num(20, color: AppColors.primaryInk)),
+              // Code 128 with the same digits, as on the site's card.
+              ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  child: BarcodeWidget(barcode: Barcode.code128(), data: card.number, height: 64, drawText: false, color: AppColors.ink),
+                ),
+              ),
+              Text(card.grouped, style: AppText.num(18)),
+            ],
+            if (profile != null) Text('${l10n.bonuses}: ${formatThousands(profile.bonus)}', style: AppText.num(20, color: AppColors.primaryInk)),
           ],
         ),
       ),
