@@ -234,6 +234,7 @@ class Product {
     this.hasModifiers = false,
     this.callCenterOnly = false,
     this.callCenterPhone,
+    this.callCenterWhatsapp,
     this.inStock = true,
     this.stopReason,
     this.availabilityReason,
@@ -266,6 +267,9 @@ class Product {
 
   /// ORDR `call_center_phone` ("87471111818"), null when not sent.
   final String? callCenterPhone;
+
+  /// ORDR `call_center_whatsapp` ("87471111818"), null when not sent.
+  final String? callCenterWhatsapp;
 
   /// ORDR `in_stock`: false while the item is on the stop list.
   final bool inStock;

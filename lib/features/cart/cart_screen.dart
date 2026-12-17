@@ -68,7 +68,7 @@ class _Lines extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final ctrl = ref.read(cartProvider.notifier);
-    final upsell = ref.watch(upsellProvider).value ?? const [];
+    final upsell = [...?ref.watch(upsellProvider).value?.where((p) => !p.callCenterOnly)];
     // Lines ORDR won't sell now (stop list, out of hours): line id → reason.
     final unavailable = ref.watch(ordrCartSyncProvider)?.unavailable ?? const <String, String>{};
     // The catalog's copy of each product knows why it can't be sold

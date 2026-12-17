@@ -54,6 +54,7 @@ abstract final class OrdrMappers {
       hasModifiers: ru['has_modifiers'] == true,
       callCenterOnly: ru['call_center_only'] == true,
       callCenterPhone: _string(ru['call_center_phone']),
+      callCenterWhatsapp: _string(ru['call_center_whatsapp']),
       inStock: ru['in_stock'] != false,
       stopReason: _reason(ru['stop_reason']),
       availabilityReason: ru['available_now'] == false ? _reason(ru['availability_reason']) : null,

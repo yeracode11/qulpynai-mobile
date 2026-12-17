@@ -135,16 +135,19 @@ class PillButton extends StatelessWidget {
 
 /// Small teal "+" button on product cards.
 class AddRoundButton extends StatelessWidget {
-  const AddRoundButton({super.key, required this.onPressed, required this.tooltip, this.size = 36});
+  const AddRoundButton({super.key, required this.onPressed, required this.tooltip, this.size = 36, this.icon = Icons.add_rounded});
 
   final VoidCallback onPressed;
   final String tooltip;
   final double size;
 
+  /// A phone for items sold only through the call centre.
+  final IconData icon;
+
   @override
   Widget build(BuildContext context) {
     return CircleIconButton(
-      icon: Icons.add_rounded,
+      icon: icon,
       tooltip: tooltip,
       onPressed: onPressed,
       background: AppColors.primary,

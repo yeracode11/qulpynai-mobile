@@ -12,6 +12,7 @@ import '../theme/app_text.dart';
 import '../utils/format.dart';
 import '../utils/l10n.dart';
 import 'buttons.dart';
+import 'call_center_sheet.dart';
 import 'visuals.dart';
 
 /// Height of a [ProductGridCard] cell: the design's 276 px, taller with
@@ -29,6 +30,11 @@ String productPath(String id, {ProductList? from}) => from == null ? '/product/$
 
 void addToCartWithToast(BuildContext context, WidgetRef ref, Product p) {
   HapticFeedback.lightImpact();
+  // ORDR won't take it in an online cart; the call centre takes the order.
+  if (p.callCenterOnly) {
+    showCallCenterSheet(context, p);
+    return;
+  }
   // Options (size, inscription) are picked on the product card first.
   if (p.hasModifiers) {
     context.push('/product/${p.id}');
@@ -44,6 +50,20 @@ void addToCartWithToast(BuildContext context, WidgetRef ref, Product p) {
         action: SnackBarAction(label: context.l10n.goToCart, textColor: AppColors.white, onPressed: () => context.push('/cart')),
       ),
     );
+}
+
+/// The round "+" on a product card; a phone for call-centre-only items.
+class AddProductButton extends ConsumerWidget {
+  const AddProductButton({super.key, required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AddRoundButton(
+    tooltip: product.callCenterOnly ? context.l10n.viaCallCenter : context.l10n.addToCart,
+    icon: product.callCenterOnly ? Icons.call_rounded : Icons.add_rounded,
+    onPressed: () => addToCartWithToast(context, ref, product),
+  );
 }
 
 /// Heart toggle for a product; filled red when the product is in favorites.
@@ -159,7 +179,7 @@ class ProductGridCard extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      AddRoundButton(tooltip: l10n.addToCart, onPressed: () => addToCartWithToast(context, ref, product)),
+                      AddProductButton(product: product),
                     ],
                   ),
                 ),
@@ -203,7 +223,7 @@ class ProductShelfCard extends ConsumerWidget {
                   PositionedDirectional(
                     end: 8,
                     bottom: 8,
-                    child: AddRoundButton(tooltip: context.l10n.addToCart, onPressed: () => addToCartWithToast(context, ref, product)),
+                    child: AddProductButton(product: product),
                   ),
                 ],
               ),

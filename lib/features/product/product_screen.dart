@@ -10,6 +10,7 @@ import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/buttons.dart';
+import '../../core/widgets/call_center_sheet.dart';
 import '../../core/widgets/chips.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/product_widgets.dart';
@@ -411,25 +412,54 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                 tint: const Color(0xD9FFFFFF),
                 child: Padding(
                   padding: const EdgeInsets.all(6),
-                  child: Semantics(
-                    button: true,
-                    enabled: _complete,
-                    label: '${l10n.addToCart}, ${formatTenge(_unitPrice)}',
-                    child: ExcludeSemantics(
-                      child: Material(
-                        color: _complete ? AppColors.primary : AppColors.primary.withValues(alpha: .5),
-                        shape: const StadiumBorder(),
-                        child: InkWell(
-                          customBorder: const StadiumBorder(),
-                          onTap: _complete ? _add : null,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                            child: Text('+ ${formatTenge(_unitPrice)}', style: AppText.num(22, color: AppColors.white, height: 1.27)),
+                  child: p.callCenterOnly
+                      ? Semantics(
+                          button: true,
+                          label: '${l10n.viaCallCenter}, ${formatTenge(_unitPrice)}',
+                          child: ExcludeSemantics(
+                            child: Material(
+                              color: AppColors.primary,
+                              shape: const StadiumBorder(),
+                              child: InkWell(
+                                customBorder: const StadiumBorder(),
+                                onTap: () => showCallCenterSheet(context, p),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 8,
+                                    children: [
+                                      const Icon(Icons.call_rounded, color: AppColors.white, size: 22),
+                                      Text(
+                                        l10n.viaCallCenter,
+                                        style: AppText.ui(18, weight: FontWeight.w700, color: AppColors.white, height: 1.55),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : Semantics(
+                          button: true,
+                          enabled: _complete,
+                          label: '${l10n.addToCart}, ${formatTenge(_unitPrice)}',
+                          child: ExcludeSemantics(
+                            child: Material(
+                              color: _complete ? AppColors.primary : AppColors.primary.withValues(alpha: .5),
+                              shape: const StadiumBorder(),
+                              child: InkWell(
+                                customBorder: const StadiumBorder(),
+                                onTap: _complete ? _add : null,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                                  child: Text('+ ${formatTenge(_unitPrice)}', style: AppText.num(22, color: AppColors.white, height: 1.27)),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
                 ),
               ),
             ),

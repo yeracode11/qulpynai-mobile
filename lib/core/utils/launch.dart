@@ -32,8 +32,19 @@ Future<void> openExternal(BuildContext context, Uri uri, {LaunchMode mode = Laun
 
 Future<void> callPhone(BuildContext context, String phone) => openExternal(context, Uri(scheme: 'tel', path: phone));
 
-Future<void> openWhatsApp(BuildContext context, {String? text}) =>
-    openExternal(context, Uri.https('wa.me', '/${Contacts.whatsapp}', {'text': ?text}));
+/// WhatsApp chat with [number] (digits, as in [Contacts.whatsapp]); care
+/// department by default.
+Future<void> openWhatsApp(BuildContext context, {String? text, String number = Contacts.whatsapp}) =>
+    openExternal(context, Uri.https('wa.me', '/$number', {'text': ?text}));
+
+/// A Kazakh number as ORDR sends it ("87471111818", "+7 747 …") in
+/// international digits ("77471111818"); null when it isn't one.
+String? kzPhoneDigits(String? raw) {
+  final d = (raw ?? '').replaceAll(RegExp(r'\D'), '');
+  if (d.length == 11 && (d.startsWith('8') || d.startsWith('7'))) return '7${d.substring(1)}';
+  if (d.length == 10) return '7$d';
+  return null;
+}
 
 /// 2GIS route to an address in Almaty; falls back to the browser if 2GIS isn't installed.
 Future<void> openRoute(BuildContext context, String address) =>
