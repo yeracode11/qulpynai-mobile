@@ -7,8 +7,11 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/utils/launch.dart';
 import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
+import '../../data/models/models.dart';
+import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
 import 'cart_controller.dart';
@@ -68,7 +71,10 @@ class _Lines extends ConsumerWidget {
     final upsell = ref.watch(upsellProvider).value ?? const [];
     // Lines ORDR won't sell now (stop list, out of hours): line id → reason.
     final unavailable = ref.watch(ordrCartSyncProvider)?.unavailable ?? const <String, String>{};
-    final kk = Localizations.localeOf(context).languageCode == 'kk';
+    // The catalog's copy of each product knows why it can't be sold
+    // (call centre only, stop list); the saved cart line doesn't.
+    final catalog = {for (final p in ref.watch(productsProvider(null)).value ?? const <Product>[]) p.id: p};
+    final lang = Localizations.localeOf(context).languageCode;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
       children: [
@@ -97,11 +103,8 @@ class _Lines extends ConsumerWidget {
                           ].join(' · '),
                           style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted),
                         ),
-                        if (unavailable.containsKey(line.key))
-                          Text(
-                            kk ? 'Қазір сатылымда жоқ — себеттен алып тастаңыз' : 'Сейчас нет в продаже — уберите из корзины',
-                            style: AppText.ui(12, weight: FontWeight.w600, color: AppColors.red, height: 1.25),
-                          )
+                        if (unavailable[line.key] case final reason?)
+                          _Unavailable(problem: OrdrProblems.line(catalog[line.product.id], reason), lang: lang)
                         else
                           Text(formatTenge(line.total), style: AppText.num(15)),
                       ],
@@ -286,6 +289,45 @@ class BottomSheetPanel extends StatelessWidget {
         minimum: const EdgeInsets.only(bottom: 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: spacing, children: children),
       ),
+    );
+  }
+}
+
+/// Why a cart line can't be ordered; a call-centre-only item also gets a
+/// button that calls the call centre.
+class _Unavailable extends StatelessWidget {
+  const _Unavailable({required this.problem, required this.lang});
+
+  final CartProblem problem;
+  final String lang;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = problem.meta['phone'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Text(
+          OrdrProblems.lineText(problem, lang),
+          style: AppText.ui(12, weight: FontWeight.w600, color: AppColors.red, height: 1.25),
+        ),
+        if (OrdrProblems.isCallCenter(problem))
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(44, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: AppColors.primary,
+            ),
+            onPressed: () => callPhone(context, phone is String ? phone : Contacts.phone),
+            icon: const Icon(Icons.call_rounded, size: 16),
+            label: Text(
+              lang == 'kk' ? 'Колл-орталыққа қоңырау шалу' : 'Позвонить в колл-центр',
+              style: AppText.ui(13, weight: FontWeight.w700, color: AppColors.primary),
+            ),
+          ),
+      ],
     );
   }
 }

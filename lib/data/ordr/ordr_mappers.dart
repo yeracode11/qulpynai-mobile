@@ -52,6 +52,11 @@ abstract final class OrdrMappers {
       nutrition: nutrition(ru['nutrition']),
       modifierGroups: modifierGroups(ru['modifier_groups'], kk?['modifier_groups']),
       hasModifiers: ru['has_modifiers'] == true,
+      callCenterOnly: ru['call_center_only'] == true,
+      callCenterPhone: _string(ru['call_center_phone']),
+      inStock: ru['in_stock'] != false,
+      stopReason: _reason(ru['stop_reason']),
+      availabilityReason: ru['available_now'] == false ? _reason(ru['availability_reason']) : null,
     );
   }
 
@@ -317,6 +322,10 @@ abstract final class OrdrMappers {
   static List<Map<String, Object?>> _list(Object? json) => json is List ? json.whereType<Map<String, Object?>>().toList() : const [];
 
   static String? _string(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
+
+  /// A stop/availability reason: a plain string, or an object with a key
+  /// or text (format not documented; all seen values so far are null).
+  static String? _reason(Object? v) => v is Map ? _string(v['key'] ?? v['code'] ?? v['message'] ?? v['ru']) : _string(v);
 
   static int? _int(Object? v) => switch (v) {
     final int i => i,

@@ -232,6 +232,11 @@ class Product {
     this.variants = const [],
     this.modifierGroups = const [],
     this.hasModifiers = false,
+    this.callCenterOnly = false,
+    this.callCenterPhone,
+    this.inStock = true,
+    this.stopReason,
+    this.availabilityReason,
   });
 
   final String id;
@@ -254,6 +259,22 @@ class Product {
 
   /// Has options to pick on the card before adding (groups may not be loaded yet).
   final bool hasModifiers;
+
+  /// ORDR `call_center_only`: sold only by phone through the call centre
+  /// (the site shows "Через колл-центр"); ORDR refuses it in an online cart.
+  final bool callCenterOnly;
+
+  /// ORDR `call_center_phone` ("87471111818"), null when not sent.
+  final String? callCenterPhone;
+
+  /// ORDR `in_stock`: false while the item is on the stop list.
+  final bool inStock;
+
+  /// ORDR `stop_reason`, as sent (text or key), when [inStock] is false.
+  final String? stopReason;
+
+  /// ORDR `availability_reason` (text or key) when `available_now` is false.
+  final String? availabilityReason;
 }
 
 enum StoreStatus { open, closingSoon, closed }

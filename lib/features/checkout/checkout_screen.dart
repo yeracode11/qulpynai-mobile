@@ -235,7 +235,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     // Payment problems are solved on the next screen.
     // Items on the stop list count as nothing, so ORDR may call the cart
     // empty; say which items instead.
-    final stopped = server == null || server.unavailable.isEmpty ? null : CartProblem(server.unavailable.values.first);
+    final stoppedLine = server == null ? null : cart.lines.where((l) => server.unavailable.containsKey(l.key)).firstOrNull;
+    final catalog = ref.watch(productsProvider(null)).value;
+    final stopped = stoppedLine == null
+        ? null
+        : OrdrProblems.line(
+            catalog?.where((p) => p.id == stoppedLine.product.id).firstOrNull,
+            server!.unavailable[stoppedLine.key]!,
+            name: context.tr(stoppedLine.product.name),
+          );
     final problem = server?.problems.where((p) => !OrdrProblems.isPayment(p)).firstOrNull;
     final shown = problem != null && problem.key == 'order.empty_cart' && stopped != null ? stopped : (problem ?? stopped);
     final total = server != null && server.totals.total > 0 ? server.totals.total : cart.subtotal;

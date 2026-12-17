@@ -1,5 +1,5 @@
 import '../../core/utils/format.dart';
-import '../models/localized_text.dart';
+import '../models/models.dart';
 import 'ordr_cart.dart';
 
 /// Customer-facing text for ORDR problem and error keys (section 8 of the
@@ -60,7 +60,66 @@ abstract final class OrdrProblems {
   /// Customer text for an ORDR error key, or null when the key is unknown.
   static String? known(String key, String lang) => _lookup(key)?.resolve(lang);
 
+  /// Why one cart line can't be ordered, as a problem whose key says the
+  /// real cause: [product] is the catalog's copy (it knows `call_center_only`,
+  /// `in_stock` and the reasons), [reason] is the line's `reason` from the cart.
+  /// [name] goes into the checkout hint.
+  static CartProblem line(Product? product, String reason, {String? name}) {
+    final r = reason.toLowerCase();
+    final detail = _human(product?.stopReason) ?? _human(product?.availabilityReason) ?? _human(reason);
+    final key = switch (r) {
+      _ when (product?.callCenterOnly ?? false) || r.contains('call_center') => _callCenter,
+      _ when r.contains('reserve') => 'availability.reserve',
+      _ when r.contains('stop') || product?.inStock == false => _stopped,
+      _ when r.contains('preorder') => _preorder,
+      _ when r.contains('hour') || r.contains('time') || r.contains('schedule') || product?.availabilityReason != null => _notNow,
+      _ when r.contains('not_found') || r.contains('inactive') || r.contains('deleted') || r.contains('menu') => _gone,
+      _ => _unknown,
+    };
+    return CartProblem(key, {'name': ?name, 'detail': ?detail, 'phone': ?product?.callCenterPhone});
+  }
+
+  static const _callCenter = 'line.call_center_only';
+  static const _stopped = 'line.stop_list';
+  static const _preorder = 'line.preorder_only';
+  static const _notNow = 'line.not_now';
+  static const _gone = 'line.not_in_menu';
+  static const _unknown = 'line.unavailable';
+
+  /// Whether [p] is a line only the call centre can sell.
+  static bool isCallCenter(CartProblem p) => p.key == _callCenter;
+
+  static const _lineTexts = <String, LocalizedText>{
+    _callCenter: LocalizedText(
+      'Этот товар заказывают только через колл-центр, онлайн его оформить нельзя',
+      'Бұл тауарға тек колл-орталық арқылы тапсырыс беріледі, онлайн рәсімдеу мүмкін емес',
+    ),
+    _stopped: LocalizedText('Закончился в магазине, сейчас его не готовят', 'Дүкенде таусылды, қазір дайындалмайды'),
+    'availability.reserve': LocalizedText('Столько штук уже нет, уменьшите количество', 'Мұнша дана қалмады, санын азайтыңыз'),
+    _preorder: LocalizedText('Только по предзаказу, на сейчас его не оформить', 'Тек алдын ала тапсырыспен, қазірге рәсімдеу мүмкін емес'),
+    _notNow: LocalizedText('Сейчас не продаётся, только в другое время', 'Қазір сатылмайды, басқа уақытта ғана'),
+    _gone: LocalizedText('Этого товара больше нет в меню', 'Бұл тауар енді мәзірде жоқ'),
+    _unknown: LocalizedText('Сейчас нет в продаже', 'Қазір сатылымда жоқ'),
+  };
+
+  /// The reason under a cart line (the line already shows the name).
+  static String lineText(CartProblem p, String lang) {
+    final base = (_lineTexts[p.key] ?? _lineTexts[_unknown]!).resolve(lang);
+    final detail = p.meta['detail'];
+    final withDetail = detail is String && p.key != _callCenter ? '$base ($detail)' : base;
+    if (p.key == 'availability.reserve') return withDetail;
+    return lang == 'kk' ? '$withDetail. Себеттен алып тастаңыз' : '$withDetail. Уберите из корзины';
+  }
+
+  /// A reason ORDR wrote for people, not a key like `availability.stop_list`.
+  static String? _human(String? v) => v == null || RegExp(r'^[A-Za-z0-9_.\-]+$').hasMatch(v) ? null : v;
+
   static String text(CartProblem p, String lang) {
+    if (p.key.startsWith('line.') || (p.key == 'availability.reserve' && p.meta['name'] != null)) {
+      final name = p.meta['name'];
+      final reason = lineText(p, lang);
+      return name is String ? '$name: ${reason[0].toLowerCase()}${reason.substring(1)}' : reason;
+    }
     if (p.key == 'delivery.below_min_order') {
       final shortfall = (p.meta['shortfall'] as num?)?.toInt();
       final amount = shortfall == null ? '' : ' ${formatTenge(shortfall)}';
