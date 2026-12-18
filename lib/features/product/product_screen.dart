@@ -441,6 +441,20 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                             ),
                           ),
                         )
+                      : !p.inStock
+                      ? Semantics(
+                          label: l10n.outOfStock,
+                          child: ExcludeSemantics(
+                            child: Material(
+                              color: AppColors.divider,
+                              shape: const StadiumBorder(),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                                child: Text(l10n.outOfStock, style: AppText.ui(18, weight: FontWeight.w700, color: AppColors.muted, height: 1.55)),
+                              ),
+                            ),
+                          ),
+                        )
                       : Semantics(
                           button: true,
                           enabled: _complete,

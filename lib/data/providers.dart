@@ -9,6 +9,7 @@ import '../features/auth/auth_controller.dart';
 import 'api/api_client.dart';
 import 'models/models.dart';
 import 'ordr/ordr_auth.dart';
+import 'ordr/ordr_cart.dart';
 import 'ordr/ordr_repositories.dart';
 import 'ordr/zones_snapshot.dart';
 import 'repositories/repositories.dart';
@@ -207,3 +208,29 @@ final profileProvider = FutureProvider<UserProfile>((ref) {
   return ref.watch(profileRepositoryProvider).me();
 });
 final bonusRulesProvider = FutureProvider<BonusRules>((ref) => ref.watch(profileRepositoryProvider).bonusRules());
+
+/// The ORDR menu (with its stock: in_stock, stop lists) is kept in memory
+/// once loaded, so after hours in the background the catalog could still
+/// offer what has run out, and only the cart said so. When the app comes
+/// back after [menuMaxAge], the menu is loaded again.
+const menuMaxAge = Duration(minutes: 10);
+
+final menuFreshnessProvider = Provider<void>((ref) {
+  var loadedAt = DateTime.now();
+  ref.listen(appForegroundProvider, (was, now) {
+    if (was == false && now && DateTime.now().difference(loadedAt) >= menuMaxAge) {
+      loadedAt = DateTime.now();
+      ref
+        ..invalidate(catalogRepositoryProvider)
+        ..invalidate(categoriesProvider)
+        ..invalidate(hitsProvider)
+        ..invalidate(upsellProvider)
+        ..invalidate(productsProvider)
+        ..invalidate(productProvider);
+      // The cart's stock is checked again too.
+      if (ref.read(ordrCartSyncProvider) != null) {
+        unawaited(ref.read(ordrCartSyncProvider.notifier).refresh().then((_) {}, onError: (Object _) {}));
+      }
+    }
+  });
+});

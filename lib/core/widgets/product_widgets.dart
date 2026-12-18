@@ -35,6 +35,13 @@ void addToCartWithToast(BuildContext context, WidgetRef ref, Product p) {
     showCallCenterSheet(context, p);
     return;
   }
+  // On ORDR's stop list: adding it would only fail at checkout.
+  if (!p.inStock) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(context.l10n.outOfStockText)));
+    return;
+  }
   // Options (size, inscription) are picked on the product card first.
   if (p.hasModifiers) {
     context.push('/product/${p.id}');
@@ -59,11 +66,25 @@ class AddProductButton extends ConsumerWidget {
   final Product product;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AddRoundButton(
-    tooltip: product.callCenterOnly ? context.l10n.viaCallCenter : context.l10n.addToCart,
-    icon: product.callCenterOnly ? Icons.call_rounded : Icons.add_rounded,
-    onPressed: () => addToCartWithToast(context, ref, product),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!product.callCenterOnly && !product.inStock) {
+      return Semantics(
+        label: context.l10n.outOfStock,
+        child: ExcludeSemantics(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(18)),
+            child: Text(context.l10n.outOfStock, style: AppText.ui(11, weight: FontWeight.w700, color: AppColors.muted)),
+          ),
+        ),
+      );
+    }
+    return AddRoundButton(
+      tooltip: product.callCenterOnly ? context.l10n.viaCallCenter : context.l10n.addToCart,
+      icon: product.callCenterOnly ? Icons.call_rounded : Icons.add_rounded,
+      onPressed: () => addToCartWithToast(context, ref, product),
+    );
+  }
 }
 
 /// Heart toggle for a product; filled red when the product is in favorites.

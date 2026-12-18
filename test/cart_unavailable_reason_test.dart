@@ -74,4 +74,24 @@ void main() {
     expect(find.text('WhatsApp'), findsOneWidget);
     expect(container.read(cartProvider).lines, isEmpty);
   });
+
+  testWidgets('an item on the stop list shows "нет в наличии" and is not added', (tester) async {
+    final container = ProviderContainer(overrides: fakeBackend());
+    addTearDown(container.dispose);
+    final gone = OrdrMappers.product({'id': 5, 'category_id': 30, 'name': 'Самса', 'price': 900, 'in_stock': false}, null);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: Center(child: ProductShelfCard(product: gone))),
+        ),
+      ),
+    );
+    expect(find.text('Нет в наличии'), findsOneWidget);
+    expect(find.byIcon(Icons.add_rounded), findsNothing);
+    expect(container.read(cartProvider).lines, isEmpty);
+  });
 }
