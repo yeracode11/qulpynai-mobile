@@ -94,4 +94,12 @@ void main() {
     expect(find.byIcon(Icons.add_rounded), findsNothing);
     expect(container.read(cartProvider).lines, isEmpty);
   });
+
+  test('remove takes the whole line out', () {
+    final container = ProviderContainer(overrides: fakeBackend());
+    addTearDown(container.dispose);
+    final cart = container.read(cartProvider.notifier)..add(cloud, qty: 3);
+    cart.remove(container.read(cartProvider).lines.single.key);
+    expect(container.read(cartProvider).lines, isEmpty);
+  });
 }

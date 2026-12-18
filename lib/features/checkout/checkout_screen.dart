@@ -306,6 +306,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             server!.unavailable[stoppedLine.key]!,
             name: context.tr(stoppedLine.product.name),
           );
+    // Lines the picked store can't sell now (its own stop list): named with
+    // the store, with ways out right under the hint.
+    final stoppedLines = server == null
+        ? const <CartLine>[]
+        : [
+            for (final l in cart.lines)
+              if (server.unavailable.containsKey(l.key)) l,
+          ];
+    final kk = Localizations.localeOf(context).languageCode == 'kk';
+    final storeMissing = pickup && store != null && stopped != null && !OrdrProblems.isCallCenter(stopped);
     final problem = server?.problems.where((p) => !OrdrProblems.isPayment(p)).firstOrNull;
     final shown = problem != null && problem.key == 'order.empty_cart' && stopped != null ? stopped : (problem ?? stopped);
     final total = server != null && server.totals.total > 0 ? server.totals.total : cart.subtotal;
@@ -634,9 +644,43 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.redDark),
                       Expanded(
                         child: Text(
-                          _choiceError ?? OrdrProblems.text(shown!, Localizations.localeOf(context).languageCode),
+                          _choiceError ??
+                              (storeMissing && identical(shown, stopped)
+                                  ? _storeMissingText(store, stoppedLines, Localizations.localeOf(context).languageCode)
+                                  : OrdrProblems.text(shown!, Localizations.localeOf(context).languageCode)),
                           style: AppText.ui(13, weight: FontWeight.w600, color: AppColors.redDark),
                         ),
+                      ),
+                    ],
+                  ),
+                if (_choiceError == null && stopped != null && identical(shown, stopped))
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (pickup)
+                        _FixChip(
+                          label: kk ? 'Басқа дүкен' : 'Сменить магазин',
+                          onTap: () async {
+                            if (await pickPickupStore(context, ref) && mounted) unawaited(_saveChoices());
+                          },
+                        ),
+                      if (pickup && modes.contains('delivery'))
+                        _FixChip(
+                          label: l10n.delivery,
+                          onTap: () {
+                            ref.read(fulfilmentProvider.notifier).set(FulfilmentMode.delivery);
+                            unawaited(_saveChoices());
+                          },
+                        ),
+                      _FixChip(
+                        label: kk ? 'Себеттен алып тастау' : 'Убрать из корзины',
+                        onTap: () {
+                          final cartCtrl = ref.read(cartProvider.notifier);
+                          for (final l in stoppedLines) {
+                            cartCtrl.remove(l.key);
+                          }
+                        },
                       ),
                     ],
                   ),
@@ -669,4 +713,37 @@ class _Plan {
 
   /// When the slot starting at [start] ends (the day's last one may be longer).
   DateTime end(DateTime start) => timing?.slotEnd(start) ?? start.add(Duration(minutes: step));
+}
+
+/// "В магазине «Карасу» сейчас нет: Торт «Клубника»".
+String _storeMissingText(Store store, List<CartLine> lines, String lang) {
+  final names = [for (final l in lines) l.product.name.resolve(lang)].join(', ');
+  return lang == 'kk'
+      ? '«${store.name}» дүкенінде қазір жоқ: $names. Басқа дүкенді, жеткізуді таңдаңыз немесе тауарды алып тастаңыз'
+      : 'В магазине «${store.name}» сейчас нет: $names. Выберите другой магазин, доставку или уберите товар';
+}
+
+/// A small outlined button under the checkout hint.
+class _FixChip extends StatelessWidget {
+  const _FixChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.white,
+    shape: const StadiumBorder(side: BorderSide(color: AppColors.line, width: 1.5)),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Text(label, style: AppText.ui(13, weight: FontWeight.w700, color: AppColors.primaryInk)),
+        ),
+      ),
+    ),
+  );
 }

@@ -210,6 +210,9 @@ class CartController extends Notifier<CartState> {
   void increment(String key) => _update(key, 1);
   void decrement(String key) => _update(key, -1);
 
+  /// Takes the whole line out of the cart.
+  void remove(String key) => _update(key, -_maxQty);
+
   void clear() => state = const CartState([]);
 
   /// Puts back a previously saved cart (used by "Undo").
