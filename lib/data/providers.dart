@@ -10,6 +10,7 @@ import 'api/api_client.dart';
 import 'models/models.dart';
 import 'ordr/ordr_auth.dart';
 import 'ordr/ordr_cart.dart';
+import '../features/cart/cart_controller.dart';
 import 'ordr/ordr_repositories.dart';
 import 'ordr/zones_snapshot.dart';
 import 'repositories/repositories.dart';
@@ -33,11 +34,17 @@ final cityIdProvider = NotifierProvider<CityIdNotifier, int>(CityIdNotifier.new)
 class PickupStoreNotifier extends Notifier<String?> {
   @override
   String? build() {
-    ref.watch(cityIdProvider);
-    return null;
+    final city = ref.watch(cityIdProvider);
+    // Remembered per city: another city's store doesn't count.
+    final saved = ref.read(keyValueStoreProvider).getString(StoreKeys.pickupStore)?.split(':');
+    return saved != null && saved.length == 2 && saved[0] == '$city' ? saved[1] : null;
   }
 
-  void set(String? id) => state = id;
+  void set(String? id) {
+    state = id;
+    final store = ref.read(keyValueStoreProvider);
+    (id == null ? store.remove(StoreKeys.pickupStore) : store.setString(StoreKeys.pickupStore, '${ref.read(cityIdProvider)}:$id')).ignore();
+  }
 }
 
 final pickupStoreIdProvider = NotifierProvider<PickupStoreNotifier, String?>(PickupStoreNotifier.new);
@@ -245,4 +252,64 @@ final menuFreshnessProvider = Provider<void>((ref) {
       }
     }
   });
+});
+
+/// Sends the chosen delivery address or pickup store to the ORDR cart as
+/// soon as something is in it, so ORDR checks stock for that place from
+/// the first item (the site does the same), not only once checkout opens.
+final fulfilmentSyncProvider = Provider<void>((ref) {
+  String? sent;
+  Timer? timer;
+  ref.onDispose(() => timer?.cancel());
+
+  Future<void> send() async {
+    if (!ref.mounted || !ref.read(fulfilmentChosenProvider) || ref.read(cartProvider).isEmpty) return;
+    final mode = ref.read(fulfilmentProvider);
+    final fields = <String, Object?>{'mode': mode.ordrMode};
+    if (mode.atStore) {
+      final id = int.tryParse(ref.read(pickupStoreIdProvider) ?? '');
+      if (id == null) return;
+      fields['terminal_id'] = id;
+    } else {
+      final a = ref.read(addressProvider);
+      final p = a.location;
+      if (p == null) return;
+      fields.addAll({
+        'coordinates': [p.lat, p.lng],
+        'address': a.street.ru,
+        'apartment': a.apartment,
+        'floor': a.floor,
+        'entrance': a.entrance,
+        'intercom': a.intercom,
+        'address_comment': a.comment,
+      });
+    }
+    final signature = jsonEncode(fields);
+    if (signature == sent) return;
+    try {
+      await ref.read(ordrCartSyncProvider.notifier).update(fields);
+      sent = signature;
+    } on ApiException {
+      sent = null; // the next change or checkout sends it again
+    }
+  }
+
+  void schedule() {
+    timer?.cancel();
+    timer = Timer(const Duration(milliseconds: 300), () => unawaited(send()));
+  }
+
+  ref
+    ..listen(fulfilmentProvider, (_, _) => schedule())
+    ..listen(fulfilmentChosenProvider, (_, _) => schedule())
+    ..listen(pickupStoreIdProvider, (_, _) => schedule())
+    ..listen(addressProvider, (_, _) => schedule())
+    ..listen(cartProvider, (before, now) {
+      // A new cart (first item, or after an order): the server cart may
+      // have lost the place, so send it again.
+      if ((before?.isEmpty ?? true) && !now.isEmpty) {
+        sent = null;
+        schedule();
+      }
+    });
 });

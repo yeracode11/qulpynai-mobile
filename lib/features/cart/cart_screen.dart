@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/ordr/ordr_cart.dart';
+import '../../core/state/app_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
@@ -14,6 +17,7 @@ import '../../data/models/models.dart';
 import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
+import '../fulfilment/fulfilment_sheet.dart';
 import 'cart_controller.dart';
 
 /// 1j — cart with upsell and totals.
@@ -75,9 +79,28 @@ class _Lines extends ConsumerWidget {
     // (call centre only, stop list); the saved cart line doesn't.
     final catalog = {for (final p in ref.watch(productsProvider(null)).value ?? const <Product>[]) p.id: p};
     final lang = Localizations.localeOf(context).languageCode;
+    final place = fulfilmentLabel(context, ref);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
       children: [
+        // Where the order goes: stock in the lines below is for this place.
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: QCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              minTileHeight: 56,
+              leading: Icon(
+                ref.watch(fulfilmentProvider).atStore ? Icons.storefront_outlined : Icons.local_shipping_outlined,
+                color: AppColors.primaryInk,
+              ),
+              title: Text(place.title, style: AppText.ui(12, weight: FontWeight.w500, color: AppColors.muted)),
+              subtitle: Text(place.place, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.ui(15, weight: FontWeight.w700)),
+              trailing: Text(lang == 'kk' ? 'Өзгерту' : 'Изменить', style: AppText.ui(13, weight: FontWeight.w700, color: AppColors.primaryInk)),
+              onTap: () => unawaited(chooseFulfilment(context, ref)),
+            ),
+          ),
+        ),
         for (final line in cart.lines)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +17,7 @@ import '../../core/widgets/chips.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/product_widgets.dart';
 import '../../core/widgets/visuals.dart';
+import '../fulfilment/fulfilment_sheet.dart';
 import 'reviews_screen.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
@@ -185,7 +188,9 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
 
   int get _unitPrice => _current.price + _modifiers.fold(0, (s, m) => s + m.priceDelta);
 
-  void _add() {
+  Future<void> _add() async {
+    // Delivery address or pickup store first, as on the site.
+    if (!await ensureFulfilment(context, ref) || !mounted) return;
     ref.read(cartProvider.notifier).add(p, variant: _current, modifiers: _modifiers);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.addedToCart), duration: const Duration(seconds: 1)));
     if (context.canPop()) context.pop();
@@ -465,7 +470,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                               shape: const StadiumBorder(),
                               child: InkWell(
                                 customBorder: const StadiumBorder(),
-                                onTap: _complete ? _add : null,
+                                onTap: _complete ? () => unawaited(_add()) : null,
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
                                   child: Text('+ ${formatTenge(_unitPrice)}', style: AppText.num(22, color: AppColors.white, height: 1.27)),

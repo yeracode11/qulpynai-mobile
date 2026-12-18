@@ -17,6 +17,8 @@ class QulpynaiApp extends ConsumerWidget {
     ref.listen(ordrCartSyncProvider, (_, _) {});
     // Reloads the menu and its stock after a long time in the background.
     ref.listen(menuFreshnessProvider, (_, _) {});
+    // Tells ORDR the chosen delivery address or pickup store.
+    ref.listen(fulfilmentSyncProvider, (_, _) {});
     return MaterialApp.router(
       title: 'Qulpynai',
       debugShowCheckedModeBanner: false,

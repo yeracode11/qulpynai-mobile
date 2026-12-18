@@ -68,4 +68,12 @@ abstract final class StoreKeys {
   /// Phones that joined the bonus programme on the site page in the app
   /// (ORDR's cart/loyalty doesn't say so on prod yet).
   static const bonusJoined = 'bonus.joined.v1';
+
+  /// How the order is received (`delivery`, `pickup`, `dineIn`) and whether
+  /// the customer picked it (asked before the first item, as on the site).
+  static const fulfilmentMode = 'fulfilment.mode';
+  static const fulfilmentChosen = 'fulfilment.chosen';
+
+  /// Picked pickup store as `<cityId>:<storeId>`.
+  static const pickupStore = 'pickup.store.v1';
 }

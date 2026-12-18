@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +21,7 @@ import '../../core/widgets/pull_to_refresh.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../fulfilment/fulfilment_sheet.dart';
 import 'bonus_card.dart';
 import 'promo_carousel.dart';
 
@@ -42,12 +45,14 @@ class _AddressPill extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final address = ref.watch(addressProvider);
-    final street = _streetOr(context, address);
+    // How the order is received: the address for delivery, the store for pickup.
+    final label = fulfilmentLabel(context, ref);
+    final street = ref.watch(fulfilmentChosenProvider) ? '${label.title} · ${label.place}' : label.title;
+    final pickup = ref.watch(fulfilmentChosenProvider) && ref.watch(fulfilmentProvider).atStore;
     return Semantics(
       button: true,
       child: GestureDetector(
-        onTap: () => context.push('/address'),
+        onTap: () => unawaited(chooseFulfilment(context, ref)),
         child: LiquidGlass(
           radius: 22,
           tint: const Color(0x66FFFFFF),
@@ -57,7 +62,7 @@ class _AddressPill extends ConsumerWidget {
             child: Row(
               spacing: 8,
               children: [
-                const Icon(Icons.location_on_outlined, size: 22, color: AppColors.white, shadows: _textShadow),
+                Icon(pickup ? Icons.storefront_outlined : Icons.location_on_outlined, size: 22, color: AppColors.white, shadows: _textShadow),
                 Expanded(
                   child: Text(
                     street,
@@ -373,13 +378,13 @@ class _HomeCatalog extends ConsumerWidget {
                       const QLogo(height: 30),
                       Expanded(
                         child: GestureDetector(
-                          onTap: () => context.push('/address'),
+                          onTap: () => unawaited(chooseFulfilment(context, ref)),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             spacing: 2,
                             children: [
                               Text(
-                                l10n.delivery,
+                                fulfilmentLabel(context, ref).title,
                                 style: AppText.ui(11, weight: FontWeight.w500, color: AppColors.muted),
                               ),
                               Row(
@@ -387,7 +392,7 @@ class _HomeCatalog extends ConsumerWidget {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      _streetOr(context, ref.watch(addressProvider)),
+                                      fulfilmentLabel(context, ref).place,
                                       style: AppText.ui(15, weight: FontWeight.w700),
                                     ),
                                   ),
@@ -405,7 +410,7 @@ class _HomeCatalog extends ConsumerWidget {
                     style: SegmentedStyle.light,
                     height: 44,
                     value: mode,
-                    onChanged: (m) => ref.read(fulfilmentProvider.notifier).set(m),
+                    onChanged: (m) => unawaited(switchFulfilment(context, ref, m)),
                     options: [(FulfilmentMode.delivery, l10n.delivery), (FulfilmentMode.pickup, l10n.pickup)],
                   ),
                   const _SearchRow(),
@@ -521,7 +526,17 @@ class _HomeEditorialState extends ConsumerState<_HomeEditorial> {
                               height: 8,
                               decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle),
                             ),
-                            Text(_streetOr(context, ref.watch(addressProvider)), style: AppText.ui(13, color: AppColors.muted)),
+                            Flexible(
+                              child: GestureDetector(
+                                onTap: () => unawaited(chooseFulfilment(context, ref)),
+                                child: Text(
+                                  fulfilmentLabel(context, ref).place,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.ui(13, color: AppColors.muted),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -636,8 +651,6 @@ class _HomeEditorialState extends ConsumerState<_HomeEditorial> {
 }
 
 /// The delivery street, or a prompt to add one.
-String _streetOr(BuildContext context, Address address) =>
-    address.street.ru.trim().isEmpty ? context.l10n.addAddress : context.tr(address.street);
 
 /// "Good morning/afternoon/evening/night, name" by the phone's clock.
 String _greeting(BuildContext context, String name) {

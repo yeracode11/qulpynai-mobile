@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/models/models.dart';
 import '../../features/cart/cart_controller.dart';
 import '../../features/favorites/favorites_controller.dart';
+import '../../features/fulfilment/fulfilment_sheet.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_gloss.dart';
 import '../theme/app_text.dart';
@@ -28,7 +31,7 @@ enum ProductList { hits }
 /// Route of the product card; [from] picks what a sideways swipe goes through.
 String productPath(String id, {ProductList? from}) => from == null ? '/product/$id' : '/product/$id?from=${from.name}';
 
-void addToCartWithToast(BuildContext context, WidgetRef ref, Product p) {
+Future<void> addToCartWithToast(BuildContext context, WidgetRef ref, Product p) async {
   HapticFeedback.lightImpact();
   // ORDR won't take it in an online cart; the call centre takes the order.
   if (p.callCenterOnly) {
@@ -44,9 +47,11 @@ void addToCartWithToast(BuildContext context, WidgetRef ref, Product p) {
   }
   // Options (size, inscription) are picked on the product card first.
   if (p.hasModifiers) {
-    context.push('/product/${p.id}');
+    unawaited(context.push('/product/${p.id}'));
     return;
   }
+  // Delivery address or pickup store first, as on the site.
+  if (!await ensureFulfilment(context, ref) || !context.mounted) return;
   ref.read(cartProvider.notifier).add(p);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -82,7 +87,7 @@ class AddProductButton extends ConsumerWidget {
     return AddRoundButton(
       tooltip: product.callCenterOnly ? context.l10n.viaCallCenter : context.l10n.addToCart,
       icon: product.callCenterOnly ? Icons.call_rounded : Icons.add_rounded,
-      onPressed: () => addToCartWithToast(context, ref, product),
+      onPressed: () => unawaited(addToCartWithToast(context, ref, product)),
     );
   }
 }

@@ -20,9 +20,10 @@ Future<bool> pickPickupStore(BuildContext context, WidgetRef ref) async {
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (_) => _StorePickerSheet(current: current),
   );
-  if (picked == null || picked == current) return false;
+  if (picked == null) return false;
+  // Kept even when it's the store shown by default: now it's the customer's pick.
   ref.read(pickupStoreIdProvider.notifier).set(picked);
-  return true;
+  return picked != current;
 }
 
 class _StorePickerSheet extends ConsumerStatefulWidget {

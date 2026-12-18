@@ -56,10 +56,32 @@ enum FulfilmentMode {
 
 class FulfilmentNotifier extends Notifier<FulfilmentMode> {
   @override
-  FulfilmentMode build() => FulfilmentMode.delivery;
+  FulfilmentMode build() {
+    final saved = ref.read(keyValueStoreProvider).getString(StoreKeys.fulfilmentMode);
+    return FulfilmentMode.values.where((m) => m.name == saved).firstOrNull ?? FulfilmentMode.delivery;
+  }
 
-  void set(FulfilmentMode m) => state = m;
+  void set(FulfilmentMode m) {
+    state = m;
+    ref.read(keyValueStoreProvider).setString(StoreKeys.fulfilmentMode, m.name).ignore();
+  }
 }
+
+/// Whether the customer has said how they get the order (a delivery
+/// address or a pickup store). Until then the first "add to cart" asks,
+/// so ORDR checks stock for that place from the start, not at checkout.
+class FulfilmentChosenNotifier extends Notifier<bool> {
+  @override
+  bool build() => ref.read(keyValueStoreProvider).getString(StoreKeys.fulfilmentChosen) == '1';
+
+  void set(bool chosen) {
+    state = chosen;
+    final store = ref.read(keyValueStoreProvider);
+    (chosen ? store.setString(StoreKeys.fulfilmentChosen, '1') : store.remove(StoreKeys.fulfilmentChosen)).ignore();
+  }
+}
+
+final fulfilmentChosenProvider = NotifierProvider<FulfilmentChosenNotifier, bool>(FulfilmentChosenNotifier.new);
 
 final fulfilmentProvider = NotifierProvider<FulfilmentNotifier, FulfilmentMode>(FulfilmentNotifier.new);
 
