@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
 import '../api/api_client.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
@@ -260,9 +264,12 @@ class OrdrCities {
 
 /// Address for a point on the map (`geocode/reverse`).
 class OrdrGeocoder {
-  const OrdrGeocoder(this._api);
+  const OrdrGeocoder(this._api, {http.Client? storefront}) : _storefrontClient = storefront;
 
   final ApiClient _api;
+
+  /// Client for the storefront's geocoder; tests pass a fake.
+  final http.Client? _storefrontClient;
 
   /// Street and house at [p]; null when nothing is found. `hasHouse` false
   /// means only the street is known and the house number must be asked.
@@ -272,4 +279,104 @@ class OrdrGeocoder {
     if (d is! Map || d['address'] is! String) return null;
     return (address: d['address']! as String, hasHouse: d['has_house'] == true);
   }
+
+  /// Streets and houses that match what the customer is typing, near
+  /// [near] (the site searches a box of ±0.35° around the city centre).
+  /// Tries ORDR `geocode/suggest` first; when ORDR doesn't have it or finds
+  /// nothing, asks the storefront qulpynai.kz, which ORDR runs over the same
+  /// geocoder (Yandex) and which is what the website's address field uses.
+  Future<List<AddressSuggestion>> suggest(String query, {GeoPoint near = GeoPoint.almaty, int limit = 5}) async {
+    final q = query.trim();
+    if (q.length < 2) return const [];
+    final box = _box(near);
+    if (!_ordrHasNoSuggest) {
+      try {
+        final json = await _api.get('geocode/suggest', query: {'query': q, 'limit': '$limit', ...box});
+        final list = AddressSuggestion.listFrom(json is Map ? json['data'] : json);
+        if (list.isNotEmpty) return list;
+      } on ApiException catch (e) {
+        if (e.isNetwork) rethrow;
+        if (e.statusCode == 404 || e.statusCode == 405) _ordrHasNoSuggest = true;
+      }
+    }
+    return AddressSuggestion.listFrom(await _storefront('api/geocode/suggest', {'query': q, 'limit': '$limit', ...box}));
+  }
+
+  /// The point of a typed address ("Тимирязева 42"), for when the customer
+  /// saves it without picking a suggestion. Null when nothing is found.
+  Future<AddressSuggestion?> search(String query, {GeoPoint near = GeoPoint.almaty}) async {
+    final q = query.trim();
+    if (q.isEmpty) return null;
+    final json = await _storefront('api/geocode', {'query': q, ..._box(near)});
+    if (json is! Map) return null;
+    final address = json['address'];
+    final point = AddressSuggestion._point(json['coordinates']);
+    if (address is! String || point == null) return null;
+    return AddressSuggestion(title: address, subtitle: '', point: point, hasHouse: json['has_house'] == true);
+  }
+
+  /// Set once ORDR answers 404 for `geocode/suggest`, so typing doesn't
+  /// pay for a failing request on every letter.
+  static bool _ordrHasNoSuggest = false;
+
+  static Map<String, String> _box(GeoPoint c) => {
+    'sw_lat': '${c.lat - .35}',
+    'sw_lon': '${c.lng - .35}',
+    'ne_lat': '${c.lat + .35}',
+    'ne_lon': '${c.lng + .35}',
+  };
+
+  static final _http = http.Client();
+
+  Future<Object?> _storefront(String path, Map<String, String> query) async {
+    final uri = Uri.parse(storefrontUrl).resolve(path).replace(queryParameters: query);
+    final http.Response res;
+    try {
+      res = await (_storefrontClient ?? _http).get(uri, headers: const {'Accept': 'application/json'}).timeout(const Duration(seconds: 10));
+    } on Exception catch (e) {
+      throw ApiException('geocode: $e');
+    }
+    if (res.statusCode != 200) throw ApiException('geocode: HTTP ${res.statusCode}', statusCode: res.statusCode);
+    try {
+      return jsonDecode(utf8.decode(res.bodyBytes));
+    } on FormatException {
+      throw const ApiException('geocode: not JSON');
+    }
+  }
+}
+
+/// ORDR's storefront for the city (the website), used for address search.
+const storefrontUrl = String.fromEnvironment('STOREFRONT_URL', defaultValue: 'https://qulpynai.kz/');
+
+/// One line of the address hints under the street field.
+class AddressSuggestion {
+  const AddressSuggestion({required this.title, required this.subtitle, required this.point, required this.hasHouse});
+
+  /// Street and house, e.g. «улица Климента Тимирязева, 42».
+  final String title;
+
+  /// Where it is, e.g. «Алматы, Казахстан».
+  final String subtitle;
+  final GeoPoint point;
+
+  /// False when only the street is known and the house number is missing.
+  final bool hasHouse;
+
+  /// Suggestions from a JSON list; malformed entries are skipped.
+  static List<AddressSuggestion> listFrom(Object? json) => [
+    if (json is List)
+      for (final item in json.whereType<Map<Object?, Object?>>())
+        if ((item['title'] ?? item['address']) case final String title)
+          if (_point(item['coordinates']) case final point?)
+            AddressSuggestion(
+              title: title,
+              subtitle: item['subtitle'] is String ? item['subtitle']! as String : '',
+              point: point,
+              hasHouse: item['has_house'] == true,
+            ),
+  ];
+
+  /// `[lat, lng]`, as the storefront sends coordinates.
+  static GeoPoint? _point(Object? c) =>
+      c is List && c.length == 2 && c[0] is num && c[1] is num ? GeoPoint((c[0] as num).toDouble(), (c[1] as num).toDouble()) : null;
 }

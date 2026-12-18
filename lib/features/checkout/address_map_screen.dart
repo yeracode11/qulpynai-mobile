@@ -42,9 +42,15 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: AppColors.white,
-      builder: (_) => _AddressForm(initial: current),
+      builder: (_) => _AddressForm(
+        initial: current,
+        geocoder: OrdrGeocoder(ref.read(apiClientProvider)),
+        near: _point ?? current.location ?? GeoPoint.almaty,
+      ),
     );
     if (updated == null || !mounted) return;
+    // A picked or found address moves the pin there; otherwise the pin stays.
+    final found = updated.location;
     ref
         .read(addressProvider.notifier)
         .set(
@@ -55,10 +61,14 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
             entrance: updated.entrance,
             intercom: updated.intercom,
             comment: updated.comment,
-            location: _point ?? current.location,
+            location: found ?? _point ?? current.location,
           ),
         );
-    setState(() => _moved = false);
+    setState(() {
+      _moved = false;
+      if (found != null) _point = found;
+    });
+    if (found != null && _map.isLive) await _map.moveTo(found, zoom: 17);
   }
 
   /// Names the street under the pin (`geocode/reverse`). When
@@ -376,9 +386,13 @@ class _ZoneNote extends StatelessWidget {
 }
 
 class _AddressForm extends StatefulWidget {
-  const _AddressForm({required this.initial});
+  const _AddressForm({required this.initial, required this.geocoder, required this.near});
 
   final Address initial;
+  final OrdrGeocoder geocoder;
+
+  /// Where to look first: the pin, or the city centre.
+  final GeoPoint near;
 
   @override
   State<_AddressForm> createState() => _AddressFormState();
@@ -392,14 +406,106 @@ class _AddressFormState extends State<_AddressForm> {
   late final _intercom = TextEditingController(text: widget.initial.intercom);
   late final _comment = TextEditingController(text: widget.initial.comment);
 
+  /// Address hints for what is typed in the street field.
+  List<AddressSuggestion> _hints = const [];
+
+  /// The hint the customer tapped, while the field still holds its text.
+  AddressSuggestion? _picked;
+
+  /// Whether the street was edited since the sheet opened (no hints for
+  /// the address that was already saved).
+  bool _typed = false;
+  bool _saving = false;
+  Timer? _debounce;
+  String _lastText = '';
+
   @override
   void initState() {
     super.initState();
-    _street.addListener(() => setState(() {}));
+    _lastText = _street.text;
+    _street.addListener(_onStreetChanged);
+  }
+
+  void _onStreetChanged() {
+    final text = _street.text;
+    if (text == _lastText) {
+      setState(() {});
+      return;
+    }
+    _lastText = text;
+    _typed = true;
+    if (_picked != null && text.trim() != _picked!.title) _picked = null;
+    _debounce?.cancel();
+    if (text.trim().length < 2) {
+      setState(() => _hints = const []);
+      return;
+    }
+    setState(() {});
+    _debounce = Timer(const Duration(milliseconds: 300), () => unawaited(_loadHints(text)));
+  }
+
+  Future<void> _loadHints(String text) async {
+    final List<AddressSuggestion> hints;
+    try {
+      hints = await widget.geocoder.suggest(text, near: widget.near);
+    } on ApiException {
+      return;
+    }
+    // A late answer for older text is dropped.
+    if (!mounted || _street.text != text) return;
+    setState(() => _hints = hints);
+  }
+
+  void _pick(AddressSuggestion hint) {
+    // Without a house number, leave room to type it and keep the hints.
+    final text = hint.hasHouse ? hint.title : '${hint.title}, ';
+    _lastText = text;
+    _street
+      ..text = text
+      ..selection = TextSelection.collapsed(offset: text.length);
+    setState(() {
+      _picked = hint;
+      _hints = const [];
+    });
+  }
+
+  /// Where the typed address is: the tapped hint when it names the house,
+  /// otherwise whatever the geocoder finds for the text, then the tapped
+  /// street. Null keeps the pin where it is.
+  Future<GeoPoint?> _locate() async {
+    final text = _street.text.trim();
+    final picked = _picked;
+    if (picked != null && picked.hasHouse && text == picked.title) return picked.point;
+    if (!_typed) return null;
+    try {
+      final found = await widget.geocoder.search(text, near: widget.near);
+      if (found != null) return found.point;
+    } on ApiException {
+      // Not found or offline: fall back to the street, or leave the pin.
+    }
+    return picked?.point;
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final point = await _locate();
+    if (!mounted) return;
+    Navigator.of(context).pop(
+      Address(
+        street: LocalizedText.same(_street.text.trim().replaceFirst(RegExp(r',\s*$'), '')),
+        apartment: _apartment.text.trim(),
+        floor: _floor.text.trim(),
+        entrance: _entrance.text.trim(),
+        intercom: _intercom.text.trim(),
+        comment: _comment.text.trim(),
+        location: point,
+      ),
+    );
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _street.dispose();
     _apartment.dispose();
     _floor.dispose();
@@ -440,6 +546,13 @@ class _AddressFormState extends State<_AddressForm> {
             autofillHints: const [AutofillHints.streetAddressLine1],
             decoration: _decoration(l10n.street),
           ),
+          if (_hints.isNotEmpty)
+            _Hints(hints: _hints, onPick: _pick)
+          else if (_picked case final p? when !p.hasHouse)
+            Text(
+              l10n.addHouseNumber,
+              style: AppText.ui(12, weight: FontWeight.w600, color: AppColors.orange),
+            ),
           Row(
             spacing: 12,
             children: [
@@ -474,21 +587,53 @@ class _AddressFormState extends State<_AddressForm> {
             decoration: _decoration(l10n.addressComment),
           ),
           const SizedBox(height: 4),
-          PillButton(
-            label: l10n.save,
-            onPressed: valid
-                ? () => Navigator.of(context).pop(
-                    Address(
-                      street: LocalizedText.same(_street.text.trim()),
-                      apartment: _apartment.text.trim(),
-                      floor: _floor.text.trim(),
-                      entrance: _entrance.text.trim(),
-                      intercom: _intercom.text.trim(),
-                      comment: _comment.text.trim(),
+          PillButton(label: l10n.save, onPressed: valid && !_saving ? _save : null),
+        ],
+      ),
+    );
+  }
+}
+
+/// Address hints under the street field; a tap fills the field.
+class _Hints extends StatelessWidget {
+  const _Hints({required this.hints, required this.onPick});
+
+  final List<AddressSuggestion> hints;
+  final ValueChanged<AddressSuggestion> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.bg,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final h in hints)
+            InkWell(
+              onTap: () => onPick(h),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 8),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    const Icon(Icons.place_outlined, size: 18, color: AppColors.muted),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(h.title, style: AppText.ui(14, weight: FontWeight.w700)),
+                          if (h.subtitle.isNotEmpty) Text(h.subtitle, style: AppText.caption),
+                        ],
+                      ),
                     ),
-                  )
-                : null,
-          ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
