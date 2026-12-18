@@ -10,6 +10,7 @@ import '../../core/widgets/chips.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../../core/widgets/clear_button.dart';
 
 /// 1q — product reviews.
 /// Reviews are hidden until they have a real backend (site admin with
@@ -294,6 +295,7 @@ class _ReviewFormState extends State<_ReviewForm> {
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
               hintText: l10n.reviewHint,
+              suffixIcon: ClearButton(controller: _text),
               filled: true,
               fillColor: AppColors.bg,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),

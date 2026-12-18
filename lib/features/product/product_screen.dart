@@ -23,6 +23,7 @@ import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../cart/cart_controller.dart';
 import '../favorites/favorites_controller.dart';
+import '../../core/widgets/clear_button.dart';
 
 /// 1d — product sheet: nutrition, tabs, sticky add-to-cart bar.
 ///
@@ -204,6 +205,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     decoration: InputDecoration(
       hintText: hint,
       hintStyle: AppText.ui(15, weight: FontWeight.w500, color: AppColors.muted),
+      suffixIcon: ClearButton(controller: _comment(o.id)),
       filled: true,
       fillColor: AppColors.divider,
       counterText: '',
@@ -455,7 +457,10 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                               shape: const StadiumBorder(),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                                child: Text(l10n.outOfStock, style: AppText.ui(18, weight: FontWeight.w700, color: AppColors.muted, height: 1.55)),
+                                child: Text(
+                                  l10n.outOfStock,
+                                  style: AppText.ui(18, weight: FontWeight.w700, color: AppColors.muted, height: 1.55),
+                                ),
                               ),
                             ),
                           ),

@@ -17,6 +17,7 @@ import '../../core/widgets/chips.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../../core/widgets/clear_button.dart';
 
 /// 1n — stores map + list with contacts.
 class StoresScreen extends ConsumerStatefulWidget {
@@ -152,9 +153,7 @@ class _StoresScreenState extends ConsumerState<StoresScreen> {
                     hintText: l10n.searchStore,
                     hintStyle: AppText.ui(14, weight: FontWeight.w500, color: AppColors.muted),
                     prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.muted),
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(tooltip: l10n.clearSearch, icon: const Icon(Icons.close_rounded, size: 18), onPressed: _search.clear),
+                    suffixIcon: _search.text.isEmpty ? null : ClearButton(controller: _search),
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),

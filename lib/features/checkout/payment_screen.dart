@@ -17,6 +17,7 @@ import '../../data/models/models.dart';
 import '../../data/ordr/ordr_cart.dart';
 import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
+import '../../core/widgets/clear_button.dart';
 
 /// 1l — payment: Kaspi / card; bonuses are shown, not spent (until January).
 /// The methods, bonuses and sum come from the ORDR server cart and "Pay"
@@ -211,6 +212,7 @@ extension on _PaymentScreenState {
                             style: AppText.ui(14, weight: FontWeight.w500),
                             decoration: InputDecoration(
                               hintText: l10n.firstName,
+                              suffixIcon: _paying ? null : ClearButton(controller: _name),
                               helperText: kk ? 'Тапсырыс үшін міндетті' : 'Обязательно для заказа',
                               hintStyle: AppText.ui(13, weight: FontWeight.w500, color: AppColors.muted),
                               filled: true,
@@ -319,7 +321,9 @@ extension on _PaymentScreenState {
                         subtitle: [
                           if (loyalty.willEarn > 0)
                             kk ? 'Тапсырыс үшін +${formatThousands(loyalty.willEarn)}' : '+${formatThousands(loyalty.willEarn)} за заказ',
-                          kk ? 'Шотта ${formatThousands(profile?.bonus ?? loyalty.balance)}' : 'На счёте ${formatThousands(profile?.bonus ?? loyalty.balance)}',
+                          kk
+                              ? 'Шотта ${formatThousands(profile?.bonus ?? loyalty.balance)}'
+                              : 'На счёте ${formatThousands(profile?.bonus ?? loyalty.balance)}',
                         ].join(' · '),
                       ),
                 ],

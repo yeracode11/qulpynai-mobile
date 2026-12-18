@@ -13,6 +13,7 @@ import '../../core/widgets/product_widgets.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../../core/widgets/clear_button.dart';
 
 enum ProductSort { popular, cheap, expensive }
 
@@ -108,9 +109,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   hintText: l10n.searchHint,
                   hintStyle: AppText.ui(15, weight: FontWeight.w500, color: AppColors.muted),
                   prefixIcon: const Icon(Icons.search_rounded, color: AppColors.muted),
-                  suffixIcon: _query.text.isEmpty
-                      ? null
-                      : IconButton(tooltip: l10n.clearSearch, icon: const Icon(Icons.close_rounded), onPressed: _query.clear),
+                  suffixIcon: _query.text.isEmpty ? null : ClearButton(controller: _query),
                   filled: true,
                   fillColor: AppColors.white,
                   contentPadding: const EdgeInsets.symmetric(vertical: 14),

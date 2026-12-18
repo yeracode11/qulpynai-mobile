@@ -7,6 +7,7 @@ import '../../core/utils/l10n.dart';
 import '../../core/widgets/async_view.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
+import '../../core/widgets/clear_button.dart';
 
 /// Lets the customer pick the pickup store from a list, right on checkout.
 /// Returns whether the store changed.
@@ -87,6 +88,7 @@ class _StorePickerSheetState extends ConsumerState<_StorePickerSheet> {
               decoration: InputDecoration(
                 hintText: l10n.searchStore,
                 prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: ClearButton(controller: _search),
                 filled: true,
                 fillColor: AppColors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),

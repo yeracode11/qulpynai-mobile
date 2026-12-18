@@ -14,6 +14,7 @@ import '../../core/widgets/buttons.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/repositories.dart';
+import '../../core/widgets/clear_button.dart';
 import 'auth_controller.dart';
 
 /// 1g — sign in by phone number, or through the Telegram bot when ORDR
@@ -213,6 +214,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 onSubmitted: (_) => _digits.length == 10 ? _submit() : null,
                               ),
                             ),
+                            ClearButton(controller: _controller),
                           ],
                         ),
                       ),

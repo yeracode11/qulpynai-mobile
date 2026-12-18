@@ -21,6 +21,7 @@ import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
 import '../cart/cart_controller.dart';
 import '../cart/cart_screen.dart';
+import '../../core/widgets/clear_button.dart';
 import 'store_picker.dart';
 
 /// 1k — checkout: delivery/pickup, address, time slot, recipient.
@@ -544,7 +545,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             onChanged: (_) => setState(() {}),
                             onSubmitted: (_) => _otherPhoneFocus.requestFocus(),
                             style: AppText.ui(14, weight: FontWeight.w500),
-                            decoration: _fieldDecoration(l10n.otherName).copyWith(labelText: l10n.otherName, hintText: null),
+                            decoration: _fieldDecoration(l10n.otherName).copyWith(
+                              labelText: l10n.otherName,
+                              hintText: null,
+                              suffixIcon: ClearButton(controller: _otherName, onCleared: () => setState(() {})),
+                            ),
                           ),
                           TextField(
                             controller: _otherPhone,
@@ -562,6 +567,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               prefixText: '+7 ',
                               prefixStyle: AppText.num(14, weight: FontWeight.w600),
                               errorText: _otherPhoneShort ? l10n.otherPhoneShort : null,
+                              suffixIcon: ClearButton(controller: _otherPhone, onCleared: () => setState(() {})),
                             ),
                           ),
                         ],
@@ -571,6 +577,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           decoration: InputDecoration(
                             hintText: pickup ? l10n.commentHintStore : l10n.commentHint,
                             hintStyle: AppText.ui(13, weight: FontWeight.w500, color: AppColors.muted),
+                            suffixIcon: ClearButton(controller: _comment),
                             filled: true,
                             fillColor: AppColors.bg,
                             isDense: true,
@@ -599,6 +606,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                 style: AppText.ui(14, weight: FontWeight.w600),
                                 decoration: InputDecoration(
                                   hintText: 'Промокод',
+                                  suffixIcon: ClearButton(controller: _coupon),
                                   filled: true,
                                   fillColor: AppColors.bg,
                                   isDense: true,
@@ -684,7 +692,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                     ],
                   ),
-                PillButton(label: l10n.toPay, onPressed: cart.isEmpty || shown != null || _choiceRefused || !_otherValid ? null : _toPayment),
+                PillButton(
+                  label: l10n.toPay,
+                  onPressed: cart.isEmpty || shown != null || _choiceRefused || !_otherValid ? null : _toPayment,
+                ),
               ],
             ),
           ],
@@ -741,7 +752,10 @@ class _FixChip extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 44),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Text(label, style: AppText.ui(13, weight: FontWeight.w700, color: AppColors.primaryInk)),
+          child: Text(
+            label,
+            style: AppText.ui(13, weight: FontWeight.w700, color: AppColors.primaryInk),
+          ),
         ),
       ),
     ),

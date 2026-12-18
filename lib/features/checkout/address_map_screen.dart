@@ -12,6 +12,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
+import '../../core/widgets/clear_button.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/api/api_client.dart';
 import '../../data/models/models.dart';
@@ -321,7 +322,13 @@ class _AddressField extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    Text(address == null ? '…' : context.tr(address.street), style: AppText.ui(15, weight: FontWeight.w700)),
+                    if (address == null || address.street.ru.trim().isEmpty)
+                      Text(
+                        l10n.streetHint,
+                        style: AppText.ui(15, weight: FontWeight.w600, color: AppColors.muted),
+                      )
+                    else
+                      Text(context.tr(address.street), style: AppText.ui(15, weight: FontWeight.w700)),
                     if (moved)
                       Text(
                         l10n.checkStreet,
@@ -416,6 +423,15 @@ class _AddressFormState extends State<_AddressForm> {
   /// the address that was already saved).
   bool _typed = false;
   bool _saving = false;
+
+  /// Hints are being fetched for the current text.
+  bool _loading = false;
+
+  /// The geocoder answered for the current text (so an empty list means
+  /// nothing was found, not "not asked yet").
+  bool _answered = false;
+  final _streetFocus = FocusNode();
+  final _apartmentFocus = FocusNode();
   Timer? _debounce;
   String _lastText = '';
 
@@ -424,7 +440,12 @@ class _AddressFormState extends State<_AddressForm> {
     super.initState();
     _lastText = _street.text;
     _street.addListener(_onStreetChanged);
+    _streetFocus.addListener(() => setState(() {}));
   }
+
+  /// The customer is looking for the street: hints take the place of the
+  /// flat fields so the list fits above the keyboard.
+  bool get _searching => _streetFocus.hasFocus && _typed && _street.text.trim().length >= 2 && !(_picked?.hasHouse ?? false);
 
   void _onStreetChanged() {
     final text = _street.text;
@@ -437,23 +458,34 @@ class _AddressFormState extends State<_AddressForm> {
     if (_picked != null && text.trim() != _picked!.title) _picked = null;
     _debounce?.cancel();
     if (text.trim().length < 2) {
-      setState(() => _hints = const []);
+      setState(() {
+        _hints = const [];
+        _loading = false;
+        _answered = false;
+      });
       return;
     }
-    setState(() {});
+    setState(() {
+      _loading = true;
+      _answered = false;
+    });
     _debounce = Timer(const Duration(milliseconds: 300), () => unawaited(_loadHints(text)));
   }
 
   Future<void> _loadHints(String text) async {
-    final List<AddressSuggestion> hints;
+    List<AddressSuggestion> hints;
     try {
       hints = await widget.geocoder.suggest(text, near: widget.near);
     } on ApiException {
-      return;
+      hints = const [];
     }
     // A late answer for older text is dropped.
     if (!mounted || _street.text != text) return;
-    setState(() => _hints = hints);
+    setState(() {
+      _hints = hints;
+      _loading = false;
+      _answered = true;
+    });
   }
 
   void _pick(AddressSuggestion hint) {
@@ -466,7 +498,10 @@ class _AddressFormState extends State<_AddressForm> {
     setState(() {
       _picked = hint;
       _hints = const [];
+      _answered = false;
     });
+    // With the house known, go straight on to the flat number.
+    if (hint.hasHouse) _apartmentFocus.requestFocus();
   }
 
   /// Where the typed address is: the tapped hint when it names the house,
@@ -506,6 +541,8 @@ class _AddressFormState extends State<_AddressForm> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _streetFocus.dispose();
+    _apartmentFocus.dispose();
     _street.dispose();
     _apartment.dispose();
     _floor.dispose();
@@ -515,10 +552,11 @@ class _AddressFormState extends State<_AddressForm> {
     super.dispose();
   }
 
-  InputDecoration _decoration(String label) => InputDecoration(
+  InputDecoration _decoration(String label, TextEditingController c) => InputDecoration(
     labelText: label,
     filled: true,
     fillColor: AppColors.bg,
+    suffixIcon: ClearButton(controller: c),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
@@ -530,76 +568,199 @@ class _AddressFormState extends State<_AddressForm> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final valid = _street.text.trim().isNotEmpty;
-    return Padding(
+    final searching = _searching;
+    final needsHouse = _picked != null && !_picked!.hasHouse;
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          Text(l10n.addresses, style: AppText.title),
+          Text(l10n.mapTitle, style: AppText.title),
           TextField(
             controller: _street,
+            focusNode: _streetFocus,
             autofocus: true,
             textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.next,
+            textInputAction: TextInputAction.search,
             autofillHints: const [AutofillHints.streetAddressLine1],
-            decoration: _decoration(l10n.street),
-          ),
-          if (_hints.isNotEmpty)
-            _Hints(hints: _hints, onPick: _pick)
-          else if (_picked case final p? when !p.hasHouse)
-            Text(
-              l10n.addHouseNumber,
-              style: AppText.ui(12, weight: FontWeight.w600, color: AppColors.orange),
+            style: AppText.ui(15, weight: FontWeight.w600),
+            onSubmitted: (_) {
+              // "Search" on the keyboard takes the first hint, as a tap would.
+              // Without hints it closes the search and shows the save button.
+              if (_hints.isNotEmpty) {
+                _pick(_hints.first);
+              } else {
+                _streetFocus.unfocus();
+              }
+            },
+            decoration: _decoration(l10n.street, _street).copyWith(
+              hintText: l10n.streetHint,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              prefixIcon: const Icon(Icons.search_rounded, color: AppColors.muted),
+              suffixIcon: _loading
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.teal)),
+                    )
+                  : ClearButton(controller: _street),
+              helperText: needsHouse ? l10n.addHouseNumber : (searching || (_picked?.hasHouse ?? false) ? null : l10n.streetHelper),
+              helperMaxLines: 2,
+              helperStyle: needsHouse ? AppText.ui(12, weight: FontWeight.w600, color: AppColors.orange) : AppText.caption,
             ),
-          Row(
-            spacing: 12,
-            children: [
-              Expanded(
-                child: TextField(controller: _apartment, textInputAction: TextInputAction.next, decoration: _decoration(l10n.aptLabel)),
-              ),
-              Expanded(
-                child: TextField(controller: _entrance, textInputAction: TextInputAction.next, decoration: _decoration(l10n.entrance)),
-              ),
-            ],
           ),
-          Row(
-            spacing: 12,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _floor,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.next,
-                  decoration: _decoration(l10n.floor),
-                ),
-              ),
-              Expanded(
-                child: TextField(controller: _intercom, textInputAction: TextInputAction.next, decoration: _decoration(l10n.intercom)),
-              ),
-            ],
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            alignment: Alignment.topCenter,
+            child: searching
+                ? _SearchResults(
+                    hints: _hints,
+                    query: _street.text.trim(),
+                    loading: _loading && _hints.isEmpty,
+                    nothing: _answered && _hints.isEmpty,
+                    onPick: _pick,
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      Row(
+                        spacing: 12,
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _apartment,
+                              focusNode: _apartmentFocus,
+                              textInputAction: TextInputAction.next,
+                              decoration: _decoration(l10n.aptLabel, _apartment),
+                            ),
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: _entrance,
+                              textInputAction: TextInputAction.next,
+                              decoration: _decoration(l10n.entrance, _entrance),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        spacing: 12,
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _floor,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              decoration: _decoration(l10n.floor, _floor),
+                            ),
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: _intercom,
+                              textInputAction: TextInputAction.next,
+                              decoration: _decoration(l10n.intercom, _intercom),
+                            ),
+                          ),
+                        ],
+                      ),
+                      TextField(
+                        controller: _comment,
+                        textCapitalization: TextCapitalization.sentences,
+                        textInputAction: TextInputAction.done,
+                        decoration: _decoration(l10n.addressComment, _comment),
+                      ),
+                      const SizedBox(height: 4),
+                      PillButton(label: l10n.save, loading: _saving, onPressed: valid && !_saving ? _save : null),
+                    ],
+                  ),
           ),
-          TextField(
-            controller: _comment,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            decoration: _decoration(l10n.addressComment),
-          ),
-          const SizedBox(height: 4),
-          PillButton(label: l10n.save, onPressed: valid && !_saving ? _save : null),
         ],
       ),
     );
   }
 }
 
-/// Address hints under the street field; a tap fills the field.
-class _Hints extends StatelessWidget {
-  const _Hints({required this.hints, required this.onPick});
+/// What the street search found: hints, a loader, or "nothing found".
+class _SearchResults extends StatelessWidget {
+  const _SearchResults({required this.hints, required this.query, required this.loading, required this.nothing, required this.onPick});
 
   final List<AddressSuggestion> hints;
+  final String query;
+  final bool loading;
+  final bool nothing;
   final ValueChanged<AddressSuggestion> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    if (hints.isNotEmpty) return _Hints(hints: hints, query: query, onPick: onPick);
+    final Widget child;
+    if (nothing) {
+      child = Column(
+        spacing: 4,
+        children: [
+          Text(
+            l10n.addressNotFound,
+            textAlign: TextAlign.center,
+            style: AppText.ui(14, weight: FontWeight.w700),
+          ),
+          Text(l10n.addressNotFoundHint, textAlign: TextAlign.center, style: AppText.caption),
+        ],
+      );
+    } else if (loading) {
+      child = const SizedBox(
+        height: 24,
+        child: Center(
+          child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.teal)),
+        ),
+      );
+    } else {
+      child = Text(l10n.streetHelper, textAlign: TextAlign.center, style: AppText.caption);
+    }
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8), child: child);
+  }
+}
+
+/// Address hints under the street field; a tap fills the field.
+class _Hints extends StatelessWidget {
+  const _Hints({required this.hints, required this.query, required this.onPick});
+
+  final List<AddressSuggestion> hints;
+
+  /// What was typed; its words are shown in bold in each hint.
+  final String query;
+  final ValueChanged<AddressSuggestion> onPick;
+
+  /// [title] with the typed words in bold, the rest regular.
+  TextSpan _title(String title) {
+    final words = query.toLowerCase().split(RegExp(r'[\s,]+')).where((w) => w.length > 1).toList();
+    final bold = List<bool>.filled(title.length, false);
+    final lower = title.toLowerCase();
+    for (final w in words) {
+      for (var i = lower.indexOf(w); i >= 0; i = lower.indexOf(w, i + w.length)) {
+        for (var j = i; j < i + w.length; j++) {
+          bold[j] = true;
+        }
+      }
+    }
+    final spans = <TextSpan>[];
+    var start = 0;
+    for (var i = 1; i <= title.length; i++) {
+      if (i == title.length || bold[i] != bold[start]) {
+        spans.add(
+          TextSpan(
+            text: title.substring(start, i),
+            style: AppText.ui(15, weight: bold[start] ? FontWeight.w800 : FontWeight.w500),
+          ),
+        );
+        start = i;
+      }
+    }
+    return TextSpan(children: spans);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -610,22 +771,23 @@ class _Hints extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final h in hints)
+          for (final (i, h) in hints.indexed) ...[
+            if (i > 0) const Divider(height: 1, indent: 42, color: AppColors.line),
             InkWell(
               onTap: () => onPick(h),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48),
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 8),
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 10),
                 child: Row(
                   spacing: 10,
                   children: [
-                    const Icon(Icons.place_outlined, size: 18, color: AppColors.muted),
+                    Icon(h.hasHouse ? Icons.home_outlined : Icons.signpost_outlined, size: 18, color: AppColors.muted),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 2,
                         children: [
-                          Text(h.title, style: AppText.ui(14, weight: FontWeight.w700)),
+                          Text.rich(_title(h.title)),
                           if (h.subtitle.isNotEmpty) Text(h.subtitle, style: AppText.caption),
                         ],
                       ),
@@ -634,6 +796,7 @@ class _Hints extends StatelessWidget {
                 ),
               ),
             ),
+          ],
         ],
       ),
     );

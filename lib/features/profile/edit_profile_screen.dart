@@ -13,6 +13,7 @@ import '../../data/api/api_client.dart';
 import '../../data/models/models.dart';
 import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
+import '../../core/widgets/clear_button.dart';
 
 /// Name, surname, email, birthday and gender (ORDR `profile/update`).
 /// The phone is the sign-in number and can't be changed here; the birthday
@@ -160,14 +161,14 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.givenName],
-              decoration: _decoration(l10n.firstName),
+              decoration: _decoration(l10n.firstName).copyWith(suffixIcon: ClearButton(controller: _name)),
             ),
             TextField(
               controller: _surname,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.familyName],
-              decoration: _decoration(l10n.surname),
+              decoration: _decoration(l10n.surname).copyWith(suffixIcon: ClearButton(controller: _surname)),
             ),
             InputDecorator(
               decoration: _decoration(l10n.phone, helper: l10n.phoneSignIn).copyWith(enabled: false),
@@ -179,7 +180,10 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
               autocorrect: false,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.email],
-              decoration: _decoration(l10n.email, error: _emailValid ? null : l10n.emailInvalid),
+              decoration: _decoration(
+                l10n.email,
+                error: _emailValid ? null : l10n.emailInvalid,
+              ).copyWith(suffixIcon: ClearButton(controller: _email)),
             ),
             Semantics(
               button: !_birthdayLocked,
