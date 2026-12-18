@@ -69,6 +69,7 @@ class OrdrCatalogRepository implements CatalogRepository {
           if (p['has_modifiers'] == true) '${p['id']}',
       },
       popular: OrdrMappers.popularIds(ru),
+      hits: OrdrMappers.hitIds(ru),
       upsell: OrdrMappers.upsellIds(ru),
     );
   }
@@ -90,6 +91,9 @@ class OrdrCatalogRepository implements CatalogRepository {
   @override
   Future<List<Product>> hits() async {
     final menu = await _load();
+    // The «Хит» products from ORDR, as on qulpynai.kz. Only when none is
+    // marked, fall back to the bestsellers by rank, then the menu.
+    if (menu.hits.isNotEmpty) return menu.pick(menu.hits);
     final ids = menu.popular.isNotEmpty ? menu.popular : [for (final p in menu.products) p.id];
     return menu.pick(ids.take(8));
   }
@@ -98,7 +102,8 @@ class OrdrCatalogRepository implements CatalogRepository {
   Future<List<Product>> upsell() async {
     final menu = await _load();
     // Without ORDR recommendations, suggest the next bestsellers after the hits.
-    final ids = menu.upsell.isNotEmpty ? menu.upsell : menu.popular.skip(8);
+    final hits = menu.hits.isNotEmpty ? menu.hits.toSet() : menu.popular.take(8).toSet();
+    final ids = menu.upsell.isNotEmpty ? menu.upsell : menu.popular.where((id) => !hits.contains(id));
     return menu.pick(ids.take(3));
   }
 
@@ -147,6 +152,7 @@ class _Menu {
     required this.parentOf,
     required this.withModifiers,
     required this.popular,
+    required this.hits,
     required this.upsell,
   });
 
@@ -157,6 +163,9 @@ class _Menu {
   final Map<String, String> parentOf;
   final Set<String> withModifiers;
   final List<String> popular;
+
+  /// Products marked «Хит» in ORDR, best rank first.
+  final List<String> hits;
   final List<String> upsell;
 
   List<Product> pick(Iterable<String> ids) => [for (final id in ids) ?byId[id]];

@@ -137,6 +137,23 @@ abstract final class OrdrMappers {
     return [for (final p in ranked) '${p['id']}'];
   }
 
+  /// Products the shop marked «Хит» in ORDR (`badges` holds "hit"), the
+  /// same ones qulpynai.kz shows with the Хит badge. Best
+  /// `popularity_rank` first; unranked ones keep the menu's order after them.
+  static List<String> hitIds(Map<String, Object?> ru) {
+    final products = _list(ru['products']);
+    final hits = [
+      for (var i = 0; i < products.length; i++)
+        if (products[i]['badges'] is List && (products[i]['badges']! as List).any((b) => '$b'.toLowerCase() == 'hit')) i,
+    ];
+    int rank(int i) => _int(products[i]['popularity_rank']) ?? 1 << 30;
+    hits.sort((a, b) {
+      final byRank = rank(a).compareTo(rank(b));
+      return byRank != 0 ? byRank : a.compareTo(b);
+    });
+    return [for (final i in hits) '${products[i]['id']}'];
+  }
+
   /// Recommended ids from `upsells` ({"12": [45, 51]}), without repeats.
   static List<String> upsellIds(Map<String, Object?> ru) {
     final upsells = ru['upsells'];

@@ -140,8 +140,24 @@ void main() {
 
     // The parent category also lists its subcategory's products.
     expect([for (final p in await repo.products(categoryId: '7')) p.id], ['71', '90']);
+    // No product carries the «hit» badge: the bestsellers by rank stand in.
     expect([for (final p in await repo.hits()) p.id], ['8', '71']);
     expect(requests, hasLength(2), reason: 'menu is fetched once (ru + kk)');
+  });
+
+  test('hits are the products badged «hit», best rank first', () {
+    final ru = <String, Object?>{
+      'products': [
+        {'id': 1, 'badges': ['new', 'promo'], 'popularity_rank': 1},
+        {'id': 2, 'badges': ['hit'], 'popularity_rank': 6},
+        {'id': 3, 'badges': ['hit'], 'popularity_rank': 3},
+        {'id': 4, 'badges': ['hit'], 'popularity_rank': null},
+        {'id': 5, 'badges': null, 'popularity_rank': 2},
+        {'id': 6, 'badges': ['HIT'], 'popularity_rank': 3},
+      ],
+    };
+    expect(OrdrMappers.hitIds(ru), ['3', '6', '2', '4']);
+    expect(OrdrMappers.hitIds(const {'products': []}), isEmpty);
   });
 
   test('piece and size measures are not grams', () {
