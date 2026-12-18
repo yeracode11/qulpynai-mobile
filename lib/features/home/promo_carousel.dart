@@ -102,8 +102,12 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
                 setState(() => _index = i);
                 _restartTimer();
               },
-              itemBuilder: (context, i) =>
-                  _Slide(promo: promos[i], onTap: promos[i].link == null ? null : () => openPromoLink(context, promos[i].link!)),
+              itemBuilder: (context, i) => _Slide(
+                key: ValueKey(promos[i].id),
+                promo: promos[i],
+                active: i == _index,
+                onTap: promos[i].link == null ? null : () => openPromoLink(context, promos[i].link!),
+              ),
             ),
           ),
           PositionedDirectional(
@@ -132,14 +136,28 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
   }
 }
 
-class _Slide extends StatelessWidget {
-  const _Slide({required this.promo, required this.onTap});
+/// One banner. Slides stay alive when swiped away, so coming back doesn't
+/// load the video again; only the current slide plays.
+class _Slide extends StatefulWidget {
+  const _Slide({super.key, required this.promo, required this.active, required this.onTap});
 
   final Promo promo;
+  final bool active;
   final VoidCallback? onTap;
 
   @override
+  State<_Slide> createState() => _SlideState();
+}
+
+class _SlideState extends State<_Slide> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
+    final promo = widget.promo;
+    final onTap = widget.onTap;
     return Semantics(
       button: onTap != null,
       label: context.tr(promo.title),
@@ -150,7 +168,14 @@ class _Slide extends StatelessWidget {
           children: [
             ColoredBox(
               color: AppColors.teal,
-              child: BannerMedia(image: promo.image, video: promo.video, alignment: Alignment(0, promo.imageAlignment)),
+              child: RepaintBoundary(
+                child: BannerMedia(
+                  image: promo.image,
+                  video: promo.video,
+                  active: widget.active,
+                  alignment: Alignment(0, promo.imageAlignment),
+                ),
+              ),
             ),
             const DecoratedBox(
               decoration: BoxDecoration(

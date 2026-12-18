@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import 'banner_video_cache.dart';
 import 'visuals.dart';
 
 /// Banner background: the picture, and on top of it the banner's video
@@ -11,11 +12,15 @@ import 'visuals.dart';
 /// can't play, or reduce motion is on, or the tab is hidden, the picture
 /// (or the first frame) stays.
 ///
+/// The video is downloaded to the phone once ([BannerVideoCache]) and plays
+/// from the file; streaming it from the server stuttered and froze. Only an
+/// [active] banner plays, so a carousel keeps one video running at a time.
+///
 /// When the app goes to the background the player is let go and made anew
 /// on return: an iPhone player kept across the background can come back
 /// with an empty picture, which left the whole banner blank.
 class BannerMedia extends StatefulWidget {
-  const BannerMedia({super.key, required this.image, this.video, this.alignment = Alignment.center});
+  const BannerMedia({super.key, required this.image, this.video, this.alignment = Alignment.center, this.active = true});
 
   /// Asset path or URL; empty when the banner has only a video.
   final String image;
@@ -23,6 +28,9 @@ class BannerMedia extends StatefulWidget {
   /// http(s) URL of an MP4, or null.
   final String? video;
   final Alignment alignment;
+
+  /// Whether this banner is the one on screen; others hold their frame.
+  final bool active;
 
   @override
   State<BannerMedia> createState() => _BannerMediaState();
@@ -54,11 +62,18 @@ class _BannerMediaState extends State<BannerMedia> {
   @override
   void didUpdateWidget(BannerMedia old) {
     super.didUpdateWidget(old);
-    if (old.video != widget.video) {
+    if (_videoKey(old.video) != _videoKey(widget.video)) {
       _drop();
       _load();
+      if (mounted) setState(() {});
+    } else if (old.active != widget.active) {
+      _sync();
     }
   }
+
+  /// The server signs its links anew on every load; the same file must not
+  /// restart the video.
+  static String? _videoKey(String? video) => video?.split('?').first;
 
   @override
   void didChangeDependencies() {
@@ -66,12 +81,27 @@ class _BannerMediaState extends State<BannerMedia> {
     _sync();
   }
 
+  /// Bumped whenever the player is let go, so a slow download for an old
+  /// player doesn't start a new one.
+  var _generation = 0;
+
   void _load() {
     final url = Uri.tryParse(widget.video ?? '');
     if (url == null || !url.hasScheme) return;
-    final video = VideoPlayerController.networkUrl(url, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+    final generation = ++_generation;
+    unawaited(_open(url, generation));
+  }
+
+  Future<void> _open(Uri url, int generation) async {
+    final file = await BannerVideoCache.file(url);
+    if (!mounted || generation != _generation) return;
+    final options = VideoPlayerOptions(mixWithOthers: true);
+    final video = file != null
+        ? VideoPlayerController.file(file, videoPlayerOptions: options)
+        : VideoPlayerController.networkUrl(url, videoPlayerOptions: options);
     _video = video;
-    unawaited(_start(video));
+    setState(() {});
+    await _start(video);
   }
 
   Future<void> _start(VideoPlayerController video) async {
@@ -96,12 +126,13 @@ class _BannerMediaState extends State<BannerMedia> {
   void _sync() {
     final video = _video;
     if (video == null || !_ready) return;
-    final play = TickerMode.valuesOf(context).enabled && !MediaQuery.disableAnimationsOf(context);
+    final play = widget.active && TickerMode.valuesOf(context).enabled && !MediaQuery.disableAnimationsOf(context);
     if (play && !video.value.isPlaying) unawaited(video.play());
     if (!play && video.value.isPlaying) unawaited(video.pause());
   }
 
   void _drop() {
+    _generation++;
     unawaited(_video?.dispose());
     _video = null;
     _ready = false;
