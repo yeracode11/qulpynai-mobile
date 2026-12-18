@@ -100,7 +100,7 @@ class _Details extends ConsumerWidget {
       padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + bottom),
       children: [
         Text(
-          '${_dateTime(order.date)} · ${_status(order, kk)}',
+          '${_dateTime(order.date)} · ${_status(order, kk, checking: ref.watch(ordersFastPollProvider) != null)}',
           style: AppText.ui(13, weight: FontWeight.w600, color: AppColors.muted),
         ),
         const SizedBox(height: 14),
@@ -186,7 +186,8 @@ class _Details extends ConsumerWidget {
 
   static String _dateTime(DateTime d) => '${_two(d.day)}.${_two(d.month)}.${d.year}, ${_two(d.hour)}:${_two(d.minute)}';
 
-  static String _status(Order o, bool kk) => switch (o.status) {
+  static String _status(Order o, bool kk, {bool checking = false}) => switch (o.status) {
+    OrderStatus.awaitingPayment when checking => kk ? 'Төлемді тексеріп жатырмыз…' : 'Проверяем оплату…',
     OrderStatus.awaitingPayment => kk ? 'Төлем күтілуде' : 'Ожидает оплаты',
     OrderStatus.expired => kk ? 'Уақытында төленбеді' : 'Не оплачен вовремя',
     OrderStatus.cancelled => kk ? 'Жойылды' : 'Отменён',

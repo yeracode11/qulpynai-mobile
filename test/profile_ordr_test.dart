@@ -187,6 +187,57 @@ void main() {
     expect(container.read(ordersFastPollProvider), isNotNull);
   });
 
+  testWidgets('just back from paying, an unpaid order reads "checking payment" for 3 minutes', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final order = Order(
+      id: 'A1',
+      number: 18362,
+      total: 5000,
+      date: DateTime(2026, 12, 18),
+      status: OrderStatus.awaitingPayment,
+      itemsCount: 1,
+      paymentUrl: Uri.parse('https://pay.example/1'),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        initialSessionProvider.overrideWithValue(const AuthSession(token: 't', phone: '+77001234567')),
+        keyValueStoreProvider.overrideWithValue(MemoryStore()),
+        ordersProvider.overrideWith((ref) async {
+          ref.watch(ordersFastPollProvider);
+          return [order];
+        }),
+        apiClientProvider.overrideWith(
+          (ref) => ApiClient(
+            baseUrl: 'https://api.ordr.kz/api/v2/external/',
+            token: () => 't',
+            language: () => 'ru',
+            httpClient: MockClient((r) async => http.Response(jsonEncode({'data': null}), 200, headers: {'content-type': 'application/json'})),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
+    appRouter.go('/profile/orders');
+    await settle(tester);
+    expect(find.text('Ожидает оплаты'), findsOneWidget);
+    expect(find.text('Оплатить'), findsOneWidget);
+
+    container.read(ordersFastPollProvider.notifier).start();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Проверяем оплату…'), findsOneWidget);
+    expect(find.text('Оплатить'), findsNothing);
+
+    await tester.pump(ordersFastPollFor);
+    await tester.pump();
+    await tester.pump();
+    expect(container.read(ordersFastPollProvider), isNull);
+    expect(find.text('Ожидает оплаты'), findsOneWidget);
+  });
+
   test('the order screen finds an order by ORDR id or by number', () {
     final orders = [
       Order(id: '01JD8Z', number: 18362, total: 1, date: DateTime(2026), status: OrderStatus.accepted, itemsCount: 1),

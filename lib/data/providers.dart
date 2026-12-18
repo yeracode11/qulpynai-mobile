@@ -161,17 +161,29 @@ final addressProvider = NotifierProvider<AddressNotifier, Address>(AddressNotifi
 const ordersPollInterval = Duration(seconds: 15);
 
 /// After returning from card payment ORDR asks to check every 3 s for a
-/// minute, so "paid" shows up right away.
+/// minute; the bank's answer can take a couple of minutes to reach ORDR,
+/// so the app keeps checking often for 3 minutes.
 const ordersFastPollInterval = Duration(seconds: 3);
-const ordersFastPollFor = Duration(minutes: 1);
+const ordersFastPollFor = Duration(minutes: 3);
 
-/// Until when orders are polled fast; null when they aren't.
+/// Until when orders are polled fast; null when they aren't. While set,
+/// an order still waiting for card payment reads "Проверяем оплату…"
+/// instead of "Ожидает оплаты": the customer has just paid.
 class OrdersFastPoll extends Notifier<DateTime?> {
-  @override
-  DateTime? build() => null;
+  Timer? _end;
 
-  /// Starts a minute of fast polling (call on return from payment).
-  void start() => state = DateTime.now().add(ordersFastPollFor);
+  @override
+  DateTime? build() {
+    ref.onDispose(() => _end?.cancel());
+    return null;
+  }
+
+  /// Starts [ordersFastPollFor] of fast polling (call on return from payment).
+  void start() {
+    _end?.cancel();
+    _end = Timer(ordersFastPollFor, () => state = null);
+    state = DateTime.now().add(ordersFastPollFor);
+  }
 }
 
 final ordersFastPollProvider = NotifierProvider<OrdersFastPoll, DateTime?>(OrdersFastPoll.new);

@@ -125,6 +125,8 @@ class _ActiveOrderCard extends ConsumerWidget {
         : [l10n.stAccepted, l10n.stBaking, l10n.stWay, l10n.stDone];
     final current = order.status.index;
     final unpaid = order.status == OrderStatus.awaitingPayment;
+    // Just back from paying: the bank's answer is on its way.
+    final checking = ref.watch(ordersFastPollProvider) != null;
     final kk = Localizations.localeOf(context).languageCode == 'kk';
     final url = order.paymentUrl;
     return QCard(
@@ -144,7 +146,23 @@ class _ActiveOrderCard extends ConsumerWidget {
           if (order.etaMinutes != null)
             Text(l10n.courierEta('${order.etaMinutes}'), style: AppText.heading(20, color: AppColors.tealDark, height: 1.2)),
           // Not paid yet: no progress, the kitchen hasn't got it.
-          if (unpaid) ...[
+          if (unpaid && checking) ...[
+            Row(
+              spacing: 10,
+              children: [
+                const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: AppColors.tealDark)),
+                Flexible(
+                  child: Text(kk ? 'Төлемді тексеріп жатырмыз…' : 'Проверяем оплату…', style: AppText.heading(20, color: AppColors.tealDark, height: 1.2)),
+                ),
+              ],
+            ),
+            Text(
+              kk
+                  ? 'Банк жауабы бірнеше минутқа дейін келуі мүмкін. Қайта төлемеңіз, мәртебе өздігінен жаңарады.'
+                  : 'Ответ банка может идти до пары минут. Не оплачивайте повторно, статус обновится сам.',
+              style: AppText.ui(13, color: AppColors.muted, height: 1.3),
+            ),
+          ] else if (unpaid) ...[
             Text(kk ? 'Төлем күтілуде' : 'Ожидает оплаты', style: AppText.heading(20, color: AppColors.red, height: 1.2)),
             Text(
               kk
