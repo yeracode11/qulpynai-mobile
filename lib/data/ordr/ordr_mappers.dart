@@ -156,7 +156,7 @@ abstract final class OrdrMappers {
     final payment = o['payment'] is Map ? o['payment']! as Map : const {};
     final loyalty = o['loyalty'] is Map ? o['loyalty']! as Map : null;
     var status = orderStatus('${o['status'] ?? ''}');
-    final unpaidCard = payment['flow'] == 'redirect' && o['paid'] != true;
+    final unpaidCard = awaitsCardPayment(o);
     if (unpaidCard && status != OrderStatus.cancelled) {
       status = payment['expired'] == true ? OrderStatus.expired : OrderStatus.awaitingPayment;
     }
@@ -204,7 +204,7 @@ abstract final class OrdrMappers {
       comment: _string(o['comment']),
       scheduledAt: DateTime.tryParse('${o['scheduled_at'] ?? ''}')?.toLocal(),
       paymentMethod: _string(payment['method']),
-      paid: o['paid'] == true,
+      paid: isPaid(o),
       handoverCode: _string(o['handover_code']),
       bonusesEarned: loyalty == null ? null : _int(loyalty['bonuses']),
       bonusesCredited: loyalty?['status'] == 'credited',
@@ -212,12 +212,31 @@ abstract final class OrdrMappers {
     );
   }
 
+  /// Whether ORDR counts the order as paid: `paid`, or a `paid_at` time,
+  /// or a payment whose own status already says it went through (the
+  /// order flag can lag behind the payment for a while).
+  static bool isPaid(Map<String, Object?> o) {
+    bool stamped(Object? at) => at is String && at.isNotEmpty;
+    if (o['paid'] == true || stamped(o['paid_at'])) return true;
+    final payment = o['payment'] is Map ? o['payment']! as Map : const {};
+    if (payment['paid'] == true || stamped(payment['paid_at'])) return true;
+    const done = {'paid', 'succeeded', 'success', 'successful', 'completed', 'complete', 'captured', 'confirmed', 'authorized', 'charged'};
+    return done.contains('${payment['status'] ?? ''}'.toLowerCase());
+  }
+
+  /// A card order (`payment.flow` redirect) still waiting for its money:
+  /// shown with "Ожидает оплаты" and checked one by one with `GET order`.
+  static bool awaitsCardPayment(Map<String, Object?> o) {
+    final payment = o['payment'] is Map ? o['payment']! as Map : const {};
+    return payment['flow'] == 'redirect' && !isPaid(o);
+  }
+
   /// An order that was never paid and can't be any more: its payment
   /// expired, or it was cancelled or expired unpaid. Such orders never
   /// happened for the customer, so the history leaves them out. One still
   /// waiting for payment stays (it has the Pay button).
   static bool neverPaid(Map<String, Object?> o) {
-    if (o['paid'] == true) return false;
+    if (isPaid(o)) return false;
     final payment = o['payment'] is Map ? o['payment']! as Map : const {};
     final status = '${o['status'] ?? ''}';
     return payment['expired'] == true || status == 'Expired' || status == 'Cancelled';

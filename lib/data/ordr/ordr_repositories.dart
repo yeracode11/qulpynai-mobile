@@ -195,10 +195,31 @@ class OrdrOrdersRepository implements OrdersRepository {
     final json = await _api.get('orders', query: {'per_page': '50'});
     final data = json is Map ? json['data'] : null;
     if (data is! List) throw const ApiException('unexpected response from orders');
+    final list = data.whereType<Map<String, Object?>>().toList();
+    // ORDR (7.2, 9.2): after paying, poll `GET order` until `paid` is
+    // true. The history list can keep the old "not paid" for a while, so
+    // each card order still waiting for its money is asked for on its own.
+    final fresh = await Future.wait([
+      for (final o in list)
+        if (OrdrMappers.awaitsCardPayment(o) && !OrdrMappers.neverPaid(o) && o['id'] != null) _order('${o['id']}'),
+    ]);
+    final byId = {for (final o in fresh.nonNulls) '${o['id']}': o};
     return [
-      for (final o in data.whereType<Map<String, Object?>>())
-        if (!OrdrMappers.neverPaid(o)) OrdrMappers.order(o, now: DateTime.now()),
+      for (final listed in list)
+        if (byId['${listed['id']}'] ?? listed case final o when !OrdrMappers.neverPaid(o)) OrdrMappers.order(o, now: DateTime.now()),
     ];
+  }
+
+  /// One order from `GET order`; null when it can't be had right now, so
+  /// the list's own copy stands.
+  Future<Map<String, Object?>?> _order(String id) async {
+    try {
+      final json = await _api.get('order', query: {'id': id});
+      final data = json is Map ? json['data'] : null;
+      return data is Map<String, Object?> && '${data['id']}' == id ? data : null;
+    } on ApiException {
+      return null;
+    }
   }
 
   /// Checkout goes through `OrdrCartSync.createOrder`; this is the plain

@@ -10,6 +10,7 @@ import 'package:qulpynai_mobile/data/models/models.dart';
 import 'package:qulpynai_mobile/data/ordr/ordr_cart.dart';
 import 'package:qulpynai_mobile/data/ordr/ordr_mappers.dart';
 import 'package:qulpynai_mobile/data/ordr/ordr_problems.dart';
+import 'package:qulpynai_mobile/data/providers.dart';
 import 'package:qulpynai_mobile/features/auth/auth_controller.dart';
 import 'package:qulpynai_mobile/features/cart/cart_controller.dart';
 
@@ -240,6 +241,58 @@ void main() {
     expect((ready.status, ready.pickup), (OrderStatus.onTheWay, true));
     // Pickup has no courier, so no "courier in N minutes".
     expect(map('CookingStarted', paid: true, mode: 'pickup').etaMinutes, isNull);
+  });
+
+  test('a card order counts as paid once ORDR says so in any of its fields', () {
+    final now = DateTime.utc(2026, 12, 3, 9);
+    Order map(Map<String, Object?> extra, {Map<String, Object?> payment = const {}}) => OrdrMappers.order({
+      'id': '1',
+      'order_number': 7,
+      'status': 'New',
+      'mode': 'pickup',
+      'paid': false,
+      'payment': {'flow': 'redirect', 'url': 'https://pay.example/1', 'status': 'pending', ...payment},
+      ...extra,
+    }, now: now);
+    expect(map(const {}).status, OrderStatus.awaitingPayment);
+    final stamped = map(const {'paid_at': '2026-12-03T09:14:00+05:00'});
+    expect((stamped.status, stamped.paid), (OrderStatus.accepted, true));
+    expect(map(const {}, payment: const {'status': 'paid'}).status, OrderStatus.accepted);
+    expect(map(const {}, payment: const {'status': 'Succeeded'}).paid, isTrue);
+    expect(map(const {}, payment: const {'status': 'failed'}).status, OrderStatus.awaitingPayment);
+  });
+
+  test('orders: an unpaid card order is checked with GET order, whose answer wins', () async {
+    final listed = {
+      'id': 'A1',
+      'order_number': 18362,
+      'status': 'AwaitingPayment',
+      'mode': 'pickup',
+      'paid': false,
+      'payment': {'flow': 'redirect', 'url': 'https://pay.example/1', 'status': 'pending'},
+    };
+    final cash = {
+      'id': 'B2',
+      'order_number': 18000,
+      'status': 'Closed',
+      'mode': 'pickup',
+      'paid': false,
+      'payment': {'flow': 'immediate'},
+    };
+    answer = (path, body) => switch (path) {
+      'orders' => ok([listed, cash]),
+      'order' => ok({...listed, 'status': 'New', 'paid': true, 'paid_at': '2026-12-03T09:14:00+05:00'}),
+      _ => ok(null),
+    };
+    final orders = await container.read(ordersRepositoryProvider).orders();
+    expect(orders.map((o) => (o.number, o.status, o.paid)), [(18362, OrderStatus.accepted, true), (18000, OrderStatus.delivered, false)]);
+    final asked = requests.where((r) => r.url.path.endsWith('/order')).toList();
+    expect(asked.map((r) => r.url.queryParameters['id']), ['A1']);
+
+    // GET order failing leaves the list's own copy.
+    answer = (path, body) => path == 'orders' ? ok([listed]) : http.Response('oops', 500);
+    final stale = await container.read(ordersRepositoryProvider).orders();
+    expect(stale.single.status, OrderStatus.awaitingPayment);
   });
 
   test('modifier groups are read from the product card', () {
