@@ -167,14 +167,24 @@ class ApiClient {
       // ORDR: {"error": {"message": "delivery.out_of_zone", "meta": {...}}}
       // or {"errors": {"field": ["key"]}}; older backends: {"detail": "..."}.
       final error = json is Map ? json['error'] : null;
+      // Validation errors: the first key of the first field.
+      final errors = json is Map ? json['errors'] : null;
+      final firstFieldError = errors is Map
+          ? errors.values.map((v) => v is List ? v.firstOrNull : v).whereType<String>().firstOrNull
+          : null;
       final detail = error is Map
           ? error['message']
           : json is Map
-          ? (json['detail'] ?? json['message'] ?? error ?? json['errors'])
+          ? (json['detail'] ?? json['message'] ?? error ?? firstFieldError ?? errors)
           : null;
-      final meta = error is Map && error['meta'] is Map<String, Object?>
+      var meta = error is Map && error['meta'] is Map<String, Object?>
           ? error['meta']! as Map<String, Object?>
           : const <String, Object?>{};
+      // A text for people sent beside the key, kept for the customer.
+      final text = error is Map
+          ? [error['text'], error['title'], error['description'], error['detail']].whereType<String>().where((t) => t.trim().isNotEmpty).firstOrNull
+          : null;
+      if (text != null && meta['message'] is! String) meta = {...meta, 'message': text};
       throw ApiException(detail?.toString() ?? 'HTTP ${response.statusCode}', statusCode: response.statusCode, meta: meta);
     }
     return json;

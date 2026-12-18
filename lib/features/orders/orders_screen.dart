@@ -15,6 +15,7 @@ import '../../core/widgets/chips.dart';
 import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/api/api_client.dart';
+import '../../data/ordr/ordr_problems.dart';
 import '../../data/ordr/ordr_cart.dart';
 import '../../data/providers.dart';
 import '../cart/cart_controller.dart';
@@ -310,10 +311,11 @@ Future<void> repeatOrder(BuildContext context, WidgetRef ref, Order order) async
           ),
         );
       router.push('/cart');
-    } on ApiException {
+    } on ApiException catch (e) {
+      final text = OrdrProblems.error(e, kk ? 'kk' : 'ru', fallback: kk ? 'Тапсырысты қайталау мүмкін болмады' : 'Не получилось повторить заказ');
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(kk ? 'Тапсырысты қайталау мүмкін болмады' : 'Не получилось повторить заказ')));
+        ..showSnackBar(SnackBar(content: Text(text)));
     }
     return;
   }

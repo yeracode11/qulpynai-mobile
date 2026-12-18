@@ -8,6 +8,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/widgets/buttons.dart';
 import '../../data/api/api_client.dart';
+import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
 import '../cart/cart_controller.dart';
@@ -87,7 +88,9 @@ class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
       if (mounted) {
         setState(() {
           _sending = false;
-          _error = e.message == accountActiveOrders ? l10n.deleteAccountActiveOrders : l10n.deleteAccountFailed;
+          _error = e.message == accountActiveOrders
+              ? l10n.deleteAccountActiveOrders
+              : OrdrProblems.error(e, Localizations.localeOf(context).languageCode, fallback: l10n.deleteAccountFailed);
         });
       }
     }

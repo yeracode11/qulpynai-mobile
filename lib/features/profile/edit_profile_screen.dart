@@ -121,7 +121,7 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
       messenger.showSnackBar(SnackBar(content: Text(l10n.profileSaved)));
       navigator.pop();
     } on ApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(OrdrProblems.known(e.message, lang) ?? l10n.profileNotSaved)));
+      messenger.showSnackBar(SnackBar(content: Text(OrdrProblems.error(e, lang, fallback: l10n.profileNotSaved))));
     } on Exception {
       messenger.showSnackBar(SnackBar(content: Text(l10n.profileNotSaved)));
     } finally {

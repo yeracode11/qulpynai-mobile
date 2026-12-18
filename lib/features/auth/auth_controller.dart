@@ -107,10 +107,11 @@ final isSignedInProvider = Provider<bool>((ref) => ref.watch(authProvider) != nu
 String authErrorText(BuildContext context, Object error) {
   if (error is ApiException && !error.isNetwork) {
     final lang = Localizations.localeOf(context).languageCode;
-    return OrdrProblems.known(error.message, lang) ??
-        (lang == 'kk'
-            ? 'Сервер сұрауды қабылдамады (${error.statusCode}): ${error.message}'
-            : 'Сервер отклонил запрос (${error.statusCode}): ${error.message}');
+    return OrdrProblems.error(
+      error,
+      lang,
+      fallback: lang == 'kk' ? 'Сервер сұрауды қабылдамады (${error.statusCode})' : 'Сервер отклонил запрос (${error.statusCode})',
+    );
   }
   return context.l10n.networkError;
 }

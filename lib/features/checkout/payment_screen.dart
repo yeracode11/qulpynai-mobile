@@ -71,8 +71,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if ((cart?.totals.bonus ?? 0) > 0) await _sync.update({'loyalty_spend_amount': 0});
       final loyalty = await _sync.loyalty();
       if (mounted) setState(() => _loyalty = loyalty);
-    } on ApiException {
-      return;
+    } on ApiException catch (e) {
+      // Without the cart there are no payment methods: say why.
+      if (!mounted || ref.read(ordrCartSyncProvider) != null) return;
+      final lang = Localizations.localeOf(context).languageCode;
+      final fallback = lang == 'kk' ? 'Себетті жүктеу мүмкін болмады' : 'Не удалось загрузить корзину';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(OrdrProblems.error(e, lang, fallback: fallback))));
     }
   }
 
@@ -91,8 +95,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       } on Exception catch (e) {
         if (!mounted) return;
         setState(() => _paying = false);
-        final known = e is ApiException ? OrdrProblems.known(e.message, lang) : null;
-        messenger.showSnackBar(SnackBar(content: Text(known ?? l10n.profileNotSaved)));
+        final text = e is ApiException ? OrdrProblems.error(e, lang, fallback: l10n.profileNotSaved) : l10n.profileNotSaved;
+        messenger.showSnackBar(SnackBar(content: Text(text)));
         return;
       }
       ref.invalidate(profileProvider);
@@ -110,10 +114,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       setState(() => _paying = false);
       messenger.showSnackBar(SnackBar(content: Text(OrdrProblems.text(e.problems.first, lang))));
       return;
-    } on ApiException {
+    } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _paying = false);
-      messenger.showSnackBar(SnackBar(content: Text(l10n.orderFailed)));
+      messenger.showSnackBar(SnackBar(content: Text(OrdrProblems.error(e, lang, fallback: l10n.orderFailed))));
       return;
     }
     ref.invalidate(ordersProvider);

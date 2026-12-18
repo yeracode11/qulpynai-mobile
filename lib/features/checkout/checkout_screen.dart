@@ -54,6 +54,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// A started but unfinished number, shown once the field is left.
   bool get _otherPhoneShort => !_otherPhoneFocus.hasFocus && _otherPhone.text.isNotEmpty && _otherPhoneFull == null;
 
+  /// What was last sent as mode and time ("delivery|2026-12-18T14:00"),
+  /// null before the first send or when it went without the branch's
+  /// settings. When what's on screen differs (settings loaded late, the
+  /// picked slot moved as time passed), it's sent again, so ORDR's hint
+  /// doesn't stay stale until delivery/pickup is switched back and forth.
+  String? _sent;
+  bool _saving = false;
+
+  /// Why the last choice wasn't accepted (ORDR refused it or no
+  /// connection); cleared by the next send that goes through.
+  String? _choiceError;
+
+  /// ORDR refused the choice (not just no connection): no going on to pay.
+  bool _choiceRefused = false;
+  DateTime? _failedAt;
+
+  /// Redraws the slots each half minute, so a slot that has passed drops
+  /// out (and the new pick is sent) while the screen stays open.
+  Timer? _ticker;
+
+  static String _signature(FulfilmentMode mode, DateTime? start) => '${mode.ordrMode}|${start == null ? 'asap' : _local(start)}';
+
   bool get _otherValid => !_forOther || (_otherName.text.trim().isNotEmpty && _otherPhoneFull != null);
 
   @override
@@ -61,10 +83,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     super.initState();
     _otherPhoneFocus.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_saveChoices()));
+    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _ticker?.cancel();
     _comment.dispose();
     _coupon.dispose();
     _otherName.dispose();
@@ -113,7 +139,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// Sends mode, place and time to ORDR; quiet on errors (the next choice
   /// sends them again, and problems show under the button).
   Future<void> _saveChoices() async {
-    if (ref.read(cartProvider).isEmpty) return;
+    _saving = true;
+    try {
+      if (ref.read(cartProvider).isEmpty) return;
+      await _sendChoices();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _sendChoices() async {
     final mode = ref.read(fulfilmentProvider);
     final atStore = mode.atStore;
     Store? store;
@@ -128,8 +163,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       // Fall back to whole hours; the server still checks the time.
     }
     if (!mounted) return;
-    final plan = _plan(timing: _timingFor(mode, store, delivery), day: _day, now: DateTime.now());
+    final timing = _timingFor(mode, store, delivery);
+    final plan = _plan(timing: timing, day: _day, now: DateTime.now());
     final start = plan.starts.isEmpty ? null : plan.starts[_slot.clamp(0, plan.starts.length - 1)];
+    final signature = timing == null ? null : _signature(mode, start);
     final fields = <String, Object?>{'mode': mode.ordrMode, 'scheduled_at': start == null ? null : _local(start)};
     if (atStore) {
       if (int.tryParse(store?.id ?? '') case final id?) fields['terminal_id'] = id;
@@ -149,18 +186,43 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
     try {
       await _sync.update(fields);
-    } on ApiException {
-      return;
+      _sent = signature;
+      if (mounted && _choiceError != null) {
+        setState(() {
+          _choiceError = null;
+          _choiceRefused = false;
+        });
+      }
+    } on ApiException catch (e) {
+      // Shown under the button: silence here left the last answer's hint
+      // on screen as if it were still true.
+      // Not re-sent on every frame: the half-minute redraw tries again.
+      _sent = signature;
+      _failedAt = DateTime.now();
+      if (!mounted) return;
+      final lang = Localizations.localeOf(context).languageCode;
+      setState(() {
+        _choiceError = OrdrProblems.error(e, lang, fallback: _notSavedText(lang));
+        // A refusal with a reason; no connection, a missing route or a
+        // server fault don't block (the order call checks again).
+        final code = e.statusCode ?? 0;
+        _choiceRefused = code >= 400 && code < 500 && code != 401 && code != 404;
+      });
     }
   }
+
+  static String _notSavedText(String lang) =>
+      lang == 'kk' ? 'Таңдауды сақтау мүмкін болмады, қайталап көріңіз' : 'Не удалось сохранить выбор, попробуйте ещё раз';
 
   /// Applies or clears the promo code; ORDR answers whether it worked.
   Future<void> _applyCoupon() async {
     final code = _coupon.text.trim();
     try {
       await _sync.update({'coupon_code': code.isEmpty ? null : code});
-    } on ApiException {
-      return;
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final lang = Localizations.localeOf(context).languageCode;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(OrdrProblems.error(e, lang, fallback: _notSavedText(lang)))));
     }
   }
 
@@ -271,6 +333,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
 
     final slot = plan.starts.isEmpty ? 0 : _slot.clamp(0, plan.starts.length - 1);
+    // What's on screen differs from what ORDR has: send it again.
+    final retry = _choiceError != null && now.difference(_failedAt ?? now).inSeconds >= 25;
+    if (timing != null &&
+        !_saving &&
+        !cart.isEmpty &&
+        (retry || _signature(mode, plan.starts.isEmpty ? null : plan.starts[slot]) != _sent)) {
+      _saving = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_saveChoices()));
+    }
     final slots = [for (final t in plan.starts) t == null ? l10n.asap : '${_hhmm(t)}–${_hhmm(plan.end(t))}'];
     final modes = ref.watch(cityModesProvider);
     final modeOptions = [
@@ -556,20 +627,20 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     Text(formatTenge(total), style: AppText.num(22)),
                   ],
                 ),
-                if (shown != null)
+                if (_choiceError != null || shown != null)
                   Row(
                     spacing: 8,
                     children: [
                       const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.redDark),
                       Expanded(
                         child: Text(
-                          OrdrProblems.text(shown, Localizations.localeOf(context).languageCode),
+                          _choiceError ?? OrdrProblems.text(shown!, Localizations.localeOf(context).languageCode),
                           style: AppText.ui(13, weight: FontWeight.w600, color: AppColors.redDark),
                         ),
                       ),
                     ],
                   ),
-                PillButton(label: l10n.toPay, onPressed: cart.isEmpty || shown != null || !_otherValid ? null : _toPayment),
+                PillButton(label: l10n.toPay, onPressed: cart.isEmpty || shown != null || _choiceRefused || !_otherValid ? null : _toPayment),
               ],
             ),
           ],

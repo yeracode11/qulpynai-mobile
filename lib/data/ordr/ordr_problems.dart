@@ -1,5 +1,6 @@
 import '../../core/utils/format.dart';
 import '../models/models.dart';
+import '../api/api_client.dart';
 import 'ordr_cart.dart';
 
 /// Customer-facing text for ORDR problem and error keys (section 8 of the
@@ -125,7 +126,34 @@ abstract final class OrdrProblems {
       final amount = shortfall == null ? '' : ' ${formatTenge(shortfall)}';
       return lang == 'kk' ? 'Ең аз сомаға дейін тағы$amount қосыңыз' : 'Добавьте ещё$amount до минимальной суммы';
     }
-    return (_lookup(p.key) ?? const LocalizedText('Заказ сейчас не оформить', 'Тапсырысты қазір рәсімдеу мүмкін емес')).resolve(lang);
+    if (_lookup(p.key) case final known?) return known.resolve(lang);
+    // Not in our list: ORDR's own text if it sent one, else the key itself,
+    // so the customer (and support) see the real cause, not a guess.
+    if (_human(p.meta['message'] as String?) case final text?) return text;
+    return _withCode(_generic.resolve(lang), p.key);
+  }
+
+  static const _generic = LocalizedText('Заказ сейчас не оформить', 'Тапсырысты қазір рәсімдеу мүмкін емес');
+
+  static String _withCode(String text, String key) => key.trim().isEmpty ? text : '$text (код: $key)';
+
+  /// The customer's line for a failed request: ORDR's key in our words,
+  /// ORDR's own text, "no connection", or [fallback] with the key.
+  static String error(ApiException e, String lang, {required String fallback}) {
+    if (e.isNetwork) {
+      return lang == 'kk'
+          ? 'Серверге қосылу мүмкін болмады. Интернетті тексеріп, қайталаңыз'
+          : 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз';
+    }
+    if (_lookup(e.message) case final known?) return known.resolve(lang);
+    if (_human(e.meta['message'] as String?) case final text?) return text;
+    if (_human(e.message) case final text? when !text.startsWith('HTTP ')) return text;
+    if ((e.statusCode ?? 0) >= 500) {
+      return lang == 'kk'
+          ? 'Тапсырыс қабылдау жүйесінде ақау (${e.statusCode}). Бірнеше минуттан кейін қайталаңыз'
+          : 'Сбой на стороне системы заказов (${e.statusCode}). Попробуйте через пару минут';
+    }
+    return _withCode(fallback, e.message);
   }
 
   /// Problems solved on the payment screen, not at checkout.

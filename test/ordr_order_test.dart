@@ -19,9 +19,11 @@ void main() {
   late List<http.Request> requests;
   late http.Response Function(String path, Map<String, Object?> body) answer;
   late ProviderContainer container;
+  var slowSave = false;
 
   setUp(() {
     requests = [];
+    slowSave = false;
     container = ProviderContainer(
       overrides: [
         keyValueStoreProvider.overrideWithValue(MemoryStore()),
@@ -33,6 +35,8 @@ void main() {
             language: () => 'ru',
             httpClient: MockClient((r) async {
               requests.add(r);
+              // A slow items save, to check answers can't overtake each other.
+              if (r.url.path.endsWith('cart/items/save') && slowSave) await Future<void>.delayed(const Duration(milliseconds: 200));
               final body = r.body.isEmpty ? const <String, Object?>{} : jsonDecode(r.body) as Map<String, Object?>;
               return answer(r.url.path.split('/external/').last, body);
             }),
@@ -272,5 +276,33 @@ void main() {
     // Paid and then cancelled (a refund): the customer should still see it.
     expect(OrdrMappers.neverPaid(o('Cancelled', paid: true)), isFalse);
     expect(OrdrMappers.neverPaid(o('Delivered', paid: true)), isFalse);
+  });
+
+  test('a slow items save answered late does not bring back an old hint', () async {
+    // The save is answered as the server had it before the mode was set.
+    answer = (path, body) => path == 'cart/items/save'
+        ? ok(cart(problems: [{'key': 'cart.mode_required'}]))
+        : ok(cart());
+    slowSave = true;
+    container.read(cartProvider.notifier).add(_cake);
+    final sync = container.read(ordrCartSyncProvider.notifier);
+    final save = sync.push();
+    await sync.update({'mode': 'pickup'});
+    await save;
+    expect(container.read(ordrCartSyncProvider)!.problems, isEmpty);
+    final paths = [for (final r in requests) r.url.path.split('/external/').last];
+    expect(paths.indexOf('cart/items/save'), lessThan(paths.lastIndexOf('cart/checkout/update')));
+  });
+
+  test('an unknown refusal shows ORDR text or its key, not a guess', () {
+    expect(OrdrProblems.text(const CartProblem('order.something_new'), 'ru'), 'Заказ сейчас не оформить (код: order.something_new)');
+    expect(
+      OrdrProblems.text(CartProblem.fromJson({'key': 'order.something_new', 'message': 'Кондитерская закрыта на санобработку'}), 'ru'),
+      'Кондитерская закрыта на санобработку',
+    );
+    expect(OrdrProblems.error(const ApiException('delivery.out_of_zone', statusCode: 400), 'ru', fallback: 'x'), 'По этому адресу пока не доставляем');
+    expect(OrdrProblems.error(const ApiException('order.new_key', statusCode: 422), 'ru', fallback: 'Не удалось'), 'Не удалось (код: order.new_key)');
+    expect(OrdrProblems.error(const ApiException('timeout'), 'ru', fallback: 'x'), startsWith('Нет связи'));
+    expect(OrdrProblems.error(const ApiException('HTTP 502', statusCode: 502), 'ru', fallback: 'x'), contains('502'));
   });
 }

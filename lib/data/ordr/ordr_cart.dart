@@ -37,6 +37,14 @@ class CartTotals {
 class CartProblem {
   const CartProblem(this.key, [this.meta = const {}]);
 
+  /// `{"key": "...", "meta": {...}}`; a text ORDR sends beside the key
+  /// (`message`/`text`/`title`) is kept in [meta] as `message`.
+  factory CartProblem.fromJson(Map<Object?, Object?> p) {
+    final meta = p['meta'] is Map<String, Object?> ? p['meta']! as Map<String, Object?> : const <String, Object?>{};
+    final text = [p['message'], p['text'], p['title'], p['description']].whereType<String>().where((t) => t.trim().isNotEmpty).firstOrNull;
+    return CartProblem('${p['key']}', text == null || meta['message'] is String ? meta : {...meta, 'message': text});
+  }
+
   final String key;
   final Map<String, Object?> meta;
 }
@@ -105,7 +113,7 @@ class ServerCart {
       problems: [
         for (final p in (d['problems'] as List?) ?? const [])
           if (p is Map && p['key'] is String)
-            CartProblem(p['key']! as String, p['meta'] is Map<String, Object?> ? p['meta']! as Map<String, Object?> : const {}),
+            CartProblem.fromJson(p),
       ],
       unavailable: {
         for (final i in (d['items'] as List?) ?? const [])
@@ -282,9 +290,33 @@ class OrdrCartSync extends Notifier<ServerCart?> {
         },
   ];
 
+  /// Calls that change the server cart run one after another, never side
+  /// by side: otherwise an older answer could land last and bring back a
+  /// stale problem (e.g. an items save answered without the mode just set,
+  /// showing "choose delivery or pickup" until the mode was switched again).
+  Future<void> _tail = Future.value();
+
+  Future<T> _serial<T>(Future<T> Function() job) async {
+    final before = _tail;
+    final done = Completer<void>();
+    _tail = done.future;
+    try {
+      await before;
+      return await job();
+    } finally {
+      done.complete();
+    }
+  }
+
   /// Sends the whole device cart. Errors are kept quiet unless [strict]:
   /// the next change sends it again.
-  Future<void> push({bool strict = false}) async {
+  Future<void> push({bool strict = false}) {
+    _timer?.cancel();
+    return _serial(() => _push(strict: strict));
+  }
+
+  Future<void> _push({bool strict = false}) async {
+    if (!ref.mounted) return;
     _timer?.cancel();
     final api = _api;
     final items = _items();
@@ -312,22 +344,22 @@ class OrdrCartSync extends Notifier<ServerCart?> {
 
   /// Saves checkout choices (`cart/checkout/update`): only the given
   /// fields change, null erases one. Returns the recalculated cart.
-  Future<ServerCart?> update(Map<String, Object?> fields) async {
+  Future<ServerCart?> update(Map<String, Object?> fields) => _serial(() async {
     final api = _api;
     // A save still waiting, or one that failed earlier (the server cart is
     // empty while the device has items): send the cart first.
     final behind = (state?.items.isEmpty ?? true) && _items().isNotEmpty;
-    if ((_timer?.isActive ?? false) || behind) await push();
+    if ((_timer?.isActive ?? false) || behind) await _push();
     _accept(await api.post('cart/checkout/update', body: fields), signedIn: ref.read(authProvider) != null);
     return state;
-  }
+  });
 
   /// Fetches the cart as the server has it now.
-  Future<ServerCart?> refresh() async {
+  Future<ServerCart?> refresh() => _serial(() async {
     final api = _api;
     _accept(await api.get('cart'), signedIn: ref.read(authProvider) != null);
     return state;
-  }
+  });
 
   Future<CartLoyalty?> loyalty() async {
     final api = _api;
@@ -349,7 +381,9 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   /// Places the order from the server cart (`order/create`). A repeated
   /// call for the same cart returns the same order. On success the device
   /// cart is emptied, as the server's is.
-  Future<PlacedOrder> createOrder() async {
+  Future<PlacedOrder> createOrder() => _serial(_createOrder);
+
+  Future<PlacedOrder> _createOrder() async {
     final api = _api;
     // Lines ORDR doesn't know (e.g. a product saved before a menu change)
     // would silently be left out of the order and then wiped with the cart.
@@ -358,7 +392,7 @@ class OrdrCartSync extends Notifier<ServerCart?> {
     }
     // The order is made from the server cart, so it must match the device
     // cart first; if it can't be sent, no order with a stale cart.
-    await push(strict: true);
+    await _push(strict: true);
     Object? json;
     for (var attempt = 0; ; attempt++) {
       try {
@@ -370,11 +404,12 @@ class OrdrCartSync extends Notifier<ServerCart?> {
           await Future<void>.delayed(const Duration(seconds: 2));
           continue;
         }
-        if (e.statusCode == 400) {
+        // Any refusal with a reason (400, 409, 422…): say that reason.
+        if ((e.statusCode ?? 0) >= 400 && (e.statusCode ?? 0) < 500 && !e.isUnauthorized) {
           final problems = [
             for (final p in (e.meta['problems'] as List?) ?? const [])
               if (p is Map && p['key'] is String)
-                CartProblem(p['key']! as String, p['meta'] is Map<String, Object?> ? p['meta']! as Map<String, Object?> : const {}),
+                CartProblem.fromJson(p),
           ];
           throw OrderRefused(problems.isEmpty ? [CartProblem(e.message, e.meta)] : problems);
         }
@@ -396,7 +431,9 @@ class OrdrCartSync extends Notifier<ServerCart?> {
 
   /// "Repeat order": the server cart becomes that order (replacing what was
   /// there) and the device cart follows it. Returns what's no longer sold.
-  Future<List<String>> repeat(String orderId) async {
+  Future<List<String>> repeat(String orderId) => _serial(() => _repeat(orderId));
+
+  Future<List<String>> _repeat(String orderId) async {
     final api = _api;
     final json = await api.post('cart/repeat', body: {'order_id': orderId});
     _accept(json, signedIn: true);
@@ -408,12 +445,16 @@ class OrdrCartSync extends Notifier<ServerCart?> {
     ];
   }
 
-  Future<void> _afterSignIn() async {
+  Future<void> _afterSignIn() => _serial(_afterSignInNow);
+
+  Future<void> _afterSignInNow() async {
+    if (!ref.mounted) return;
     final api = _api;
-    if (!ref.read(cartProvider).isEmpty) return push();
+    if (!ref.read(cartProvider).isEmpty) return _push();
     try {
       // With the guest token still attached, this also moves the guest cart.
       _accept(await api.get('cart'), signedIn: true);
+      if (!ref.mounted) return;
       if (ref.read(cartProvider).isEmpty) await _adopt(state?.items ?? const []);
     } on ApiException {
       return;
@@ -440,6 +481,7 @@ class OrdrCartSync extends Notifier<ServerCart?> {
   }
 
   void _accept(Object? answer, {required bool signedIn}) {
+    if (!ref.mounted) return;
     final d = answer is Map ? answer['data'] : null;
     if (d is Map<String, Object?>) state = ServerCart.fromJson(d);
     // Once a signed-in request went through, the guest cart has moved.
