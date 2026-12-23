@@ -9,7 +9,9 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
+import 'package:qulpynai_mobile/core/geo/geo.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
+import 'package:qulpynai_mobile/data/providers.dart';
 
 import 'support/fake_backend.dart';
 
@@ -49,6 +51,7 @@ void main() {
     'Омская улица, 5': [
       {
         'title': 'Омская улица, 5',
+        'provider': 'yandex',
         'subtitle': 'Алматы, Казахстан',
         'coordinates': [43.311, 76.901],
         'has_house': true,
@@ -63,6 +66,7 @@ void main() {
       if (r.url.path.endsWith('geocode/suggest')) {
         return http.Response.bytes(utf8.encode(jsonEncode({'data': hints[r.url.queryParameters['query']] ?? []})), 200);
       }
+      if (r.url.path.endsWith('/geocode')) return http.Response('{"message":"not found"}', 404);
       return http.Response('{}', 404);
     }),
   );
@@ -106,6 +110,31 @@ void main() {
     expect(find.text('Квартира'), findsOneWidget);
     await shot(tester, '3-picked');
 
+    // Saved with the picked house: its point and the geocoder go to ORDR.
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle();
+    var saved = container.read(addressProvider);
+    expect(saved.location, const GeoPoint(43.311, 76.901));
+    expect(saved.coordinatesSource, 'yandex');
+    await shot(tester, '4-saved');
+
+    // A typed address that isn't found leaves no point and asks for the pin.
+    await tester.tap(find.text('Омская улица, 5'));
+    await tester.pumpAndSettle();
+    await tester.enterText(street, 'Нетакой улицы 1');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Сохранить'));
+    await tester.pumpAndSettle();
+    saved = container.read(addressProvider);
+    expect(saved.location, isNull);
+    expect(find.text('Поставьте метку на дом'), findsOneWidget);
+    await shot(tester, '5-pin-needed');
+
+    await tester.tap(find.text('Нетакой улицы 1'));
+    await tester.pumpAndSettle();
     // Every field has its «x»: wipe the street.
     await tester.tap(find.byTooltip('Стереть').first);
     await tester.pump();

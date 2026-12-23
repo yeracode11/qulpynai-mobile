@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/geo/geo.dart';
 import '../../core/maps/location.dart';
 import '../../core/maps/qmap.dart';
 import '../../core/theme/app_colors.dart';
@@ -31,60 +30,60 @@ class AddressMapScreen extends ConsumerStatefulWidget {
 
 class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
   final _map = QMapController();
-  GeoPoint? _point;
+
+  /// The camera's centre, once the map has stopped.
+  GeoPoint? _center;
   bool _moving = false;
 
-  /// Whether the pin left the point saved with the street address.
+  /// The pin was moved by hand and the street under it has no house.
   bool _moved = false;
 
+  /// Why the customer must place the pin: the text found only a street,
+  /// or nothing. Null when no such search was made.
+  String? _pinReason;
+
+  OrdrGeocoder get _geocoder => OrdrGeocoder(ref.read(apiClientProvider), cityId: ref.read(cityIdProvider));
+
   Future<void> _editAddress(Address current) async {
-    final updated = await showModalBottomSheet<Address>(
+    final result = await showModalBottomSheet<_FormResult>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: AppColors.white,
-      builder: (_) => _AddressForm(
-        initial: current,
-        geocoder: OrdrGeocoder(ref.read(apiClientProvider)),
-        near: _point ?? current.location ?? GeoPoint.almaty,
-      ),
+      builder: (_) => _AddressForm(initial: current, geocoder: _geocoder, near: _center ?? current.location ?? GeoPoint.almaty),
     );
-    if (updated == null || !mounted) return;
-    // A picked or found address moves the pin there; otherwise the pin stays.
-    final found = updated.location;
-    ref
-        .read(addressProvider.notifier)
-        .set(
-          Address(
-            street: updated.street,
-            apartment: updated.apartment,
-            floor: updated.floor,
-            entrance: updated.entrance,
-            intercom: updated.intercom,
-            comment: updated.comment,
-            location: found ?? _point ?? current.location,
-          ),
-        );
+    if (result == null || !mounted) return;
+    final l10n = context.l10n;
+    final address = result.address;
+    ref.read(addressProvider.notifier).set(address);
     setState(() {
       _moved = false;
-      if (found != null) _point = found;
+      _pinReason = address.location != null
+          ? null
+          : result.lookAt != null
+          ? l10n.pinStreetOnly
+          : l10n.pinNotFound;
     });
-    if (found != null && _map.isLive) await _map.moveTo(found, zoom: 17);
+    // A found house moves the pin there; a street alone only shows where
+    // to look, the point stays unset until the customer places the pin.
+    if ((address.location ?? result.lookAt) case final p? when _map.isLive) await _map.moveTo(p, zoom: 17);
   }
 
-  /// Names the street under the pin (`geocode/reverse`). When
-  /// the house is found the address is taken as is; otherwise the "check
-  /// the street" hint stays so the customer adds the number.
-  Future<void> _lookUp(GeoPoint p, Address current) async {
-    final api = ref.read(apiClientProvider);
+  /// The customer moved the map: the pin is the delivery point now, and
+  /// the street under it fills the address (`geocode/reverse`). Without a
+  /// house there, the "check the street" hint asks for the number.
+  Future<void> _placed(GeoPoint p) async {
+    final current = ref.read(addressProvider);
+    ref.read(addressProvider.notifier).set(current.at(p, source: Address.manualSource));
+    setState(() => _pinReason = null);
     final ({String address, bool hasHouse})? found;
     try {
-      found = await OrdrGeocoder(api).reverse(p);
+      found = await _geocoder.reverse(p);
     } on ApiException {
       return;
     }
-    if (found == null || !mounted || _point != p) return;
-    ref.read(addressProvider.notifier).set(current.copyWith(street: LocalizedText.same(found.address), location: p));
+    if (found == null || !mounted || ref.read(addressProvider).location != p) return;
+    ref.read(addressProvider.notifier).set(ref.read(addressProvider).copyWith(street: LocalizedText.same(found.address)));
     setState(() => _moved = !found!.hasHouse);
   }
 
@@ -92,20 +91,9 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
     final me = await locateMe(context);
     if (me == null || !mounted) return;
     unawaited(_map.showUser());
-    if (_map.isLive) {
-      await _map.moveTo(me, zoom: 16);
-    } else {
-      setState(() {
-        _point = me;
-        _moved = true;
-      });
-    }
-  }
-
-  Future<void> _confirm(Address address, GeoPoint point) async {
-    final router = GoRouter.of(context);
-    ref.read(addressProvider.notifier).set(address.copyWith(location: point));
-    router.pop();
+    if (_map.isLive) await _map.moveTo(me, zoom: 16);
+    // Where the customer stands is a place they chose themselves.
+    if (mounted) await _placed(me);
   }
 
   @override
@@ -114,10 +102,12 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
     final Address? address = ref.watch(addressProvider);
     // The zones are the site's snapshot; ORDR still checks at checkout.
     final zones = ref.watch(deliveryZonesProvider).value ?? const <DeliveryZone>[];
+    // The map opens on the saved point or the city centre, but only a
+    // found house or a pin the customer placed is sent to ORDR.
     final start = address?.location ?? GeoPoint.almaty;
-    final point = _point ?? start;
-    final zone = zones.where((z) => z.contains(point)).firstOrNull;
-    final outside = zones.isNotEmpty && zone == null;
+    final point = address?.location;
+    final zone = point == null ? null : zones.where((z) => z.contains(point)).firstOrNull;
+    final outside = point != null && zones.isNotEmpty && zone == null;
     return Scaffold(
       body: Stack(
         children: [
@@ -130,13 +120,12 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                     zones: zones,
                     controller: _map,
                     onCameraMove: () => setState(() => _moving = true),
-                    onCameraIdle: (p) {
+                    onCameraIdle: (p, byUser) {
                       setState(() {
                         _moving = false;
-                        _point = p;
-                        _moved = address.location == null || distanceKm(p, address.location!) > .03;
+                        _center = p;
                       });
-                      if (_moved) unawaited(_lookUp(p, address));
+                      if (byUser) unawaited(_placed(p));
                     },
                     fallback: const _FallbackMap(),
                   ),
@@ -229,7 +218,9 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                           ),
                         ),
                         _AddressField(address: address, moved: _moved, onTap: address == null ? null : () => _editAddress(address)),
-                        if (outside)
+                        if (address != null && point == null)
+                          _ZoneNote(ok: false, title: l10n.pinNeeded, body: _pinReason ?? l10n.pinNeededHint)
+                        else if (outside)
                           _ZoneNote(ok: false, title: l10n.outOfZone, body: l10n.outOfZoneHint)
                         else if (zone != null)
                           _ZoneNote(
@@ -242,7 +233,7 @@ class _AddressMapScreenState extends ConsumerState<AddressMapScreen> {
                           ),
                         PillButton(
                           label: l10n.confirmAddress,
-                          onPressed: address == null || outside || address.street.ru.trim().isEmpty ? null : () => _confirm(address, point),
+                          onPressed: address == null || point == null || outside || address.street.ru.trim().isEmpty ? null : context.pop,
                         ),
                       ],
                     ),
@@ -504,28 +495,30 @@ class _AddressFormState extends State<_AddressForm> {
     if (hint.hasHouse) _apartmentFocus.requestFocus();
   }
 
-  /// Where the typed address is: the tapped hint when it names the house,
-  /// otherwise whatever the geocoder finds for the text, then the tapped
-  /// street. Null keeps the pin where it is.
-  Future<GeoPoint?> _locate() async {
-    final text = _street.text.trim();
+  /// The delivery point for the street text, as ORDR asked (2026-12-23):
+  /// a picked hint that names the house; else the geocoder's answer for the
+  /// text when it found a house. A street alone or nothing found leaves no
+  /// point, and [lookAt] tells the map where to show the customer to place
+  /// the pin. An unchanged street keeps the point it had.
+  Future<_FormResult> _result(Address address) async {
+    final text = address.street.ru;
+    final initial = widget.initial;
+    if (text == initial.street.ru.trim()) return _FormResult(address.at(initial.location, source: initial.coordinatesSource));
     final picked = _picked;
-    if (picked != null && picked.hasHouse && text == picked.title) return picked.point;
-    if (!_typed) return null;
+    if (picked != null && picked.hasHouse && text == picked.title) return _FormResult(address.at(picked.point, source: picked.provider));
+    AddressSuggestion? found;
     try {
-      final found = await widget.geocoder.search(text, near: widget.near);
-      if (found != null) return found.point;
+      found = await widget.geocoder.search(text);
     } on ApiException {
-      // Not found or offline: fall back to the street, or leave the pin.
+      // Offline or refused: the customer places the pin.
     }
-    return picked?.point;
+    if (found != null && found.hasHouse) return _FormResult(address.at(found.point, source: found.provider));
+    return _FormResult(address.at(null), lookAt: found?.point ?? picked?.point);
   }
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final point = await _locate();
-    if (!mounted) return;
-    Navigator.of(context).pop(
+    final result = await _result(
       Address(
         street: LocalizedText.same(_street.text.trim().replaceFirst(RegExp(r',\s*$'), '')),
         apartment: _apartment.text.trim(),
@@ -533,9 +526,10 @@ class _AddressFormState extends State<_AddressForm> {
         entrance: _entrance.text.trim(),
         intercom: _intercom.text.trim(),
         comment: _comment.text.trim(),
-        location: point,
       ),
     );
+    if (!mounted) return;
+    Navigator.of(context).pop(result);
   }
 
   @override
@@ -722,6 +716,15 @@ class _SearchResults extends StatelessWidget {
     }
     return Padding(padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8), child: child);
   }
+}
+
+/// What the address sheet gives back: the address (with its point when
+/// one was found) and, without a point, where the street is on the map.
+class _FormResult {
+  const _FormResult(this.address, {this.lookAt});
+
+  final Address address;
+  final GeoPoint? lookAt;
 }
 
 /// Address hints under the street field; a tap fills the field.

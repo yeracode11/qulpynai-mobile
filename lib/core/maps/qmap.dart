@@ -136,8 +136,10 @@ class QMap extends ConsumerStatefulWidget {
   /// Called once when the camera starts moving after being still.
   final VoidCallback? onCameraMove;
 
-  /// Called with the camera's centre when it stops.
-  final ValueChanged<GeoPoint>? onCameraIdle;
+  /// Called with the camera's centre when it stops; `byUser` is true when
+  /// the customer moved the map by hand (false for the start position and
+  /// for [QMapController.moveTo]).
+  final void Function(GeoPoint center, bool byUser)? onCameraIdle;
 
   @override
   ConsumerState<QMap> createState() => _QMapState();
@@ -147,6 +149,9 @@ class _QMapState extends ConsumerState<QMap> {
   /// Camera events before the first positioning are the map's default world
   /// view, not the customer moving it, so they're ignored.
   bool _ready = false;
+
+  /// A finger moved the camera since it last stopped.
+  bool _byGesture = false;
   bool _moving = false;
 
   /// Whether the native map view exists. It is only created while the map
@@ -297,13 +302,16 @@ class _QMapState extends ConsumerState<QMap> {
       },
       onCameraPositionChanged: (position, reason, finished) {
         if (!_ready) return;
+        if (reason == ym.CameraUpdateReason.gestures) _byGesture = true;
         if (!finished) {
           if (!_moving) onCameraMove?.call();
           _moving = true;
           return;
         }
         _moving = false;
-        onCameraIdle?.call(GeoPoint(position.target.latitude, position.target.longitude));
+        final byUser = _byGesture;
+        _byGesture = false;
+        onCameraIdle?.call(GeoPoint(position.target.latitude, position.target.longitude), byUser);
       },
     );
   }

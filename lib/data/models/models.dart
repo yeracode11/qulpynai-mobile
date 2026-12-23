@@ -561,7 +561,8 @@ class BonusCard {
   bool get scannable => showCode && !frozen && number.isNotEmpty;
 
   /// Number in groups of four, for the caption under the code.
-  String get grouped => [for (var i = 0; i < number.length; i += 4) number.substring(i, i + 4 > number.length ? number.length : i + 4)].join(' ');
+  String get grouped =>
+      [for (var i = 0; i < number.length; i += 4) number.substring(i, i + 4 > number.length ? number.length : i + 4)].join(' ');
 }
 
 /// Fields the customer changed on the edit screen; null means unchanged.
@@ -613,6 +614,7 @@ class Address {
     required this.apartment,
     required this.floor,
     this.location,
+    this.coordinatesSource,
     this.entrance = '',
     this.intercom = '',
     this.comment = '',
@@ -627,18 +629,56 @@ class Address {
   /// For the courier about this address (gate, landmark), not the order.
   final String comment;
 
-  Address copyWith({LocalizedText? street, GeoPoint? location}) => Address(
+  Address copyWith({LocalizedText? street}) => Address(
     street: street ?? this.street,
     apartment: apartment,
     floor: floor,
     entrance: entrance,
     intercom: intercom,
     comment: comment,
-    location: location ?? this.location,
+    location: location,
+    coordinatesSource: coordinatesSource,
   );
 
-  /// Point picked on the map; null until the customer picks one.
+  /// The same address delivered to [point], found by [source]; a null
+  /// point clears both (the customer still has to place the pin).
+  Address at(GeoPoint? point, {String? source}) => Address(
+    street: street,
+    apartment: apartment,
+    floor: floor,
+    entrance: entrance,
+    intercom: intercom,
+    comment: comment,
+    location: point,
+    coordinatesSource: point == null ? null : source,
+  );
+
+  /// Where the courier goes: a house the geocoder found or the pin the
+  /// customer placed. Null until then; never the map's start point.
   final GeoPoint? location;
+
+  /// How [location] was found, sent to ORDR as `coordinates_source`: the
+  /// geocoder's `provider`, or [manualSource] for a pin the customer
+  /// placed. Null for addresses saved before this was recorded.
+  final String? coordinatesSource;
+
+  static const manualSource = 'manual';
+
+  /// Fields for ORDR's cart (`cart/checkout/update`); empty without a point.
+  Map<String, Object?> toOrdrFields() {
+    final p = location;
+    if (p == null) return const {};
+    return {
+      'coordinates': [p.lat, p.lng],
+      'coordinates_source': ?coordinatesSource,
+      'address': street.ru,
+      'apartment': apartment,
+      'floor': floor,
+      'entrance': entrance,
+      'intercom': intercom,
+      'address_comment': comment,
+    };
+  }
 
   /// Nothing entered yet.
   bool get isEmpty => street.ru.trim().isEmpty && location == null;
@@ -651,6 +691,7 @@ class Address {
     'intercom': intercom,
     'comment': comment,
     if (location case final p?) 'location': [p.lat, p.lng],
+    'coordinates_source': ?coordinatesSource,
   };
 
   /// Null for a malformed entry.
@@ -659,6 +700,13 @@ class Address {
     final street = json['street'];
     if (street is! Map || street['ru'] is! String) return null;
     final loc = json['location'];
+    final source = json['coordinates_source'] is String ? json['coordinates_source'] as String : null;
+    var location = loc is List && loc.length == 2 && loc[0] is num && loc[1] is num
+        ? GeoPoint((loc[0] as num).toDouble(), (loc[1] as num).toDouble())
+        : null;
+    // Builds before 2026-12-23 saved the map's start point when the pin
+    // was never moved; that isn't the customer's address (ORDR, Ilya).
+    if (source == null && location == GeoPoint.almaty) location = null;
     return Address(
       street: LocalizedText(street['ru'] as String, street['kk'] is String ? street['kk'] as String : street['ru'] as String),
       apartment: json['apartment'] is String ? json['apartment'] as String : '',
@@ -666,9 +714,8 @@ class Address {
       entrance: json['entrance'] is String ? json['entrance'] as String : '',
       intercom: json['intercom'] is String ? json['intercom'] as String : '',
       comment: json['comment'] is String ? json['comment'] as String : '',
-      location: loc is List && loc.length == 2 && loc[0] is num && loc[1] is num
-          ? GeoPoint((loc[0] as num).toDouble(), (loc[1] as num).toDouble())
-          : null,
+      location: location,
+      coordinatesSource: location == null ? null : source,
     );
   }
 }

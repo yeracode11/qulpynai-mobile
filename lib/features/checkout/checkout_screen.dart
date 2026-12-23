@@ -172,18 +172,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (atStore) {
       if (int.tryParse(store?.id ?? '') case final id?) fields['terminal_id'] = id;
     } else {
-      final address = ref.read(addressProvider);
-      if (address.location case final p?) {
-        fields.addAll({
-          'coordinates': [p.lat, p.lng],
-          'address': address.street.ru,
-          'apartment': address.apartment,
-          'floor': address.floor,
-          'entrance': address.entrance,
-          'intercom': address.intercom,
-          'address_comment': address.comment,
-        });
-      }
+      fields.addAll(ref.read(addressProvider).toOrdrFields());
     }
     try {
       await _sync.update(fields);

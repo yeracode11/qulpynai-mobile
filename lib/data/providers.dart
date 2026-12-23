@@ -106,6 +106,7 @@ void _reloadWhenStale(Ref ref) {
     if (shown && wasShown == false && DateTime.now().difference(loadedAt) > bannersMaxAge) ref.invalidateSelf();
   });
 }
+
 final hitsProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).hits());
 final upsellProvider = FutureProvider<List<Product>>((ref) => ref.watch(catalogRepositoryProvider).upsell());
 final productsProvider = FutureProvider.family<List<Product>, String?>(
@@ -271,18 +272,9 @@ final fulfilmentSyncProvider = Provider<void>((ref) {
       if (id == null) return;
       fields['terminal_id'] = id;
     } else {
-      final a = ref.read(addressProvider);
-      final p = a.location;
-      if (p == null) return;
-      fields.addAll({
-        'coordinates': [p.lat, p.lng],
-        'address': a.street.ru,
-        'apartment': a.apartment,
-        'floor': a.floor,
-        'entrance': a.entrance,
-        'intercom': a.intercom,
-        'address_comment': a.comment,
-      });
+      final address = ref.read(addressProvider).toOrdrFields();
+      if (address.isEmpty) return;
+      fields.addAll(address);
     }
     final signature = jsonEncode(fields);
     if (signature == sent) return;
