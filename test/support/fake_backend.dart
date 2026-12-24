@@ -31,7 +31,7 @@ ApiClient offlineApiClient() => ApiClient(
 /// the demo customer's session (the profile and bonus card need one);
 /// [profile] replaces the demo customer's profile; [api] answers the
 /// requests that still go to ORDR (offline by default).
-List<Override> fakeBackend({bool signedIn = false, ProfileRepository? profile, ApiClient? api}) => [
+List<Override> fakeBackend({List<Promo>? promos, bool signedIn = false, ProfileRepository? profile, ApiClient? api}) => [
   if (signedIn) initialSessionProvider.overrideWithValue(const AuthSession(token: 'test', phone: '+77071234567')),
   apiClientProvider.overrideWithValue(api ?? offlineApiClient()),
   catalogRepositoryProvider.overrideWithValue(const MockCatalogRepository()),
@@ -42,7 +42,7 @@ List<Override> fakeBackend({bool signedIn = false, ProfileRepository? profile, A
   siteContentProvider.overrideWithValue(
     SiteContentRepository('https://site.test/', httpClient: MockClient((_) async => http.Response('[]', 200))),
   ),
-  promosProvider.overrideWith((ref) async => MockData.promos),
+  promosProvider.overrideWith((ref) async => promos ?? MockData.promos),
   promoStripProvider.overrideWith((ref) async => MockData.promoStrip),
   citiesProvider.overrideWith((ref) async => const <City>[]),
 ];

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -93,7 +94,14 @@ class _HomeBento extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     // Full-height story banner; the sheet with the tiles peeks in below it.
-    final heroHeight = MediaQuery.sizeOf(context).height * .72;
+    final screen = MediaQuery.sizeOf(context);
+    final heroHeight = screen.height * .72;
+    final logoBottom = PromoCarousel.logoBottom(
+      ref.watch(promosProvider).value ?? const [],
+      Size(screen.width, heroHeight),
+    );
+    // Under the status bar, and under the logo in the banner videos.
+    final headerTop = math.max(MediaQuery.paddingOf(context).top + 6, logoBottom + 8);
     return Scaffold(
       body: PullToRefresh(
         onRefresh: () => refreshCatalog(ref),
@@ -105,8 +113,9 @@ class _HomeBento extends ConsumerWidget {
               // Promo stories.
               PromoCarousel(height: heroHeight),
               SafeArea(
+                top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                  padding: EdgeInsets.fromLTRB(16, headerTop, 16, 0),
                   child: Row(
                     spacing: 10,
                     children: const [

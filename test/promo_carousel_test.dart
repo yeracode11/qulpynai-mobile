@@ -4,13 +4,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
 
+import 'package:qulpynai_mobile/core/widgets/banner_media.dart';
+import 'package:qulpynai_mobile/core/widgets/lang_switch.dart';
+import 'package:qulpynai_mobile/data/models/models.dart';
+
 import 'support/fake_backend.dart';
 
-Future<ProviderContainer> _openHome(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(390, 844);
+Future<ProviderContainer> _openHome(WidgetTester tester, {List<Promo>? promos, Size size = const Size(390, 844), double notch = 0}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
+  tester.view.padding = FakeViewPadding(top: notch);
   addTearDown(tester.view.reset);
-  final container = ProviderContainer(overrides: fakeBackend());
+  final container = ProviderContainer(overrides: fakeBackend(promos: promos));
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
   appRouter.go('/home');
@@ -53,5 +58,28 @@ void main() {
     expect(MockData.promos[1].link, '/menu/category/18');
     expect(find.text('Пицца'), findsWidgets);
     expect(find.text('Пицца «Пепперони»'), findsOneWidget);
+  });
+
+  // The logo is part of the video: 8.6%–13.3% of a 9:16 frame's height.
+  for (final (name, size, notch) in [
+    ('iPhone SE', const Size(375, 667), 20.0),
+    ('iPhone 14', const Size(390, 844), 47.0),
+    ('iPhone 14 Plus', const Size(428, 926), 47.0),
+    ('iPhone 15', const Size(393, 852), 59.0),
+  ]) {
+    testWidgets('logo in a banner video is clear of the notch and the header on $name', (tester) async {
+      const video = Promo(id: 'v', title: LocalizedText('Торт', 'Торт'), image: '', video: 'https://example.com/v.mp4');
+      await _openHome(tester, promos: const [video], size: size, notch: notch);
+      final media = find.descendant(of: find.byType(PageView), matching: find.byType(BannerMedia));
+      expect(tester.widget<BannerMedia>(media).alignment, Alignment.topCenter);
+      final videoHeight = size.width * 16 / 9;
+      expect(videoHeight * .086, greaterThanOrEqualTo(notch));
+      expect(tester.getTopLeft(find.byType(LangBadge)).dy, greaterThan(videoHeight * .133));
+    });
+  }
+
+  testWidgets('header stays right under the status bar when banners are pictures', (tester) async {
+    await _openHome(tester, notch: 47);
+    expect(tester.getTopLeft(find.byType(LangBadge)).dy, 53);
   });
 }

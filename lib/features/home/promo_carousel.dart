@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,19 @@ class PromoCarousel extends ConsumerStatefulWidget {
   final double textBottomInset;
 
   static const slideDuration = Duration(seconds: 5);
+
+  /// The banner videos (9:16) have the Qulpynai logo drawn into the picture,
+  /// from 8.6% to 13.3% of its height. They are shown from their top edge, so
+  /// that the logo comes out under the iPhone notch and isn't cropped into it.
+  static const _videoAspect = 9 / 16;
+  static const _videoLogoBottom = .133;
+
+  /// Where the logo in the videos ends on a banner of [size]; the header
+  /// buttons go below it. 0 when none of [promos] has a video.
+  static double logoBottom(List<Promo> promos, Size size) {
+    if (!promos.any((p) => p.video != null)) return 0;
+    return math.max(size.width / _videoAspect, size.height) * _videoLogoBottom;
+  }
 
   @override
   ConsumerState<PromoCarousel> createState() => _PromoCarouselState();
@@ -173,7 +187,7 @@ class _SlideState extends State<_Slide> with AutomaticKeepAliveClientMixin {
                   image: promo.image,
                   video: promo.video,
                   active: widget.active,
-                  alignment: Alignment(0, promo.imageAlignment),
+                  alignment: promo.video != null ? Alignment.topCenter : Alignment(0, promo.imageAlignment),
                 ),
               ),
             ),
