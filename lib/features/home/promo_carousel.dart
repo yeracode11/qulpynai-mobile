@@ -86,6 +86,7 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
+    final videos = ref.watch(bannerVideosAllowedProvider);
     final promos = ref.watch(promosProvider).value ?? const <Promo>[];
     if (promos.length != _count) {
       _count = promos.length;
@@ -119,6 +120,7 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
               itemBuilder: (context, i) => _Slide(
                 key: ValueKey(promos[i].id),
                 promo: promos[i],
+                video: videos ? promos[i].video : null,
                 active: i == _index,
                 onTap: promos[i].link == null ? null : () => openPromoLink(context, promos[i].link!),
               ),
@@ -153,9 +155,12 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
 /// One banner. Slides stay alive when swiped away, so coming back doesn't
 /// load the video again; only the current slide plays.
 class _Slide extends StatefulWidget {
-  const _Slide({super.key, required this.promo, required this.active, required this.onTap});
+  const _Slide({super.key, required this.promo, required this.video, required this.active, required this.onTap});
 
   final Promo promo;
+
+  /// The promo's video, or null while the menu is still loading.
+  final String? video;
   final bool active;
   final VoidCallback? onTap;
 
@@ -185,7 +190,7 @@ class _SlideState extends State<_Slide> with AutomaticKeepAliveClientMixin {
               child: RepaintBoundary(
                 child: BannerMedia(
                   image: promo.image,
-                  video: promo.video,
+                  video: widget.video,
                   active: widget.active,
                   alignment: promo.video != null ? Alignment.topCenter : Alignment(0, promo.imageAlignment),
                 ),

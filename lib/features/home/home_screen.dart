@@ -152,6 +152,7 @@ class _HomeBento extends ConsumerWidget {
                     const SizedBox(height: 12),
                     AsyncView(
                       value: ref.watch(hitsProvider),
+                      onRetry: () => ref.invalidate(hitsProvider),
                       loadingHeight: 260,
                       builder: (hits) => _ProductShelf(products: hits, from: ProductList.hits),
                     ),
@@ -306,7 +307,11 @@ class _PromoStrip extends ConsumerWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  BannerMedia(image: promo.image, video: promo.video, alignment: Alignment(0, promo.imageAlignment)),
+                  BannerMedia(
+                    image: promo.image,
+                    video: ref.watch(bannerVideosAllowedProvider) ? promo.video : null,
+                    alignment: Alignment(0, promo.imageAlignment),
+                  ),
                   if (link != null) InkWell(onTap: () => openPromoLink(context, link, switchTab: true)),
                 ],
               ),
@@ -430,6 +435,7 @@ class _HomeCatalog extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
               child: AsyncView(
                 value: ref.watch(categoriesProvider),
+                onRetry: () => ref.invalidate(categoriesProvider),
                 builder: (c) => CategoryGrid(categories: c),
               ),
             ),
@@ -643,6 +649,7 @@ class _HomeEditorialState extends ConsumerState<_HomeEditorial> {
               height: 230,
               child: AsyncView(
                 value: ref.watch(productsProvider(selectedCategory)),
+                onRetry: () => ref.invalidate(productsProvider(selectedCategory)),
                 builder: (products) => ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),

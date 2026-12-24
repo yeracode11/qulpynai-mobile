@@ -94,6 +94,32 @@ final promoStripProvider = FutureProvider<Promo?>((ref) async {
   return (await ref.watch(siteContentProvider).banners(placement: 'strip')).firstOrNull;
 });
 
+/// Longest wait for the menu before banner videos start anyway, so a
+/// broken menu doesn't leave a video-only banner empty for good.
+const bannerVideosMaxWait = Duration(minutes: 1);
+
+/// Whether banner videos may load: only once the menu is in. The videos
+/// are tens of megabytes, and on a slow connection they would take it from
+/// the menu, whose request gives up after 20 s. Stays true afterwards, so
+/// reloading the menu doesn't stop a playing video.
+class BannerVideosAllowed extends Notifier<bool> {
+  @override
+  bool build() {
+    if (ref.read(categoriesProvider).hasValue) return true;
+    final timer = Timer(bannerVideosMaxWait, () => state = true);
+    ref
+      ..onDispose(timer.cancel)
+      ..listen(categoriesProvider, (_, menu) {
+        if (!menu.hasValue) return;
+        timer.cancel();
+        state = true;
+      });
+    return false;
+  }
+}
+
+final bannerVideosAllowedProvider = NotifierProvider<BannerVideosAllowed, bool>(BannerVideosAllowed.new);
+
 /// How long banners loaded from the site stay in memory. Their picture and
 /// video links are signed and stop working after a while, and the admin may
 /// have changed the banners, so a customer coming back to the app after

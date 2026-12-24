@@ -30,11 +30,19 @@ ApiClient offlineApiClient() => ApiClient(
 /// Overrides that run the app on the fakes below; [signedIn] starts with
 /// the demo customer's session (the profile and bonus card need one);
 /// [profile] replaces the demo customer's profile; [api] answers the
-/// requests that still go to ORDR (offline by default).
-List<Override> fakeBackend({List<Promo>? promos, bool signedIn = false, ProfileRepository? profile, ApiClient? api}) => [
+/// requests that still go to ORDR (offline by default); [catalog] replaces
+/// the menu, [promos] and [strip] the banners on Home.
+List<Override> fakeBackend({
+  List<Promo>? promos,
+  Promo? strip,
+  bool signedIn = false,
+  ProfileRepository? profile,
+  ApiClient? api,
+  CatalogRepository? catalog,
+}) => [
   if (signedIn) initialSessionProvider.overrideWithValue(const AuthSession(token: 'test', phone: '+77071234567')),
   apiClientProvider.overrideWithValue(api ?? offlineApiClient()),
-  catalogRepositoryProvider.overrideWithValue(const MockCatalogRepository()),
+  catalogRepositoryProvider.overrideWithValue(catalog ?? const MockCatalogRepository()),
   storesRepositoryProvider.overrideWithValue(const MockStoresRepository()),
   ordersRepositoryProvider.overrideWithValue(const MockOrdersRepository()),
   authRepositoryProvider.overrideWithValue(const MockAuthRepository()),
@@ -43,7 +51,7 @@ List<Override> fakeBackend({List<Promo>? promos, bool signedIn = false, ProfileR
     SiteContentRepository('https://site.test/', httpClient: MockClient((_) async => http.Response('[]', 200))),
   ),
   promosProvider.overrideWith((ref) async => promos ?? MockData.promos),
-  promoStripProvider.overrideWith((ref) async => MockData.promoStrip),
+  promoStripProvider.overrideWith((ref) async => strip ?? MockData.promoStrip),
   citiesProvider.overrideWith((ref) async => const <City>[]),
 ];
 
