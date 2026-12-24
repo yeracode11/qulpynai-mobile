@@ -37,26 +37,27 @@ Future<void> _pumpHome(WidgetTester tester, CatalogRepository catalog) async {
   await tester.pump(const Duration(milliseconds: 500));
 }
 
-List<String?> _videos(WidgetTester tester) =>
-    [for (final b in tester.widgetList<BannerMedia>(find.byType(BannerMedia, skipOffstage: false))) b.video];
+/// Whether each banner on Home may download its video.
+List<bool> _downloads(WidgetTester tester) =>
+    [for (final b in tester.widgetList<BannerMedia>(find.byType(BannerMedia, skipOffstage: false))) b.download];
 
 void main() {
   testWidgets('banner videos wait for the menu', (tester) async {
     final catalog = _Catalog();
     await _pumpHome(tester, catalog);
-    expect(_videos(tester), [null, null]);
+    expect(_downloads(tester), [false, false]);
 
     catalog.menu.complete();
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump();
-    expect(_videos(tester), [_video, _video]);
+    expect(_downloads(tester), [true, true]);
   });
 
   testWidgets('without a menu the videos start after a minute', (tester) async {
     await _pumpHome(tester, _Catalog());
     await tester.pump(bannerVideosMaxWait);
     await tester.pump();
-    expect(_videos(tester), [_video, _video]);
+    expect(_downloads(tester), [true, true]);
   });
 
   testWidgets('a failed menu on Home can be loaded again', (tester) async {

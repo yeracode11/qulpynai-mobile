@@ -20,7 +20,7 @@ import 'visuals.dart';
 /// on return: an iPhone player kept across the background can come back
 /// with an empty picture, which left the whole banner blank.
 class BannerMedia extends StatefulWidget {
-  const BannerMedia({super.key, required this.image, this.video, this.alignment = Alignment.center, this.active = true});
+  const BannerMedia({super.key, required this.image, this.video, this.alignment = Alignment.center, this.active = true, this.download = true, this.onSettled});
 
   /// Asset path or URL; empty when the banner has only a video.
   final String image;
@@ -31,6 +31,13 @@ class BannerMedia extends StatefulWidget {
 
   /// Whether this banner is the one on screen; others hold their frame.
   final bool active;
+
+  /// Whether the video may be downloaded now. A video already on the phone
+  /// plays either way.
+  final bool download;
+
+  /// Called when the video is ready to play, or has turned out unplayable.
+  final VoidCallback? onSettled;
 
   @override
   State<BannerMedia> createState() => _BannerMediaState();
@@ -66,8 +73,9 @@ class _BannerMediaState extends State<BannerMedia> {
       _drop();
       _load();
       if (mounted) setState(() {});
-    } else if (old.active != widget.active) {
-      _sync();
+    } else {
+      if (!old.download && widget.download && _video == null) _load();
+      if (old.active != widget.active) _sync();
     }
   }
 
@@ -93,8 +101,13 @@ class _BannerMediaState extends State<BannerMedia> {
   }
 
   Future<void> _open(Uri url, int generation) async {
-    final file = await BannerVideoCache.file(url);
+    var file = await BannerVideoCache.cached(url);
     if (!mounted || generation != _generation) return;
+    if (file == null) {
+      if (!widget.download) return; // didUpdateWidget comes back once allowed
+      file = await BannerVideoCache.file(url);
+      if (!mounted || generation != _generation) return;
+    }
     final options = VideoPlayerOptions(mixWithOthers: true);
     final video = file != null
         ? VideoPlayerController.file(file, videoPlayerOptions: options)
@@ -112,14 +125,17 @@ class _BannerMediaState extends State<BannerMedia> {
     } on Object {
       // No plugin (tests), no network or a format the phone can't play:
       // the picture stays.
+      if (mounted && video == _video) widget.onSettled?.call();
       return;
     }
     if (!mounted || video != _video) return;
     // A player that reports no picture size would draw nothing over the
     // picture; keep the picture instead.
-    if (video.value.size.isEmpty) return;
-    setState(() => _ready = true);
-    _sync();
+    if (!video.value.size.isEmpty) {
+      setState(() => _ready = true);
+      _sync();
+    }
+    widget.onSettled?.call();
   }
 
   /// Plays only while visible and motion is allowed.

@@ -309,7 +309,8 @@ class _PromoStrip extends ConsumerWidget {
                 children: [
                   BannerMedia(
                     image: promo.image,
-                    video: ref.watch(bannerVideosAllowedProvider) ? promo.video : null,
+                    video: promo.video,
+                    download: ref.watch(bannerVideosAllowedProvider),
                     alignment: Alignment(0, promo.imageAlignment),
                   ),
                   if (link != null) InkWell(onTap: () => openPromoLink(context, link, switchTab: true)),

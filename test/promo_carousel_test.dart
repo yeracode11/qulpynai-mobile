@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,15 +9,21 @@ import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/widgets/banner_media.dart';
 import 'package:qulpynai_mobile/core/widgets/lang_switch.dart';
 import 'package:qulpynai_mobile/data/models/models.dart';
+import 'package:qulpynai_mobile/data/repositories/repositories.dart';
 
 import 'support/fake_backend.dart';
 
-Future<ProviderContainer> _openHome(WidgetTester tester, {List<Promo>? promos, Size size = const Size(390, 844), double notch = 0}) async {
+class _NoMenu extends MockCatalogRepository {
+  @override
+  Future<List<Category>> categories() => Completer<List<Category>>().future;
+}
+
+Future<ProviderContainer> _openHome(WidgetTester tester, {List<Promo>? promos, CatalogRepository? catalog, Size size = const Size(390, 844), double notch = 0}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.view.padding = FakeViewPadding(top: notch);
   addTearDown(tester.view.reset);
-  final container = ProviderContainer(overrides: fakeBackend(promos: promos));
+  final container = ProviderContainer(overrides: fakeBackend(promos: promos, catalog: catalog));
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
   appRouter.go('/home');
@@ -58,6 +66,17 @@ void main() {
     expect(MockData.promos[1].link, '/menu/category/18');
     expect(find.text('Пицца'), findsWidgets);
     expect(find.text('Пицца «Пепперони»'), findsOneWidget);
+  });
+
+  testWidgets('a slide waits for its video before moving on', (tester) async {
+    const a = Promo(id: 'a', title: LocalizedText('Первый', 'Первый'), image: '', video: 'https://example.com/a.mp4');
+    const b = Promo(id: 'b', title: LocalizedText('Второй', 'Второй'), image: 'assets/images/product1.png');
+    // A menu that never comes keeps the video from downloading.
+    await _openHome(tester, promos: const [a, b], catalog: _NoMenu());
+    await _frames(tester, const Duration(seconds: 14));
+    expect(find.text('Первый'), findsOneWidget);
+    await _frames(tester, const Duration(seconds: 7));
+    expect(find.text('Второй'), findsOneWidget);
   });
 
   // The logo is part of the video: 8.6%–13.3% of a 9:16 frame's height.

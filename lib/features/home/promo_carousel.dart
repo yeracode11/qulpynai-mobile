@@ -11,6 +11,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/utils/l10n.dart';
 import '../../core/utils/launch.dart';
 import '../../core/widgets/banner_media.dart';
+import '../../core/widgets/banner_video_cache.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 
@@ -29,6 +30,11 @@ class PromoCarousel extends ConsumerStatefulWidget {
   final double textBottomInset;
 
   static const slideDuration = Duration(seconds: 5);
+
+  /// How long a slide waits for its video before the next one comes: the
+  /// first video is downloaded first, so moving on early only shows a slide
+  /// whose video is even further from ready.
+  static const videoMaxWait = Duration(seconds: 15);
 
   /// The banner videos (9:16) have the Qulpynai logo drawn into the picture,
   /// from 8.6% to 13.3% of its height. They are shown from their top edge, so
@@ -53,6 +59,16 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
     ..addStatusListener(_onTimerStatus);
   int _index = 0;
   int _count = 0;
+  List<Promo> _promos = const [];
+
+  /// Slides whose video is ready, can't be played, or was waited for enough.
+  final _settled = <String>{};
+  Timer? _videoWait;
+
+  bool get _waitsForVideo {
+    final promo = _promos.elementAtOrNull(_index);
+    return promo != null && promo.video != null && !_settled.contains(promo.id);
+  }
 
   bool get _autoplay => !MediaQuery.disableAnimationsOf(context);
 
@@ -68,17 +84,42 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
 
   void _restartTimer() {
     _timer.reset();
-    if (_autoplay && _count > 1) _timer.forward();
+    _videoWait?.cancel();
+    if (!_autoplay || _count < 2) return;
+    if (!_waitsForVideo) {
+      _timer.forward();
+      return;
+    }
+    final id = _promos[_index].id;
+    _videoWait = Timer(PromoCarousel.videoMaxWait, () => _release(id));
+  }
+
+  /// Lets slide [id] run its time and move on.
+  void _release(String id) {
+    if (!mounted || !_settled.add(id)) return;
+    if (_promos.elementAtOrNull(_index)?.id == id) _restartTimer();
+  }
+
+  /// Slide [id]'s video is in: start its time, and get the next slide's
+  /// video meanwhile.
+  void _onSettled(String id) {
+    if (!mounted) return;
+    _release(id);
+    final i = _promos.indexWhere((p) => p.id == id);
+    if (i < 0) return;
+    final next = Uri.tryParse(_promos[(i + 1) % _promos.length].video ?? '');
+    if (next != null && next.hasScheme) unawaited(BannerVideoCache.file(next));
   }
 
   void _pause() => _timer.stop();
 
   void _resume() {
-    if (_autoplay && _count > 1 && !_timer.isAnimating) _timer.forward();
+    if (_autoplay && _count > 1 && !_waitsForVideo && !_timer.isAnimating) _timer.forward();
   }
 
   @override
   void dispose() {
+    _videoWait?.cancel();
     _timer.dispose();
     _pages.dispose();
     super.dispose();
@@ -86,8 +127,9 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
-    final videos = ref.watch(bannerVideosAllowedProvider);
+    final download = ref.watch(bannerVideosAllowedProvider);
     final promos = ref.watch(promosProvider).value ?? const <Promo>[];
+    _promos = promos;
     if (promos.length != _count) {
       _count = promos.length;
       _index = _index.clamp(0, _count == 0 ? 0 : _count - 1);
@@ -120,7 +162,8 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
               itemBuilder: (context, i) => _Slide(
                 key: ValueKey(promos[i].id),
                 promo: promos[i],
-                video: videos ? promos[i].video : null,
+                download: download,
+                onSettled: () => _onSettled(promos[i].id),
                 active: i == _index,
                 onTap: promos[i].link == null ? null : () => openPromoLink(context, promos[i].link!),
               ),
@@ -155,12 +198,15 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> with SingleTicker
 /// One banner. Slides stay alive when swiped away, so coming back doesn't
 /// load the video again; only the current slide plays.
 class _Slide extends StatefulWidget {
-  const _Slide({super.key, required this.promo, required this.video, required this.active, required this.onTap});
+  const _Slide({super.key, required this.promo, required this.download, required this.onSettled, required this.active, required this.onTap});
 
   final Promo promo;
 
-  /// The promo's video, or null while the menu is still loading.
-  final String? video;
+  /// Whether the video may be downloaded now (not while the menu loads).
+  final bool download;
+
+  /// The video is ready, or can't be played.
+  final VoidCallback onSettled;
   final bool active;
   final VoidCallback? onTap;
 
@@ -190,7 +236,9 @@ class _SlideState extends State<_Slide> with AutomaticKeepAliveClientMixin {
               child: RepaintBoundary(
                 child: BannerMedia(
                   image: promo.image,
-                  video: widget.video,
+                  video: promo.video,
+                  download: widget.download,
+                  onSettled: widget.onSettled,
                   active: widget.active,
                   alignment: promo.video != null ? Alignment.topCenter : Alignment(0, promo.imageAlignment),
                 ),
