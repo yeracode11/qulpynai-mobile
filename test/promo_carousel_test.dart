@@ -10,6 +10,7 @@ import 'package:qulpynai_mobile/core/widgets/banner_media.dart';
 import 'package:qulpynai_mobile/core/widgets/lang_switch.dart';
 import 'package:qulpynai_mobile/data/models/models.dart';
 import 'package:qulpynai_mobile/data/repositories/repositories.dart';
+import 'package:qulpynai_mobile/features/home/promo_carousel.dart';
 
 import 'support/fake_backend.dart';
 
@@ -43,8 +44,8 @@ Future<void> _frames(WidgetTester tester, Duration total) async {
 }
 
 void main() {
-  final first = MockData.promos[0].title.ru;
-  final second = MockData.promos[1].title.ru;
+  final first = MockData.promos[0].title!.ru;
+  final second = MockData.promos[1].title!.ru;
 
   testWidgets('promo carousel advances on its own', (tester) async {
     await _openHome(tester);
@@ -77,6 +78,23 @@ void main() {
     expect(find.text('Первый'), findsOneWidget);
     await _frames(tester, const Duration(seconds: 7));
     expect(find.text('Второй'), findsOneWidget);
+  });
+
+  testWidgets('a banner without text shows just the picture and still opens its link', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final bare = Promo(id: 'bare', image: MockData.promos[0].image, link: '/menu/category/18');
+    await _openHome(tester, promos: [bare]);
+    // The router is shared: let the previous test's screen finish closing.
+    await _frames(tester, const Duration(seconds: 1));
+    final carousel = find.byType(PromoCarousel);
+    expect(find.descendant(of: carousel, matching: find.byType(BannerMedia)), findsOneWidget);
+    expect(find.descendant(of: carousel, matching: find.byType(Text)), findsNothing);
+    expect(find.bySemanticsLabel('Баннер'), findsOneWidget);
+
+    await tester.tap(find.byType(PageView), warnIfMissed: false);
+    await _frames(tester, const Duration(seconds: 1));
+    expect(find.text('Пицца «Пепперони»'), findsOneWidget);
+    semantics.dispose();
   });
 
   // The logo is part of the video: 8.6%–13.3% of a 9:16 frame's height.

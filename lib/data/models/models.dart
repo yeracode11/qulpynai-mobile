@@ -285,10 +285,12 @@ enum StoreStatus { open, closingSoon, closed }
 
 /// Home-screen promo banner (story-style carousel).
 class Promo {
-  const Promo({required this.id, required this.title, required this.image, this.subtitle, this.link, this.imageAlignment = 0, this.video});
+  const Promo({required this.id, required this.image, this.title, this.subtitle, this.link, this.imageAlignment = 0, this.video});
 
   final String id;
-  final LocalizedText title;
+  /// Text drawn over the banner; both are optional, a banner may be just
+  /// its picture or video.
+  final LocalizedText? title;
   final LocalizedText? subtitle;
 
   /// Asset path or http(s) URL; empty for a banner that is only a video.

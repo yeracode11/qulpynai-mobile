@@ -223,9 +223,10 @@ class _SlideState extends State<_Slide> with AutomaticKeepAliveClientMixin {
     super.build(context);
     final promo = widget.promo;
     final onTap = widget.onTap;
+    final hasText = promo.title != null || promo.subtitle != null;
     return Semantics(
       button: onTap != null,
-      label: context.tr(promo.title),
+      label: promoLabel(context, promo),
       child: GestureDetector(
         onTap: onTap,
         child: Stack(
@@ -244,13 +245,20 @@ class _SlideState extends State<_Slide> with AutomaticKeepAliveClientMixin {
                 ),
               ),
             ),
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x2E000000), Color(0x00000000), Color(0x001F1A17), Color(0xA61F1A17)],
-                  stops: [0, .3, .5, 1],
+                  // The strong shade at the bottom is for the text; without text
+                  // a light one keeps the story bars visible.
+                  colors: [
+                    const Color(0x2E000000),
+                    const Color(0x00000000),
+                    const Color(0x001F1A17),
+                    hasText ? const Color(0xA61F1A17) : const Color(0x4D1F1A17),
+                  ],
+                  stops: const [0, .3, .5, 1],
                 ),
               ),
             ),
@@ -273,7 +281,8 @@ class _Caption extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 4,
         children: [
-          Text(context.tr(promo.title), style: AppText.heading(26, color: AppColors.white, height: 1.25)),
+          if (promo.title case final title?)
+            Text(context.tr(title), style: AppText.heading(26, color: AppColors.white, height: 1.25)),
           if (promo.subtitle case final subtitle?)
             Text(
               context.tr(subtitle),
@@ -324,6 +333,13 @@ class _Bars extends StatelessWidget {
     );
   }
 }
+
+/// What a screen reader says for a banner: its text, or just "banner" when
+/// it has none.
+String promoLabel(BuildContext context, Promo promo) => switch (promo.title ?? promo.subtitle) {
+  final text? => context.tr(text),
+  null => context.l10n.promoBanner,
+};
 
 /// Opens a banner's link: a web address from the admin in the browser
 /// sheet inside the app, an in-app route on top of the current screen.

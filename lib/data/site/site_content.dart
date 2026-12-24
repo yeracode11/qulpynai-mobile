@@ -47,18 +47,17 @@ class SiteContentRepository {
     return [for (final item in json.whereType<Map<String, Object?>>()) ?promoFromJson(item)];
   }
 
-  /// A banner from the site, or null when it lacks a title or has neither
-  /// a picture nor a video.
+  /// A banner from the site, or null when it has neither a picture nor
+  /// a video. Its text is optional.
   static Promo? promoFromJson(Map<String, Object?> json) {
-    final title = _text(json['title']);
     final image = json['image'] is String ? json['image']! as String : '';
     final video = json['video'] is String && (json['video']! as String).startsWith('http') ? json['video']! as String : null;
-    if (title == null || (image.isEmpty && video == null)) return null;
+    if (image.isEmpty && video == null) return null;
     final link = json['link'];
     final alignment = json['imageAlignment'];
     return Promo(
       id: 'site-${json['id']}',
-      title: title,
+      title: _text(json['title']),
       subtitle: _text(json['subtitle']),
       image: image,
       video: video,
@@ -69,9 +68,11 @@ class SiteContentRepository {
 
   static LocalizedText? _text(Object? value) {
     if (value is! Map) return null;
-    final ru = value['ru'];
-    final kk = value['kk'];
-    if (ru is! String || ru.isEmpty) return null;
-    return LocalizedText(ru, kk is String && kk.isNotEmpty ? kk : ru);
+    // The site sends a blank title as a space, so trim before checking.
+    String part(Object? v) => v is String ? v.trim() : '';
+    final ru = part(value['ru']);
+    final kk = part(value['kk']);
+    if (ru.isEmpty && kk.isEmpty) return null;
+    return LocalizedText(ru.isEmpty ? kk : ru, kk.isEmpty ? ru : kk);
   }
 }

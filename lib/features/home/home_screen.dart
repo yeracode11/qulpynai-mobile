@@ -297,7 +297,7 @@ class _PromoStrip extends ConsumerWidget {
       padding: const EdgeInsets.only(top: 20),
       child: Semantics(
         button: link != null,
-        label: context.tr(promo.title),
+        label: promoLabel(context, promo),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(20),
           child: AspectRatio(
