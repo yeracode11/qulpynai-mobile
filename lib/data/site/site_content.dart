@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../api/api_client.dart';
+import '../models/app_release.dart';
 import '../models/models.dart';
 
 /// Our own site backend (Django admin at qulpynai), which holds the app
@@ -45,6 +46,32 @@ class SiteContentRepository {
     }
     if (json is! List) throw const ApiException('site banners: unexpected response');
     return [for (final item in json.whereType<Map<String, Object?>>()) ?promoFromJson(item)];
+  }
+
+  /// The version now in the store of [platform] (`ios` or `android`), from
+  /// `GET api/mobile/releases/<platform>/`; null when the admin has none or
+  /// has switched the offer off (404).
+  Future<AppRelease?> release(String platform) async {
+    final http.Response res;
+    try {
+      res = await _http.get(_uri('api/mobile/releases/$platform/'), headers: const {'Accept': 'application/json'}).timeout(timeout);
+    } on Exception catch (e) {
+      throw ApiException('site: $e');
+    }
+    if (res.statusCode == 404) return null;
+    if (res.statusCode != 200) throw ApiException('site release: HTTP ${res.statusCode}', statusCode: res.statusCode);
+    final Object? json;
+    try {
+      json = jsonDecode(utf8.decode(res.bodyBytes));
+    } on FormatException {
+      throw const ApiException('site release: not JSON');
+    }
+    if (json is! Map) return null;
+    final version = json['version'];
+    final url = json['storeUrl'];
+    final storeUrl = url is String ? Uri.tryParse(url) : null;
+    if (version is! String || storeUrl == null || storeUrl.scheme != 'https') return null;
+    return AppRelease(version: version, storeUrl: storeUrl);
   }
 
   /// A banner from the site, or null when it has neither a picture nor

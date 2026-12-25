@@ -70,6 +70,9 @@ abstract final class StoreKeys {
   static const fulfilmentMode = 'fulfilment.mode';
   static const fulfilmentChosen = 'fulfilment.chosen';
 
+  /// App version last offered for update and when, as `<version>|<ISO time>`.
+  static const updateOffered = 'update.offered';
+
   /// Picked pickup store as `<cityId>:<storeId>`.
   static const pickupStore = 'pickup.store.v1';
 }

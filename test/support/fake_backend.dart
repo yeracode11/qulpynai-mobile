@@ -32,7 +32,8 @@ ApiClient offlineApiClient() => ApiClient(
 /// the demo customer's session (the profile and bonus card need one);
 /// [profile] replaces the demo customer's profile; [api] answers the
 /// requests that still go to ORDR (offline by default); [catalog] replaces
-/// the menu, [promos] and [strip] the banners on Home. The customer has
+/// the menu, [promos] and [strip] the banners on Home; [site] answers for the
+/// rest of the site admin. The installed app is 1.0.0. The customer has
 /// picked Russian, which the tests' texts are in ([savedLanguage]); null
 /// leaves the store to the test.
 List<Override> fakeBackend({
@@ -43,6 +44,7 @@ List<Override> fakeBackend({
   ApiClient? api,
   CatalogRepository? catalog,
   String? savedLanguage = 'ru',
+  SiteContentRepository? site,
 }) => [
   if (savedLanguage != null) keyValueStoreProvider.overrideWithValue(MemoryStore({StoreKeys.locale: savedLanguage})),
   if (signedIn) initialSessionProvider.overrideWithValue(const AuthSession(token: 'test', phone: '+77071234567')),
@@ -52,8 +54,9 @@ List<Override> fakeBackend({
   ordersRepositoryProvider.overrideWithValue(const MockOrdersRepository()),
   authRepositoryProvider.overrideWithValue(const MockAuthRepository()),
   profileRepositoryProvider.overrideWithValue(profile ?? const MockProfileRepository()),
+  installedVersionProvider.overrideWith((ref) async => '1.0.0'),
   siteContentProvider.overrideWithValue(
-    SiteContentRepository('https://site.test/', httpClient: MockClient((_) async => http.Response('[]', 200))),
+    site ?? SiteContentRepository('https://site.test/', httpClient: MockClient((_) async => http.Response('[]', 200))),
   ),
   promosProvider.overrideWith((ref) async => promos ?? MockData.promos),
   promoStripProvider.overrideWith((ref) async => strip ?? MockData.promoStrip),

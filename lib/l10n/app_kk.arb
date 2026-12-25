@@ -290,5 +290,9 @@
   "bonusPosReady": "Карта кассада {minutes} минуттан кейін жұмыс істейді",
   "bonusDone": "Дайын",
   "bonusFieldRequired": "Осы өрісті толтырыңыз",
-  "bonusConsentRequired": "Қосылу үшін алғашқы екі келісімді белгілеңіз"
+  "bonusConsentRequired": "Қосылу үшін алғашқы екі келісімді белгілеңіз",
+  "updateTitle": "Жаңа нұсқа шықты",
+  "updateText": "Бәрі дұрыс жұмыс істеуі үшін қолданбаны {version} нұсқасына жаңартыңыз.",
+  "updateAction": "Жаңарту",
+  "updateLater": "Кейінірек"
 }

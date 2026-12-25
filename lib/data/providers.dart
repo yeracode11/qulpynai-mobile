@@ -1,12 +1,15 @@
 import 'dart:convert';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../core/state/app_state.dart';
 import '../core/storage/key_value_store.dart';
 import '../features/auth/auth_controller.dart';
 import 'api/api_client.dart';
+import 'models/app_release.dart';
 import 'models/models.dart';
 import 'ordr/ordr_auth.dart';
 import 'ordr/ordr_loyalty.dart';
@@ -96,6 +99,19 @@ final promosProvider = FutureProvider<List<Promo>>((ref) {
 final promoStripProvider = FutureProvider<Promo?>((ref) async {
   _reloadWhenStale(ref);
   return (await ref.watch(siteContentProvider).banners(placement: 'strip')).firstOrNull;
+});
+
+/// Version of the installed app, e.g. `1.0.1`.
+final installedVersionProvider = FutureProvider<String>((ref) async => (await PackageInfo.fromPlatform()).version);
+
+/// The version in this phone's store when it is newer than the installed
+/// one, else null.
+final appUpdateProvider = FutureProvider<AppRelease?>((ref) async {
+  _reloadWhenStale(ref);
+  final site = ref.watch(siteContentProvider);
+  final installed = await ref.watch(installedVersionProvider.future);
+  final release = await site.release(defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
+  return release != null && isNewerVersion(release.version, installed) ? release : null;
 });
 
 /// Longest wait for the menu before banner videos start anyway, so a
