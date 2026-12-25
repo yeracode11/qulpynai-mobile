@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qulpynai_mobile/app/app.dart';
 import 'package:qulpynai_mobile/app/router.dart';
 import 'package:qulpynai_mobile/core/state/app_state.dart';
+import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
 
 import 'support/fake_backend.dart';
@@ -38,6 +39,7 @@ void main() {
             }),
           ),
         ),
+        keyValueStoreProvider.overrideWithValue(MemoryStore({StoreKeys.locale: 'ru'})),
         catalogRepositoryProvider.overrideWithValue(const MockCatalogRepository()),
         profileProvider.overrideWith((ref) async => MockData.user),
         storesProvider.overrideWith(

@@ -33,7 +33,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         initialSessionProvider.overrideWithValue(session),
-        keyValueStoreProvider.overrideWithValue(MemoryStore()),
+        keyValueStoreProvider.overrideWithValue(MemoryStore({StoreKeys.locale: 'ru'})),
         apiClientProvider.overrideWith(
           (ref) => ApiClient(
             baseUrl: 'https://api.ordr.kz/api/v2/external/',
@@ -192,7 +192,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         initialSessionProvider.overrideWithValue(const AuthSession(token: 't', phone: '+77001234567')),
-        keyValueStoreProvider.overrideWithValue(MemoryStore()),
+        keyValueStoreProvider.overrideWithValue(MemoryStore({StoreKeys.locale: 'ru'})),
         ordersProvider.overrideWith((ref) async {
           ref.watch(ordersFastPollProvider);
           return [order];

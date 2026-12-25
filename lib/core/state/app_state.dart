@@ -3,14 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../storage/key_value_store.dart';
 
-/// Current app language: Russian or Kazakh. Remembered between launches.
+/// Current app language: Kazakh until the customer picks Russian, whatever
+/// the phone's language is. The choice is remembered between launches.
 class LocaleNotifier extends Notifier<Locale> {
   static const _supported = {'ru', 'kk'};
 
   @override
   Locale build() {
     final saved = ref.read(keyValueStoreProvider).getString(StoreKeys.locale);
-    return Locale(_supported.contains(saved) ? saved! : 'ru');
+    return Locale(_supported.contains(saved) ? saved! : 'kk');
   }
 
   void set(Locale locale) {

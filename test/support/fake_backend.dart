@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
 import 'package:qulpynai_mobile/data/models/models.dart';
 import 'package:qulpynai_mobile/data/providers.dart';
@@ -31,7 +32,9 @@ ApiClient offlineApiClient() => ApiClient(
 /// the demo customer's session (the profile and bonus card need one);
 /// [profile] replaces the demo customer's profile; [api] answers the
 /// requests that still go to ORDR (offline by default); [catalog] replaces
-/// the menu, [promos] and [strip] the banners on Home.
+/// the menu, [promos] and [strip] the banners on Home. The customer has
+/// picked Russian, which the tests' texts are in ([savedLanguage]); null
+/// leaves the store to the test.
 List<Override> fakeBackend({
   List<Promo>? promos,
   Promo? strip,
@@ -39,7 +42,9 @@ List<Override> fakeBackend({
   ProfileRepository? profile,
   ApiClient? api,
   CatalogRepository? catalog,
+  String? savedLanguage = 'ru',
 }) => [
+  if (savedLanguage != null) keyValueStoreProvider.overrideWithValue(MemoryStore({StoreKeys.locale: savedLanguage})),
   if (signedIn) initialSessionProvider.overrideWithValue(const AuthSession(token: 'test', phone: '+77071234567')),
   apiClientProvider.overrideWithValue(api ?? offlineApiClient()),
   catalogRepositoryProvider.overrideWithValue(catalog ?? const MockCatalogRepository()),

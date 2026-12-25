@@ -15,7 +15,7 @@ import 'package:flutter/widgets.dart' show Locale;
 ProviderContainer _container(KeyValueStore store, {TokenStorage? tokens, AuthSession? session}) {
   final c = ProviderContainer(
     overrides: [
-      ...fakeBackend(),
+      ...fakeBackend(savedLanguage: null),
       keyValueStoreProvider.overrideWithValue(store),
       tokenStorageProvider.overrideWithValue(tokens ?? MemoryTokenStorage()),
       initialSessionProvider.overrideWithValue(session),
@@ -86,10 +86,11 @@ void main() {
 
   test('language survives a restart', () async {
     final store = MemoryStore();
-    _container(store).read(localeProvider.notifier).set(const Locale('kk'));
+    _container(store).read(localeProvider.notifier).set(const Locale('ru'));
     await Future<void>.delayed(Duration.zero);
-    expect(_container(store).read(localeProvider).languageCode, 'kk');
-    expect(_container(MemoryStore({StoreKeys.locale: 'en'})).read(localeProvider).languageCode, 'ru');
+    expect(_container(store).read(localeProvider).languageCode, 'ru');
+    expect(_container(MemoryStore()).read(localeProvider).languageCode, 'kk');
+    expect(_container(MemoryStore({StoreKeys.locale: 'en'})).read(localeProvider).languageCode, 'kk');
   });
 
   group('auth', () {
