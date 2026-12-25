@@ -50,22 +50,22 @@ String? kzPhoneDigits(String? raw) {
 Future<void> openRoute(BuildContext context, String address) =>
     openExternal(context, Uri.https('2gis.kz', '/almaty/search/${Uri.encodeComponent(address)}'));
 
+/// Whether [uri] is a page of our site (or its subdomain) over https.
+bool isSitePage(Uri uri) => uri.scheme == 'https' && (uri.host == 'qulpynai.kz' || uri.host.endsWith('.qulpynai.kz'));
+
 /// Legal documents published on qulpynai.kz, in the app language.
 enum LegalDoc {
   offer('offer'),
   personalData('personal-data-consent'),
   marketing('marketing-consent'),
-  all(''),
-
-  /// Sign-up to the bonus programme on the site, with its consents. ORDR's
-  /// API has no "join" call yet, so the app opens this page.
-  bonusJoin('');
+  loyaltyRules('loyalty-rules'),
+  all('');
 
   const LegalDoc(this.slug);
 
   final String slug;
 
-  Uri url(String languageCode) => this == bonusJoin
-      ? Uri.https('qulpynai.kz', '/bonus/join')
-      : Uri.https('qulpynai.kz', '/${languageCode == 'kk' ? 'kk' : 'ru'}/legal${slug.isEmpty ? '' : '/$slug'}');
+  /// Kazakh is the site's main language and has no prefix (/kk/… is a 404).
+  Uri url(String languageCode) =>
+      Uri.https('qulpynai.kz', '${languageCode == 'kk' ? '' : '/ru'}/legal${slug.isEmpty ? '' : '/$slug'}');
 }

@@ -85,8 +85,8 @@ class ApiClient {
 
   /// [headers] are added to this request; [bearer] false leaves out the
   /// access token (used by `auth/refresh`).
-  Future<Object?> post(String path, {Object? body, Map<String, String>? headers, bool bearer = true}) =>
-      _send('POST', path, body: body, headers: headers, bearer: bearer);
+  Future<Object?> post(String path, {Map<String, String>? query, Object? body, Map<String, String>? headers, bool bearer = true}) =>
+      _send('POST', path, query: query, body: body, headers: headers, bearer: bearer);
 
   Future<Object?> patch(String path, {Object? body}) => _send('PATCH', path, body: body);
 

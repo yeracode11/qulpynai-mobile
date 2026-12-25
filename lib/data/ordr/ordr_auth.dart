@@ -2,6 +2,7 @@ import '../../features/auth/auth_controller.dart';
 import '../api/api_client.dart';
 import '../models/models.dart';
 import '../repositories/repositories.dart';
+import 'ordr_loyalty.dart';
 import 'ordr_repositories.dart';
 
 Map<String, Object?> _data(Object? json) {
@@ -126,21 +127,30 @@ class OrdrProfileRepository implements ProfileRepository {
   /// `loyalty/profile` (API 1.5, 10.4). Falls back to `cart/loyalty` when
   /// that call fails; it has no card and its balance is per cart.
   Future<Loyalty> _loyalty() async {
+    final Loyalty mine;
     try {
-      return parseLoyaltyProfile(_data(await _api.get('loyalty/profile', query: {'city_id': '$cityId'})));
+      mine = parseLoyaltyProfile(_data(await _api.get('loyalty/profile', query: {'city_id': '$cityId'})));
     } on ApiException {
       return _cartLoyalty();
+    }
+    if (!mine.canJoin) return mine;
+    // A programme in test mode isn't offered (10.1); only loyalty/program tells.
+    try {
+      final program = await OrdrLoyaltyRepository(_api, cityId: cityId).program();
+      return (balance: mine.balance, canJoin: program.joinable, joinBonuses: mine.joinBonuses, card: mine.card);
+    } on ApiException {
+      return mine;
     }
   }
 
   Future<Loyalty> _cartLoyalty() async {
     try {
       final d = _data(await _api.get('cart/loyalty'));
-      // `enabled` is also false with an empty cart, so here it only means
-      // "maybe not joined".
+      // `enabled` is also false with an empty cart, so only an explicit
+      // `member: false` means "not joined".
       return (
         balance: (d['balance'] as num?)?.toInt() ?? 0,
-        canJoin: d['enabled'] != true || d['member'] == false,
+        canJoin: d['member'] == false,
         joinBonuses: (d['join_bonuses'] as num?)?.toInt(),
         card: null,
       );
@@ -162,8 +172,7 @@ class OrdrProfileRepository implements ProfileRepository {
       'name': ?c.name,
       'surname': ?c.surname,
       'email': ?c.email,
-      if (c.birthday case final b?)
-        'birthday': '${b.year.toString().padLeft(4, '0')}-${b.month.toString().padLeft(2, '0')}-${b.day.toString().padLeft(2, '0')}',
+      if (c.birthday case final b?) 'birthday': ordrDate(b),
       'gender': ?c.gender?.name,
     },
   );
@@ -171,6 +180,9 @@ class OrdrProfileRepository implements ProfileRepository {
   @override
   Future<BonusRules> bonusRules() async => BonusRules.qulpynai;
 }
+
+/// A date the way ORDR takes it: `1990-04-12`.
+String ordrDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 /// The customer's bonus programme state as the profile needs it.
 typedef Loyalty = ({int balance, bool canJoin, int? joinBonuses, BonusCard? card});

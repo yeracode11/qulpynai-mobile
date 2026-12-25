@@ -5,8 +5,15 @@ void main() {
   test('legal links follow the app language', () {
     expect(LegalDoc.offer.url('ru').toString(), 'https://qulpynai.kz/ru/legal/offer');
     expect(LegalDoc.personalData.url('ru').toString(), 'https://qulpynai.kz/ru/legal/personal-data-consent');
-    expect(LegalDoc.marketing.url('kk').toString(), 'https://qulpynai.kz/kk/legal/marketing-consent');
+    // Kazakh pages have no prefix on the site: /kk/legal/… answers 404.
+    expect(LegalDoc.marketing.url('kk').toString(), 'https://qulpynai.kz/legal/marketing-consent');
     expect(LegalDoc.all.url('ru').toString(), 'https://qulpynai.kz/ru/legal');
-    expect(LegalDoc.bonusJoin.url('kk').toString(), 'https://qulpynai.kz/bonus/join');
+  });
+
+  test('only pages of our site open inside the app', () {
+    expect(isSitePage(Uri.parse('https://qulpynai.kz/legal/offer')), isTrue);
+    expect(isSitePage(Uri.parse('https://www.qulpynai.kz/')), isTrue);
+    expect(isSitePage(Uri.parse('https://notqulpynai.kz/')), isFalse);
+    expect(isSitePage(Uri.parse('http://qulpynai.kz/')), isFalse);
   });
 }

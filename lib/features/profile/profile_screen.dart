@@ -78,7 +78,7 @@ class ProfileScreen extends ConsumerWidget {
           builder: (user) {
             // A customer who signed in through Telegram may have no name yet.
             final hasName = context.tr(user.fullName).trim().isNotEmpty;
-            final canJoinBonus = user.canJoinBonus && !ref.watch(joinedBonusHereProvider);
+            final canJoinBonus = user.canJoinBonus;
             final name = hasName ? context.tr(user.fullName) : formatPhone(user.phone);
             return PullToRefresh(
               onRefresh: () => refreshProfile(ref),
@@ -167,7 +167,7 @@ class ProfileScreen extends ConsumerWidget {
                                     shape: const StadiumBorder(),
                                     child: InkWell(
                                       customBorder: const StadiumBorder(),
-                                      onTap: () => joinBonusProgramme(context, ref),
+                                      onTap: () => joinBonusProgramme(context),
                                       child: Container(
                                         constraints: const BoxConstraints(minHeight: 44),
                                         padding: const EdgeInsets.symmetric(horizontal: 20),

@@ -28,10 +28,15 @@ final class _Loading extends _CardView {
   const _Loading();
 }
 
-/// No card yet: join the programme (the site page closes itself if the
-/// customer is already a member).
+/// Not in the programme yet: join it.
 final class _Join extends _CardView {
   const _Join();
+}
+
+/// No card and nothing to join: no programme in the city, or ORDR didn't
+/// answer about it.
+final class _Unavailable extends _CardView {
+  const _Unavailable();
 }
 
 /// Card the till doesn't take now: frozen, or `show_code: false`.
@@ -51,7 +56,7 @@ _CardView _cardView(WidgetRef ref) {
   final profile = ref.watch(profileProvider).value;
   if (profile == null) return const _Loading();
   final card = profile.bonusCard;
-  if (card == null) return const _Join();
+  if (card == null) return profile.canJoinBonus ? const _Join() : const _Unavailable();
   return card.scannable ? _Scan(card) : _Blocked(card);
 }
 
@@ -62,7 +67,9 @@ void openBonusCard(BuildContext context, WidgetRef ref) {
     case _SignIn():
       context.push('/login?next=/home');
     case _Join():
-      joinBonusProgramme(context, ref).ignore();
+      joinBonusProgramme(context).ignore();
+    case _Unavailable():
+      ref.invalidate(profileProvider); // ask again
     case _Loading():
       return;
     case _Scan() || _Blocked():
@@ -84,6 +91,7 @@ class BonusQrTile extends ConsumerWidget {
     final hint = switch (view) {
       _SignIn() => l10n.bonusCardSignIn,
       _Join() => l10n.bonusCardJoin,
+      _Unavailable() => l10n.bonusCardUnavailable,
       _Blocked(:final card) => card.frozen ? l10n.bonusCardFrozen : l10n.bonusCardNotReady,
       _Loading() || _Scan() => null,
     };
@@ -105,7 +113,7 @@ class BonusQrTile extends ConsumerWidget {
               child: AspectRatio(
                 aspectRatio: 1,
                 child: ExcludeSemantics(
-                  child: _Qr(data: card.number, background: const Color(0x00000000)),
+                  child: BonusQr(data: card.number, background: const Color(0x00000000)),
                 ),
               ),
             ),
@@ -129,8 +137,9 @@ class BonusQrTile extends ConsumerWidget {
   }
 }
 
-class _Qr extends StatelessWidget {
-  const _Qr({required this.data, this.background = AppColors.white});
+/// QR code of a bonus card number, in the app's ink colour.
+class BonusQr extends StatelessWidget {
+  const BonusQr({super.key, required this.data, this.background = AppColors.white});
 
   final String data;
   final Color background;
@@ -180,7 +189,7 @@ class _BonusQrSheet extends ConsumerWidget {
                   child: Semantics(
                     label: l10n.bonusCard,
                     image: true,
-                    child: _Qr(data: card.number),
+                    child: BonusQr(data: card.number),
                   ),
                 ),
               ),

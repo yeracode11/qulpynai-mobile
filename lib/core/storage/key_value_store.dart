@@ -65,10 +65,6 @@ abstract final class StoreKeys {
   /// Delivery address, kept on the device (ORDR has no saved addresses).
   static const address = 'address.v1';
 
-  /// Phones that joined the bonus programme on the site page in the app
-  /// (ORDR's cart/loyalty doesn't say so on prod yet).
-  static const bonusJoined = 'bonus.joined.v1';
-
   /// How the order is received (`delivery`, `pickup`, `dineIn`) and whether
   /// the customer picked it (asked before the first item, as on the site).
   static const fulfilmentMode = 'fulfilment.mode';

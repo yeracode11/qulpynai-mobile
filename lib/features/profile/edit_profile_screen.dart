@@ -14,6 +14,7 @@ import '../../data/models/models.dart';
 import '../../data/ordr/ordr_problems.dart';
 import '../../data/providers.dart';
 import '../../core/widgets/clear_button.dart';
+import '../../core/widgets/field_decoration.dart';
 
 /// Name, surname, email, birthday and gender (ORDR `profile/update`).
 /// The phone is the sign-in number and can't be changed here; the birthday
@@ -130,20 +131,6 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
     }
   }
 
-  InputDecoration _decoration(String label, {String? helper, String? error}) => InputDecoration(
-    labelText: label,
-    helperText: helper,
-    errorText: error,
-    helperMaxLines: 2,
-    filled: true,
-    fillColor: AppColors.bg,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -161,17 +148,17 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.givenName],
-              decoration: _decoration(l10n.firstName).copyWith(suffixIcon: ClearButton(controller: _name)),
+              decoration: qFieldDecoration(l10n.firstName).copyWith(suffixIcon: ClearButton(controller: _name)),
             ),
             TextField(
               controller: _surname,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.familyName],
-              decoration: _decoration(l10n.surname).copyWith(suffixIcon: ClearButton(controller: _surname)),
+              decoration: qFieldDecoration(l10n.surname).copyWith(suffixIcon: ClearButton(controller: _surname)),
             ),
             InputDecorator(
-              decoration: _decoration(l10n.phone, helper: l10n.phoneSignIn).copyWith(enabled: false),
+              decoration: qFieldDecoration(l10n.phone, helper: l10n.phoneSignIn).copyWith(enabled: false),
               child: Text(formatPhone(widget.profile.phone), style: AppText.num(16, color: AppColors.muted)),
             ),
             TextField(
@@ -180,7 +167,7 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
               autocorrect: false,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.email],
-              decoration: _decoration(
+              decoration: qFieldDecoration(
                 l10n.email,
                 error: _emailValid ? null : l10n.emailInvalid,
               ).copyWith(suffixIcon: ClearButton(controller: _email)),
@@ -192,7 +179,7 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
                 onTap: _birthdayLocked ? null : _pickBirthday,
                 child: InputDecorator(
                   isEmpty: _birthday == null,
-                  decoration: _decoration(l10n.birthday, helper: _birthdayLocked ? l10n.birthdayLocked : l10n.birthdayOnce).copyWith(
+                  decoration: qFieldDecoration(l10n.birthday, helper: _birthdayLocked ? l10n.birthdayLocked : l10n.birthdayOnce).copyWith(
                     enabled: !_birthdayLocked,
                     suffixIcon: Icon(_birthdayLocked ? Icons.lock_outline_rounded : Icons.calendar_today_rounded, size: 20),
                   ),

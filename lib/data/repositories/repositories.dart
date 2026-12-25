@@ -1,4 +1,5 @@
 import '../../features/auth/auth_controller.dart';
+import '../models/bonus_program.dart';
 import '../models/models.dart';
 
 /// Repository interfaces. The app implements them over the ORDR API
@@ -94,6 +95,19 @@ abstract interface class AuthRepository {
 
   /// Ends the session on the server.
   Future<void> logout();
+}
+
+/// The city's bonus programme and joining it.
+abstract interface class LoyaltyRepository {
+  Future<BonusProgram> program();
+
+  /// Whether the signed-in customer is a member and which fields to ask.
+  Future<BonusJoinState> joinState();
+
+  /// Joins with the customer's consents and issues the card. Joining twice
+  /// returns the same card. Throws `ApiException` with a `loyalty.*` key,
+  /// e.g. `loyalty.document_outdated`, when ORDR refuses.
+  Future<BonusJoinResult> join(BonusJoinForm form);
 }
 
 abstract interface class ProfileRepository {

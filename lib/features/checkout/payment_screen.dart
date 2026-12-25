@@ -272,13 +272,13 @@ extension on _PaymentScreenState {
                   // come from loyalty/profile (the profile); cart/loyalty only
                   // tells what this order earns.
                   if (loyalty != null)
-                    if ((profile?.canJoinBonus ?? (!loyalty.enabled || !loyalty.member)) && !ref.watch(joinedBonusHereProvider))
+                    if (profile?.canJoinBonus ?? (loyalty.enabled && !loyalty.member))
                       QCard(
                         padding: EdgeInsets.zero,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(22),
                           onTap: () async {
-                            await joinBonusProgramme(context, ref);
+                            await joinBonusProgramme(context);
                             if (mounted) unawaited(_loadOrdr());
                           },
                           child: Padding(

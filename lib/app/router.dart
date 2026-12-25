@@ -23,6 +23,7 @@ import '../features/product/reviews_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../core/utils/launch.dart';
 import '../features/legal/legal_doc_screen.dart';
+import '../features/profile/bonus_join.dart';
 import '../features/profile/edit_profile_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/stores/stores_screen.dart';
@@ -152,11 +153,15 @@ final appRouter = GoRouter(
     ),
     GoRoute(path: '/favorites', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const FavoritesScreen()),
     GoRoute(path: '/notifications', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const NotificationsScreen()),
+    GoRoute(path: '/bonus/join', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const BonusJoinScreen()),
     GoRoute(
       path: '/legal/:doc',
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, state) =>
-          LegalDocScreen(doc: LegalDoc.values.firstWhere((d) => d.name == state.pathParameters['doc'], orElse: () => LegalDoc.all)),
+          LegalDocScreen(
+            doc: LegalDoc.values.firstWhere((d) => d.name == state.pathParameters['doc'], orElse: () => LegalDoc.all),
+            page: Uri.tryParse(state.uri.queryParameters['url'] ?? ''),
+          ),
     ),
     GoRoute(path: '/support', parentNavigatorKey: rootNavigatorKey, builder: (_, _) => const SupportScreen()),
   ],

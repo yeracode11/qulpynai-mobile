@@ -9,6 +9,7 @@ import '../features/auth/auth_controller.dart';
 import 'api/api_client.dart';
 import 'models/models.dart';
 import 'ordr/ordr_auth.dart';
+import 'ordr/ordr_loyalty.dart';
 import 'ordr/ordr_cart.dart';
 import '../features/cart/cart_controller.dart';
 import 'ordr/ordr_repositories.dart';
@@ -74,6 +75,9 @@ final authRepositoryProvider = Provider<AuthRepository>(
 );
 final profileRepositoryProvider = Provider<ProfileRepository>(
   (ref) => OrdrProfileRepository(ref.watch(apiClientProvider), cityId: ref.watch(cityIdProvider)),
+);
+final loyaltyRepositoryProvider = Provider<LoyaltyRepository>(
+  (ref) => OrdrLoyaltyRepository(ref.watch(apiClientProvider), cityId: ref.watch(cityIdProvider)),
 );
 final authConfigProvider = FutureProvider<AuthConfig>((ref) => ref.watch(authRepositoryProvider).config());
 

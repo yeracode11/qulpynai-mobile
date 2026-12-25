@@ -19,6 +19,7 @@ class FakeOrdr {
   String access = 'a1';
   int telegramPolls = 0;
   Map<String, Object?>? loyaltyProfile;
+  Map<String, Object?>? loyaltyProgram;
   Map<String, Object?> serverCart = {'items': <Object?>[], 'totals': <String, Object?>{}, 'problems': <Object?>[]};
 
   late final client = MockClient((r) async {
@@ -58,6 +59,7 @@ class FakeOrdr {
       'profile' => authorized ? ok({'name': 'Айбек', 'surname': null, 'phone': '+77001234567'}) : fail(401, 'unauthorized'),
       'cart/loyalty' => ok({'enabled': true, 'balance': 1200}),
       'loyalty/profile' when loyaltyProfile != null => ok(loyaltyProfile!),
+      'loyalty/program' when loyaltyProgram != null => ok(loyaltyProgram!),
       'cart/guest' => ok({'cart_token': 'guest-1'}),
       'cart/items/save' => ok({
         ...serverCart,
@@ -148,6 +150,15 @@ void main() {
     final me = await OrdrProfileRepository(api(token: () => 'a1'), cityId: 1).me();
     expect((me.bonusCard?.number, me.bonus, me.canJoinBonus), ('418203957716', 300, false));
     expect(server.requests.any((r) => r.url.path.endsWith('/loyalty/profile') && r.url.queryParameters['city_id'] == '1'), isTrue);
+  });
+
+  test('joining is offered to a customer outside the programme, unless it is in test mode', () async {
+    server.loyaltyProfile = {'enabled': true, 'member': false, 'card': null};
+    server.loyaltyProgram = {'enabled': true, 'provider': 'own', 'pilot': false};
+    final repo = OrdrProfileRepository(api(token: () => 'a1'));
+    expect((await repo.me()).canJoinBonus, isTrue);
+    server.loyaltyProgram = {'enabled': true, 'provider': 'own', 'pilot': true};
+    expect((await repo.me()).canJoinBonus, isFalse);
   });
 
   group('OrdrCartSync', () {
