@@ -6,19 +6,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qulpynai_mobile/core/storage/key_value_store.dart';
+import 'package:qulpynai_mobile/app/app.dart';
+import 'package:qulpynai_mobile/app/router.dart';
+import 'package:qulpynai_mobile/core/widgets/buttons.dart';
 import 'package:qulpynai_mobile/data/api/api_client.dart';
 import 'package:qulpynai_mobile/data/models/app_release.dart';
 import 'package:qulpynai_mobile/data/providers.dart';
 import 'package:qulpynai_mobile/data/site/site_content.dart';
 import 'package:qulpynai_mobile/features/home/home_screen.dart';
-import 'package:qulpynai_mobile/features/update/update_prompt.dart';
-import 'package:qulpynai_mobile/l10n/app_localizations.dart';
 
 import 'support/fake_backend.dart';
 
 const _store = 'https://play.google.com/store/apps/details?id=kz.qulpynai.qulpynai_mobile';
-const _title = 'Вышла новая версия';
+const _title = 'Обновите приложение';
 
 SiteContentRepository _site(http.Response Function(http.Request) answer) =>
     SiteContentRepository('https://site.test/', httpClient: MockClient((r) async => answer(r)));
@@ -26,25 +26,18 @@ SiteContentRepository _site(http.Response Function(http.Request) answer) =>
 http.Response _release(String version, [String url = _store]) =>
     http.Response(jsonEncode({'version': version, 'storeUrl': url}), 200);
 
-/// Home of app 1.0.0 while the store has [latest].
-Future<void> _pumpHome(WidgetTester tester, {required String latest}) async {
+/// The whole app, version 1.0.0, with [site] answering.
+Future<ProviderContainer> _pumpApp(WidgetTester tester, SiteContentRepository site) async {
   tester.view
     ..physicalSize = const Size(1170, 2532)
     ..devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    ProviderScope(
-      retry: (_, _) => null,
-      overrides: fakeBackend(site: _site((_) => _release(latest))),
-      child: MaterialApp(
-        locale: const Locale('ru'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
-        home: const HomeScreen(),
-      ),
-    ),
-  );
+  final container = ProviderContainer(retry: (_, _) => null, overrides: fakeBackend(site: site));
+  addTearDown(container.dispose);
+  appRouter.go('/home');
+  await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const QulpynaiApp()));
   await _settle(tester);
+  return container;
 }
 
 /// Home's carousel never stops, so pumpAndSettle can't be used.
@@ -96,57 +89,51 @@ void main() {
     expect(asked.path, '/api/mobile/releases/ios/');
   });
 
-  test('the same version is offered again after a pause, a newer one at once', () {
-    final now = DateTime(2026, 12, 25, 12);
-    final store = MemoryStore({StoreKeys.updateOffered: '1.0.1|${now.toIso8601String()}'});
-    expect(updateRecentlyOffered(store, '1.0.1', now.add(const Duration(days: 2))), isTrue);
-    expect(updateRecentlyOffered(store, '1.0.1', now.add(updatePromptPause)), isFalse);
-    expect(updateRecentlyOffered(store, '1.0.2', now), isFalse);
+  test('a debug build is never outdated', () async {
+    final container = ProviderContainer(
+      overrides: [siteContentProvider.overrideWithValue(_site((_) => _release('9.0.0')))],
+    );
+    addTearDown(container.dispose);
+    expect(await container.read(appUpdateProvider.future), isNull);
   });
 
-  testWidgets('Home offers a newer version once; «Позже» closes it', (tester) async {
-    await _pumpHome(tester, latest: '1.0.1');
+  testWidgets('an outdated app shows only the update screen', (tester) async {
+    await _pumpApp(tester, _site((_) => _release('1.0.1')));
     expect(find.text(_title), findsOneWidget);
     expect(find.textContaining('1.0.1'), findsOneWidget);
+    expect(find.text('Обновить'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsNothing);
 
-    await tester.tap(find.text('Позже'));
-    await _settle(tester);
-    expect(find.text(_title), findsNothing);
-  });
-
-  testWidgets('nothing is offered on the latest version', (tester) async {
-    await _pumpHome(tester, latest: '1.0.0');
-    expect(find.text(_title), findsNothing);
-  });
-
-  testWidgets('the offer waits until Home is in view', (tester) async {
-    final navigator = GlobalKey<NavigatorState>();
-    tester.view
-      ..physicalSize = const Size(1170, 2532)
-      ..devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    final answer = MockClient((_) => Future.delayed(const Duration(seconds: 2), () => _release('1.0.1')));
-    await tester.pumpWidget(
-      ProviderScope(
-        retry: (_, _) => null,
-        overrides: fakeBackend(site: SiteContentRepository('https://site.test/', httpClient: answer)),
-        child: MaterialApp(
-          navigatorKey: navigator,
-          locale: const Locale('ru'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
-          home: const HomeScreen(),
-        ),
-      ),
-    );
-    navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('Оплата')))).ignore();
-    await _settle(tester);
-    await tester.pump(const Duration(seconds: 2));
-    await _settle(tester);
-    expect(find.text(_title), findsNothing);
-
-    navigator.currentState!.pop();
+    // Another route (a deep link, a notification) doesn't get past it.
+    appRouter.go('/menu');
     await _settle(tester);
     expect(find.text(_title), findsOneWidget);
+    expect(find.byType(PillButton), findsOneWidget);
+  });
+
+  testWidgets('the latest version works as usual', (tester) async {
+    await _pumpApp(tester, _site((_) => _release('1.0.0')));
+    expect(find.text(_title), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  testWidgets('the app works when the site is down', (tester) async {
+    await _pumpApp(tester, _site((_) => http.Response('oops', 502)));
+    expect(find.text(_title), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  testWidgets('the screen goes away on return once switched off in the admin', (tester) async {
+    var required = true;
+    await _pumpApp(tester, _site((_) => required ? _release('1.0.1') : http.Response('{}', 404)));
+    expect(find.text(_title), findsOneWidget);
+
+    required = false;
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await _settle(tester);
+    expect(find.text(_title), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 }

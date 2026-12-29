@@ -54,6 +54,7 @@ List<Override> fakeBackend({
   ordersRepositoryProvider.overrideWithValue(const MockOrdersRepository()),
   authRepositoryProvider.overrideWithValue(const MockAuthRepository()),
   profileRepositoryProvider.overrideWithValue(profile ?? const MockProfileRepository()),
+  updateCheckProvider.overrideWithValue(true),
   installedVersionProvider.overrideWith((ref) async => '1.0.0'),
   siteContentProvider.overrideWithValue(
     site ?? SiteContentRepository('https://site.test/', httpClient: MockClient((_) async => http.Response('[]', 200))),

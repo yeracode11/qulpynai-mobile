@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -104,9 +104,14 @@ final promoStripProvider = FutureProvider<Promo?>((ref) async {
 /// Version of the installed app, e.g. `1.0.1`.
 final installedVersionProvider = FutureProvider<String>((ref) async => (await PackageInfo.fromPlatform()).version);
 
+/// Whether the app checks its version. Only in release builds: `flutter run`
+/// has the version from pubspec.yaml and would always count as outdated.
+final updateCheckProvider = Provider<bool>((ref) => kReleaseMode);
+
 /// The version in this phone's store when it is newer than the installed
-/// one, else null.
+/// one, else null. The app doesn't work until it is updated (see UpdateGate).
 final appUpdateProvider = FutureProvider<AppRelease?>((ref) async {
+  if (!ref.watch(updateCheckProvider)) return null;
   _reloadWhenStale(ref);
   final site = ref.watch(siteContentProvider);
   final installed = await ref.watch(installedVersionProvider.future);

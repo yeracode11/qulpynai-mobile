@@ -50,7 +50,7 @@ class SiteContentRepository {
 
   /// The version now in the store of [platform] (`ios` or `android`), from
   /// `GET api/mobile/releases/<platform>/`; null when the admin has none or
-  /// has switched the offer off (404).
+  /// has switched the requirement off (404).
   Future<AppRelease?> release(String platform) async {
     final http.Response res;
     try {

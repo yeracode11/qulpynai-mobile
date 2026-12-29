@@ -5,6 +5,7 @@ import '../core/state/app_state.dart';
 import '../core/theme/app_theme.dart';
 import '../data/ordr/ordr_cart.dart';
 import '../data/providers.dart';
+import '../features/update/update_gate.dart';
 import '../l10n/app_localizations.dart';
 import 'router.dart';
 
@@ -24,6 +25,8 @@ class QulpynaiApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       routerConfig: appRouter,
+      // An outdated app shows only the "update" screen.
+      builder: (_, child) => UpdateGate(child: child ?? const SizedBox.shrink()),
       locale: ref.watch(localeProvider),
       supportedLocales: AppLocalizations.supportedLocales,
       // material_ui ships its own MaterialLocalizations, so use its delegates

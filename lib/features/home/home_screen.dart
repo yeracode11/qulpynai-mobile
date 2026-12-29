@@ -23,7 +23,6 @@ import '../../core/widgets/visuals.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../fulfilment/fulfilment_sheet.dart';
-import '../update/update_prompt.dart';
 import 'bonus_card.dart';
 import 'promo_carousel.dart';
 
@@ -33,13 +32,11 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return UpdatePrompt(
-      child: switch (ref.watch(homeVariantProvider)) {
-        HomeVariant.bento => const _HomeBento(),
-        HomeVariant.catalog => const _HomeCatalog(),
-        HomeVariant.editorial => const _HomeEditorial(),
-      },
-    );
+    return switch (ref.watch(homeVariantProvider)) {
+      HomeVariant.bento => const _HomeBento(),
+      HomeVariant.catalog => const _HomeCatalog(),
+      HomeVariant.editorial => const _HomeEditorial(),
+    };
   }
 }
 

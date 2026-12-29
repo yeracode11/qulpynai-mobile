@@ -449,9 +449,8 @@
   "bonusDone": "Готово",
   "bonusFieldRequired": "Заполните это поле",
   "bonusConsentRequired": "Чтобы вступить, отметьте первые два согласия",
-  "updateTitle": "Вышла новая версия",
-  "updateText": "Обновите приложение до версии {version}, чтобы всё работало как надо.",
+  "updateTitle": "Обновите приложение",
+  "updateText": "Вышла новая версия {version}. Обновите приложение, чтобы продолжить заказывать.",
   "@updateText": {"placeholders": {"version": {"type": "String"}}},
-  "updateAction": "Обновить",
-  "updateLater": "Позже"
+  "updateAction": "Обновить"
 }
