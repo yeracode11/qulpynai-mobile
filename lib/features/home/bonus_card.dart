@@ -8,6 +8,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/l10n.dart';
+import '../../core/widgets/chips.dart';
+import '../../core/widgets/max_brightness.dart';
 import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
@@ -154,7 +156,7 @@ class BonusQr extends StatelessWidget {
   );
 }
 
-/// Large QR code to hold up to the till scanner, with the balance.
+/// Large QR code or barcode to hold up to the till scanner, with the balance.
 Future<void> showBonusQr(BuildContext context) => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (c) => const _BonusQrSheet());
 
 class _BonusQrSheet extends ConsumerWidget {
@@ -166,7 +168,8 @@ class _BonusQrSheet extends ConsumerWidget {
     final profile = ref.watch(profileProvider).value;
     final view = _cardView(ref);
     return SafeArea(
-      child: Padding(
+      // Scrolls where the sheet is taller than a small phone's screen.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -182,30 +185,76 @@ class _BonusQrSheet extends ConsumerWidget {
               textAlign: TextAlign.center,
             ),
             if (view case _Scan(:final card)) ...[
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 240),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: Semantics(
-                    label: l10n.bonusCard,
-                    image: true,
-                    child: BonusQr(data: card.number),
-                  ),
-                ),
-              ),
-              // Code 128 with the same digits, as on the site's card.
-              ExcludeSemantics(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280),
-                  child: BarcodeWidget(barcode: Barcode.code128(), data: card.number, height: 64, drawText: false, color: AppColors.ink),
-                ),
-              ),
+              MaxBrightness(child: _CardCode(number: card.number)),
               Text(card.grouped, style: AppText.num(18)),
             ],
             if (profile != null) Text('${l10n.bonuses}: ${formatThousands(profile.bonus)}', style: AppText.num(20, color: AppColors.primaryInk)),
           ],
         ),
       ),
+    );
+  }
+}
+
+enum _CodeKind { qr, barcode }
+
+/// The card number as one code at a time, so the till scanner can't catch
+/// the wrong one: the QR code first, the barcode on the second tab.
+class _CardCode extends StatefulWidget {
+  const _CardCode({required this.number});
+
+  final String number;
+
+  @override
+  State<_CardCode> createState() => _CardCodeState();
+}
+
+class _CardCodeState extends State<_CardCode> {
+  static const _size = 240.0;
+
+  _CodeKind _kind = _CodeKind.qr;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 20,
+      children: [
+        Segmented(
+          options: [(_CodeKind.qr, l10n.bonusCodeQr), (_CodeKind.barcode, l10n.bonusCodeBarcode)],
+          value: _kind,
+          onChanged: (kind) => setState(() => _kind = kind),
+          track: AppColors.bg,
+          height: 52,
+        ),
+        // Same height for both codes: the sheet doesn't jump on switching.
+        SizedBox(
+          height: _size,
+          child: Center(
+            child: Semantics(
+              label: switch (_kind) {
+                _CodeKind.qr => l10n.bonusCodeQr,
+                _CodeKind.barcode => l10n.bonusCodeBarcode,
+              },
+              image: true,
+              child: switch (_kind) {
+                _CodeKind.qr => SizedBox.square(dimension: _size, child: BonusQr(data: widget.number)),
+                // Code 128 with the same digits, as on the site's card.
+                _CodeKind.barcode => BarcodeWidget(
+                  barcode: Barcode.code128(),
+                  data: widget.number,
+                  width: 320,
+                  height: 140,
+                  drawText: false,
+                  color: AppColors.ink,
+                  backgroundColor: AppColors.white,
+                ),
+              },
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

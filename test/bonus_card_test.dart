@@ -1,4 +1,5 @@
 import 'package:barcode_widget/barcode_widget.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,7 +49,14 @@ void main() {
     expect(off.canJoin, isFalse);
   });
 
-  testWidgets('home shows the bonus card QR, tap enlarges it', (tester) async {
+  testWidgets('home shows the bonus card QR; the sheet has QR and barcode apart, at full brightness', (tester) async {
+    const channel = MethodChannel('github.com/aaassseee/screen_brightness');
+    final brightness = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      brightness.add(call.method == 'setApplicationScreenBrightness' ? 'set ${(call.arguments as Map)['brightness']}' : call.method);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -64,12 +72,36 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(QrImageView), findsOneWidget);
 
+    expect(brightness, isEmpty);
+
     await tester.tap(find.byType(QrImageView));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(QrImageView), findsNWidgets(2));
+    expect(find.byType(BarcodeWidget), findsNothing);
+    expect(brightness, ['set 1.0']);
+
+    final sheetHeight = tester.getSize(find.byType(BottomSheet)).height;
+    await tester.tap(find.text('Штрихкод'));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(BarcodeWidget), findsOneWidget);
+    expect(find.byType(QrImageView), findsOneWidget); // only the home tile's
+    expect(tester.getSize(find.byType(BottomSheet)).height, sheetHeight);
+    expect(brightness, ['set 1.0']);
+
+    await tester.tap(find.text('QR-код'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(BarcodeWidget), findsNothing);
+    expect(find.byType(QrImageView), findsNWidgets(2));
+
     expect(find.text('4182 0395 7716'), findsOneWidget);
     expect(find.textContaining('Бонусы:'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tapAt(const Offset(195, 20)); // outside the sheet
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(brightness, ['set 1.0', 'resetApplicationScreenBrightness']);
   });
 }
